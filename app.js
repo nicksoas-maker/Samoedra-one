@@ -108,20 +108,55 @@ async function render() {
   $('#app').innerHTML = `<header class="topbar"><div class="brand">SAMOEDRA ONE<small>ONE PLATFORM. TOTAL BUSINESS CONTROL.</small></div><div style="font-size:11px;color:#b8c5d5">${APP_VERSION} • LOCAL DATA</div></header><main class="wrap">${content}<div class="footer">SAMOEDRA ONE • BERKAH SAMOEDRA ALAM</div></main><nav class="bottomnav">${nav.map(([p, ic, t]) => `<button class="navbtn ${page === p ? 'active' : ''}" data-page="${p}"><span>${ic}</span>${t}</button>`).join('')}</nav>${modal || ''}`;
 }
 
+function focusFirstFormField() {
+  const form = $('#entryForm');
+  if (!form) return;
+  const firstInput = form.querySelector('input:not([type="hidden"]), textarea, select');
+  if (!firstInput) return;
+  requestAnimationFrame(() => {
+    setTimeout(() => {
+      try {
+        firstInput.focus({ preventScroll: true });
+      } catch (_) {
+        firstInput.focus();
+      }
+    }, 50);
+  });
+}
+
 function modalForm(title, body, submit) {
-  modal = `<div class="modal" id="modal"><div class="modalbox"><div class="modalhead"><h3>${title}</h3><button class="close" data-action="close">✕</button></div><form id="entryForm">${body}<div class="actions" style="margin-top:18px"><button class="btn gold" type="submit">Simpan</button><button class="btn light" type="button" data-action="close">Batal</button></div></form></div></div>`;
-  render();
-  $('#entryForm').onsubmit = async (e) => {
-    e.preventDefault();
-    try {
-      await submit(new FormData(e.target));
-      modal = null;
-      await render();
-      toast('Data berhasil disimpan');
-    } catch (err) {
-      toast(err.message || 'Terjadi kesalahan');
-    }
-  };
+  modal = `<div class="modal" id="modal"><div class="modalbox"><div class="modalhead"><h3>${title}</h3><button class="close" data-action="close">✕</button></div><form id="entryForm">${body}<div id="formFeedback" class="form-error" aria-live="polite" hidden></div><div class="actions" style="margin-top:18px"><button class="btn gold" type="submit">Simpan</button><button class="btn light" type="button" data-action="close">Batal</button></div></form></div></div>`;
+  render().then(() => {
+    const form = $('#entryForm');
+    if (!form) return;
+    const feedback = $('#formFeedback');
+    focusFirstFormField();
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      if (feedback) {
+        feedback.hidden = true;
+        feedback.textContent = '';
+      }
+      const submitBtn = form.querySelector('button[type="submit"]');
+      if (submitBtn) submitBtn.disabled = true;
+      try {
+        await submit(new FormData(e.target));
+        search = '';
+        modal = null;
+        await render();
+        toast('Data berhasil disimpan');
+      } catch (err) {
+        const msg = err?.message || 'Terjadi kesalahan saat menyimpan data';
+        if (feedback) {
+          feedback.textContent = msg;
+          feedback.hidden = false;
+        }
+        toast(msg);
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+      }
+    };
+  });
 }
 
 function field(label, name, type = 'text', required = true, extra = '') {
