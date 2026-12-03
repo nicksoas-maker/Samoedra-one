@@ -1,7 +1,9 @@
-SAMOEDRA ONE V1 — PAKET STRUKTUR ROOT DATAR
-Unggah semua file di dalam ZIP ini langsung ke root repository GitHub samoedra-one.
-Jangan masukkan ke folder tambahan.
-Semua file JavaScript dan CSS memang sengaja berada di root agar sesuai dengan daftar file yang sudah terunggah sebelumnya.
-Build command Cloudflare Pages: kosong.
-Output directory: /
-Catatan: data tersimpan lokal di browser/perangkat (IndexedDB), belum sinkron cloud. Uji dengan data contoh terlebih dahulu.
+SAMOEDRA ONE V2 — PAKET STRUKTUR ROOT DATAR
+Unggah semua file di dalam ZIP ini langsung ke root branch main repository GitHub samoedra-one (tanpa folder tambahan).
+Konfigurasi build/deploy:
+- Build command: kosong
+- Output directory: /
+
+Catatan penting:
+- Data tersimpan lokal di browser/perangkat menggunakan IndexedDB (belum sinkron cloud).
+- Uji terlebih dahulu dengan data contoh serta backup/restore JSON sebelum memakai data usaha sebenarnya.
