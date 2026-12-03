@@ -1,4 +1,4 @@
-import * as S from './store.js';
+import {requestPersistentStorage} from './storage-idb.js';import * as S from './store.js';
 import {exportBackupPayload,restoreBackupPayload} from './backup-engine.js';
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let page='dashboard',modal=null,search='';
