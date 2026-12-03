@@ -1,0 +1,19 @@
+SAMOEDRA ONE V1
+ONE PLATFORM. TOTAL BUSINESS CONTROL.
+
+CARA DEPLOY
+1. Ekstrak ZIP ini.
+2. Unggah ISI folder SAMOEDRA-ONE-V1 ke root repository GitHub (bukan file ZIP-nya).
+3. Hubungkan repository ke Cloudflare Pages.
+4. Build command kosong; output directory gunakan / (root) sesuai konfigurasi Pages.
+5. Buka URL HTTPS dan pilih Add to Home Screen / Install App.
+
+CATATAN PENTING
+- Data V1 disimpan lokal di browser/perangkat menggunakan IndexedDB.
+- Belum ada sinkronisasi cloud antarperangkat.
+- Backup menghasilkan file JSON; simpan salinan di tempat aman.
+- Restore mengganti seluruh data lokal dan divalidasi sebelum transaksi penggantian.
+- Browser notification tidak dijanjikan berjalan saat aplikasi tertutup.
+- WhatsApp otomatis belum disertakan; pengiriman pesan manual perlu integrasi resmi WhatsApp Business Platform.
+- Versi ini merupakan rekonstruksi baru berdasarkan spesifikasi proyek yang tersedia di percakapan, bukan salinan kode lama yang tidak tersedia.
+- Lakukan uji coba dengan data contoh dan backup sebelum memasukkan data usaha sebenarnya.
