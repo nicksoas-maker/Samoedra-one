@@ -1,19 +1,28 @@
-SAMOEDRA ONE V1
+SAMOEDRA ONE V1.1
 ONE PLATFORM. TOTAL BUSINESS CONTROL.
 
-CARA DEPLOY
+CARA DEPLOY KE CLOUDFLARE PAGES
 1. Ekstrak ZIP ini.
-2. Unggah ISI folder SAMOEDRA-ONE-V1 ke root repository GitHub (bukan file ZIP-nya).
-3. Hubungkan repository ke Cloudflare Pages.
-4. Build command kosong; output directory gunakan / (root) sesuai konfigurasi Pages.
-5. Buka URL HTTPS dan pilih Add to Home Screen / Install App.
+2. Unggah ISI folder SAMOEDRA-ONE-V1 ke ROOT repository GitHub baru khusus samoedra-one. Jangan unggah ke repository SAMOEDRA MUSIC STUDIO.
+3. Di Cloudflare, buat project Pages BARU dan hubungkan ke repository samoedra-one.
+4. Framework preset: None. Build command: kosong. Build output directory: / (atau . jika dashboard meminta nilai relatif).
+5. Setelah deployment sukses, buka URL HTTPS. Tambahkan ke layar utama Android melalui menu browser.
 
-CATATAN PENTING
-- Data V1 disimpan lokal di browser/perangkat menggunakan IndexedDB.
-- Belum ada sinkronisasi cloud antarperangkat.
-- Backup menghasilkan file JSON; simpan salinan di tempat aman.
-- Restore mengganti seluruh data lokal dan divalidasi sebelum transaksi penggantian.
-- Browser notification tidak dijanjikan berjalan saat aplikasi tertutup.
-- WhatsApp otomatis belum disertakan; pengiriman pesan manual perlu integrasi resmi WhatsApp Business Platform.
-- Versi ini merupakan rekonstruksi baru berdasarkan spesifikasi proyek yang tersedia di percakapan, bukan salinan kode lama yang tidak tersedia.
-- Lakukan uji coba dengan data contoh dan backup sebelum memasukkan data usaha sebenarnya.
+FITUR V1.1
+- Dashboard ringkasan tagihan, jatuh tempo, terlambat, dan arus kas.
+- Database supplier.
+- Pencatatan tagihan/faktur supplier.
+- Pembayaran sebagian atau lunas; pembayaran otomatis dicatat sebagai pengeluaran kas.
+- Pencatatan pemasukan dan pengeluaran manual.
+- Laporan ringkas.
+- Backup dan restore JSON.
+- Penyimpanan lokal browser menggunakan IndexedDB.
+
+BATASAN PENTING
+- Data tersimpan di browser/perangkat ini; belum ada sinkronisasi cloud antarperangkat.
+- Backup JSON harus disimpan di tempat aman dan dilakukan berkala.
+- Restore mengganti seluruh data lokal setelah validasi; pastikan backup terbaru tersedia.
+- Pengingat otomatis saat aplikasi tertutup belum dijamin.
+- WhatsApp hanya dapat disiapkan melalui integrasi resmi pada pengembangan berikutnya; pengiriman otomatis belum tersedia.
+- Gunakan data contoh untuk uji coba. Jangan masukkan pembukuan usaha sebenarnya sebelum seluruh alur diuji dan backup dipastikan berhasil.
+- Ini versi rekonstruksi baru berdasarkan spesifikasi yang tersedia, bukan salinan kode lama yang tidak tersedia.
