@@ -1,28 +1,7 @@
-SAMOEDRA ONE V1.1
-ONE PLATFORM. TOTAL BUSINESS CONTROL.
-
-CARA DEPLOY KE CLOUDFLARE PAGES
-1. Ekstrak ZIP ini.
-2. Unggah ISI folder SAMOEDRA-ONE-V1 ke ROOT repository GitHub baru khusus samoedra-one. Jangan unggah ke repository SAMOEDRA MUSIC STUDIO.
-3. Di Cloudflare, buat project Pages BARU dan hubungkan ke repository samoedra-one.
-4. Framework preset: None. Build command: kosong. Build output directory: / (atau . jika dashboard meminta nilai relatif).
-5. Setelah deployment sukses, buka URL HTTPS. Tambahkan ke layar utama Android melalui menu browser.
-
-FITUR V1.1
-- Dashboard ringkasan tagihan, jatuh tempo, terlambat, dan arus kas.
-- Database supplier.
-- Pencatatan tagihan/faktur supplier.
-- Pembayaran sebagian atau lunas; pembayaran otomatis dicatat sebagai pengeluaran kas.
-- Pencatatan pemasukan dan pengeluaran manual.
-- Laporan ringkas.
-- Backup dan restore JSON.
-- Penyimpanan lokal browser menggunakan IndexedDB.
-
-BATASAN PENTING
-- Data tersimpan di browser/perangkat ini; belum ada sinkronisasi cloud antarperangkat.
-- Backup JSON harus disimpan di tempat aman dan dilakukan berkala.
-- Restore mengganti seluruh data lokal setelah validasi; pastikan backup terbaru tersedia.
-- Pengingat otomatis saat aplikasi tertutup belum dijamin.
-- WhatsApp hanya dapat disiapkan melalui integrasi resmi pada pengembangan berikutnya; pengiriman otomatis belum tersedia.
-- Gunakan data contoh untuk uji coba. Jangan masukkan pembukuan usaha sebenarnya sebelum seluruh alur diuji dan backup dipastikan berhasil.
-- Ini versi rekonstruksi baru berdasarkan spesifikasi yang tersedia, bukan salinan kode lama yang tidak tersedia.
+SAMOEDRA ONE V1 — PAKET STRUKTUR ROOT DATAR
+Unggah semua file di dalam ZIP ini langsung ke root repository GitHub samoedra-one.
+Jangan masukkan ke folder tambahan.
+Semua file JavaScript dan CSS memang sengaja berada di root agar sesuai dengan daftar file yang sudah terunggah sebelumnya.
+Build command Cloudflare Pages: kosong.
+Output directory: /
+Catatan: data tersimpan lokal di browser/perangkat (IndexedDB), belum sinkron cloud. Uji dengan data contoh terlebih dahulu.
