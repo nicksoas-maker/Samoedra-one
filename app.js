@@ -1,5 +1,5 @@
 import * as S from './store.js';
-import { requestPersistentStorage } from './storage-idb.js';
+import { requestPersistentStorage, getStorageMode } from './storage-idb.js';
 import { exportBackupPayload, restoreBackupPayload } from './backup-engine.js';
 
 const APP_VERSION = 'V2';
@@ -105,7 +105,7 @@ async function render() {
     content = `<div class="welcome"><div><h1>Setelan & Backup</h1><div class="muted">Kelola identitas usaha dan keamanan data</div></div></div><div class="card"><div class="field"><label>Nama usaha</label><input id="businessName" value="${esc(d.profile)}"></div><div class="actions" style="margin-top:12px"><button class="btn" data-action="save-profile">Simpan nama usaha</button></div></div><div class="section card"><h3>Backup & pemulihan</h3><p class="muted">Backup menyimpan data supplier, tagihan, pembayaran, dan arus kas dalam file JSON.</p><div class="actions"><button class="btn gold" data-action="backup">Unduh backup JSON</button><button class="btn light" data-action="restore">Pulihkan backup</button><input id="restoreFile" type="file" accept="application/json,.json" hidden></div></div><div class="section notice">Penting: data hanya tersimpan di browser/perangkat ini. Hapus data browser atau berganti perangkat dapat membuat data tidak tersedia. Selalu simpan backup di tempat aman. ${APP_VERSION} belum memiliki sinkronisasi cloud.</div>`;
   }
 
-  $('#app').innerHTML = `<header class="topbar"><div class="brand">SAMOEDRA ONE<small>ONE PLATFORM. TOTAL BUSINESS CONTROL.</small></div><div style="font-size:11px;color:#b8c5d5">${APP_VERSION} • LOCAL DATA</div></header><main class="wrap">${content}<div class="footer">SAMOEDRA ONE • BERKAH SAMOEDRA ALAM</div></main><nav class="bottomnav">${nav.map(([p, ic, t]) => `<button class="navbtn ${page === p ? 'active' : ''}" data-page="${p}"><span>${ic}</span>${t}</button>`).join('')}</nav>${modal || ''}`;
+  $('#app').innerHTML = `<header class="topbar"><div class="brand">SAMOEDRA ONE<small>ONE PLATFORM. TOTAL BUSINESS CONTROL.</small></div><div style="font-size:11px;color:#b8c5d5">${APP_VERSION} • ${getStorageMode()}</div></header><main class="wrap">${content}<div class="footer">SAMOEDRA ONE • BERKAH SAMOEDRA ALAM</div></main><nav class="bottomnav">${nav.map(([p, ic, t]) => `<button class="navbtn ${page === p ? 'active' : ''}" data-page="${p}"><span>${ic}</span>${t}</button>`).join('')}</nav>${modal || ''}`;
 }
 
 function focusFirstFormField() {
@@ -217,17 +217,29 @@ async function action(a) {
   }
 }
 
+function findAttrTarget(e, attr) {
+  const path = typeof e.composedPath === 'function' ? e.composedPath() : [];
+  for (const node of path) {
+    if (node instanceof Element && node.hasAttribute(attr)) return node;
+  }
+  const el = e.target instanceof Element ? e.target : e.target?.parentElement;
+  return el ? el.closest(`[${attr}]`) : null;
+}
+
 document.addEventListener('click', async (e) => {
-  const p = e.target.closest('[data-page]')?.dataset.page;
+  const pEl = findAttrTarget(e, 'data-page');
+  const p = pEl?.dataset.page;
   if (p) {
     page = p;
     search = '';
     modal = null;
     return render();
   }
-  const a = e.target.closest('[data-action]')?.dataset.action;
+  const aEl = findAttrTarget(e, 'data-action');
+  const a = aEl?.dataset.action;
   if (a) return action(a);
-  const pay = e.target.closest('[data-pay]')?.dataset.pay;
+  const payEl = findAttrTarget(e, 'data-pay');
+  const pay = payEl?.dataset.pay;
   if (pay) {
     const invoice = (await S.listInvoices()).find((x) => x.id === pay);
     modalForm(
@@ -236,7 +248,8 @@ document.addEventListener('click', async (e) => {
       (f) => S.addPayment(pay, f.get('amount'), f.get('date'), f.get('note'))
     );
   }
-  const ds = e.target.closest('[data-del-supplier]')?.dataset.delSupplier;
+  const dsEl = findAttrTarget(e, 'data-del-supplier');
+  const ds = dsEl?.dataset.delSupplier;
   if (ds) {
     try {
       await S.removeSupplier(ds);
@@ -246,7 +259,8 @@ document.addEventListener('click', async (e) => {
       toast(x.message);
     }
   }
-  const di = e.target.closest('[data-del-invoice]')?.dataset.delInvoice;
+  const diEl = findAttrTarget(e, 'data-del-invoice');
+  const di = diEl?.dataset.delInvoice;
   if (di) {
     if (confirm('Hapus faktur ini?')) {
       try {

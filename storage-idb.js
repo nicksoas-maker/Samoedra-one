@@ -1,15 +1,56 @@
 const DB_NAME = 'samoedra_one_db';
 const DB_VERSION = 1;
 const STORES = ['meta', 'suppliers', 'invoices', 'invoicePayments', 'cashflows'];
+const LS_PREFIX = 'samoedra_one_v2_fallback_';
+
+let cachedDB = null;
+let useFallbackStorage = false;
+
+function readFallback(store) {
+  try {
+    if (typeof localStorage === 'undefined') return [];
+    const raw = localStorage.getItem(LS_PREFIX + store);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+function writeFallback(store, rows) {
+  if (typeof localStorage === 'undefined') {
+    throw new Error('Penyimpanan lokal tidak tersedia di browser ini.');
+  }
+  localStorage.setItem(LS_PREFIX + store, JSON.stringify(rows));
+}
+
+export function getStorageMode() {
+  return useFallbackStorage ? 'LOCAL-BACKUP' : 'INDEXEDDB';
+}
 
 export function openDB() {
+  if (useFallbackStorage) {
+    return Promise.resolve(null);
+  }
+  if (cachedDB) {
+    return Promise.resolve(cachedDB);
+  }
   return new Promise((resolve, reject) => {
     if (typeof indexedDB === 'undefined') {
-      reject(new Error('IndexedDB tidak didukung di browser ini.'));
+      useFallbackStorage = true;
+      resolve(null);
       return;
     }
 
-    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    let req;
+    try {
+      req = indexedDB.open(DB_NAME, DB_VERSION);
+    } catch (err) {
+      useFallbackStorage = true;
+      resolve(null);
+      return;
+    }
 
     req.onupgradeneeded = () => {
       const db = req.result;
@@ -27,18 +68,27 @@ export function openDB() {
     };
 
     req.onblocked = () => {
-      reject(new Error('Database sedang digunakan oleh tab atau sesi lain. Tutup tab lama lalu coba lagi.'));
+      useFallbackStorage = true;
+      resolve(null);
     };
 
     req.onsuccess = () => {
       const db = req.result;
       db.onversionchange = () => {
-        db.close();
+        try { db.close(); } catch (_) {}
+        if (cachedDB === db) cachedDB = null;
       };
+      db.onclose = () => {
+        if (cachedDB === db) cachedDB = null;
+      };
+      cachedDB = db;
       resolve(db);
     };
 
-    req.onerror = () => reject(req.error || new Error('Gagal membuka database IndexedDB.'));
+    req.onerror = () => {
+      useFallbackStorage = true;
+      resolve(null);
+    };
   });
 }
 
@@ -59,53 +109,76 @@ export async function requestPersistentStorage() {
 
 export async function all(store) {
   const db = await openDB();
+  if (!db) return readFallback(store);
+
   return new Promise((res, rej) => {
-    const tx = db.transaction(store, 'readonly');
-    const r = tx.objectStore(store).getAll();
-    r.onsuccess = () => res(r.result || []);
-    r.onerror = () => rej(r.error);
-    tx.onabort = () => rej(tx.error || new Error(`Transaksi baca ${store} dibatalkan.`));
-    tx.oncomplete = () => db.close();
+    try {
+      const tx = db.transaction(store, 'readonly');
+      const r = tx.objectStore(store).getAll();
+      r.onsuccess = () => res(r.result || []);
+      r.onerror = () => rej(r.error);
+      tx.onabort = () => rej(tx.error || new Error(`Transaksi baca ${store} dibatalkan.`));
+    } catch (err) {
+      cachedDB = null;
+      useFallbackStorage = true;
+      res(readFallback(store));
+    }
   });
 }
 
 export async function put(store, row) {
   const db = await openDB();
+  if (!db) {
+    const list = readFallback(store);
+    const idx = list.findIndex((x) => x && x.id === row.id);
+    if (idx >= 0) list[idx] = row;
+    else list.push(row);
+    writeFallback(store, list);
+    return row;
+  }
+
   return new Promise((res, rej) => {
-    const tx = db.transaction(store, 'readwrite');
-    tx.objectStore(store).put(row);
-    tx.oncomplete = () => {
-      db.close();
+    try {
+      const tx = db.transaction(store, 'readwrite');
+      tx.objectStore(store).put(row);
+      tx.oncomplete = () => res(row);
+      tx.onerror = () => rej(tx.error);
+      tx.onabort = () => rej(tx.error || new Error(`Transaksi tulis ${store} dibatalkan.`));
+    } catch (err) {
+      cachedDB = null;
+      useFallbackStorage = true;
+      const list = readFallback(store);
+      const idx = list.findIndex((x) => x && x.id === row.id);
+      if (idx >= 0) list[idx] = row;
+      else list.push(row);
+      writeFallback(store, list);
       res(row);
-    };
-    tx.onerror = () => {
-      db.close();
-      rej(tx.error);
-    };
-    tx.onabort = () => {
-      db.close();
-      rej(tx.error || new Error(`Transaksi tulis ${store} dibatalkan.`));
-    };
+    }
   });
 }
 
 export async function remove(store, id) {
   const db = await openDB();
+  if (!db) {
+    const list = readFallback(store).filter((x) => x && x.id !== id);
+    writeFallback(store, list);
+    return;
+  }
+
   return new Promise((res, rej) => {
-    const tx = db.transaction(store, 'readwrite');
-    tx.objectStore(store).delete(id);
-    tx.oncomplete = () => {
-      db.close();
+    try {
+      const tx = db.transaction(store, 'readwrite');
+      tx.objectStore(store).delete(id);
+      tx.oncomplete = () => res();
+      tx.onerror = () => rej(tx.error);
+      tx.onabort = () => rej(tx.error || new Error(`Transaksi hapus ${store} dibatalkan.`));
+    } catch (err) {
+      cachedDB = null;
+      useFallbackStorage = true;
+      const list = readFallback(store).filter((x) => x && x.id !== id);
+      writeFallback(store, list);
       res();
-    };
-    tx.onerror = () => {
-      db.close();
-      rej(tx.error);
-    };
-    tx.onabort = () => {
-      db.close();
-      rej(tx.error || new Error(`Transaksi hapus ${store} dibatalkan.`));
-    };
+    }
   });
 }
 
@@ -117,24 +190,31 @@ export async function snapshot() {
 
 export async function replaceAllAtomic(data) {
   const db = await openDB();
-  return new Promise((res, rej) => {
-    const tx = db.transaction(STORES, 'readwrite');
+  if (!db) {
     for (const s of STORES) {
-      const os = tx.objectStore(s);
-      os.clear();
-      (data[s] || []).forEach((x) => os.put(x));
+      writeFallback(s, Array.isArray(data[s]) ? data[s] : []);
     }
-    tx.oncomplete = () => {
-      db.close();
+    return true;
+  }
+
+  return new Promise((res, rej) => {
+    try {
+      const tx = db.transaction(STORES, 'readwrite');
+      for (const s of STORES) {
+        const os = tx.objectStore(s);
+        os.clear();
+        (data[s] || []).forEach((x) => os.put(x));
+      }
+      tx.oncomplete = () => res(true);
+      tx.onerror = () => rej(tx.error);
+      tx.onabort = () => rej(tx.error || new Error('Transaksi pemulihan data dibatalkan.'));
+    } catch (err) {
+      cachedDB = null;
+      useFallbackStorage = true;
+      for (const s of STORES) {
+        writeFallback(s, Array.isArray(data[s]) ? data[s] : []);
+      }
       res(true);
-    };
-    tx.onerror = () => {
-      db.close();
-      rej(tx.error);
-    };
-    tx.onabort = () => {
-      db.close();
-      rej(tx.error || new Error('Transaksi pemulihan data dibatalkan.'));
-    };
+    }
   });
 }
