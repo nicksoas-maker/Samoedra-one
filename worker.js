@@ -72,7 +72,9 @@ export default {
   },
 
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(runScheduledReminders(env));
+    ctx.waitUntil(runScheduledReminders(env).catch((err) => {
+      console.error('Proses pengingat terjadwal gagal:', err?.message || err);
+    }));
   }
 };
 
@@ -117,6 +119,10 @@ function formatRupiah(amount) {
 }
 
 async function runScheduledReminders(env) {
+  if (!env.REMINDER_KV) {
+    console.error('Binding REMINDER_KV belum dikonfigurasi; pengingat otomatis dilewati.');
+    return;
+  }
   if (!env.WHATSAPP_TOKEN || !env.WHATSAPP_PHONE_NUMBER_ID) {
     console.log('Kredensial WhatsApp Cloud API belum diatur di secret Worker.');
     return;
