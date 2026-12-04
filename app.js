@@ -2,7 +2,7 @@ import * as S from './store.js';
 import { requestPersistentStorage, getStorageMode } from './storage-idb.js';
 import { exportBackupPayload, restoreBackupPayload } from './backup-engine.js';
 
-const APP_VERSION = 'V2.5';
+const APP_VERSION = 'V2.6';
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -111,15 +111,16 @@ function status(i) {
 }
 
 async function data() {
-  const [suppliers, invoices, payments, cashflows, profile, reminderCfg] = await Promise.all([
+  const [suppliers, invoices, payments, cashflows, profile, reminderCfg, recipients] = await Promise.all([
     S.listSuppliers(),
     S.listInvoices(),
     S.listPayments(),
     S.listCashflows(),
     S.profile(),
-    S.getReminderConfig()
+    S.getReminderConfig(),
+    S.listRecipients()
   ]);
-  return { suppliers, invoices, payments, cashflows, profile, reminderCfg };
+  return { suppliers, invoices, payments, cashflows, profile, reminderCfg, recipients };
 }
 
 function table(headers, rows, empty = 'Belum ada data.') {
@@ -224,12 +225,22 @@ async function render() {
         <div class="actions" style="margin-top:12px"><button class="btn" data-action="save-profile">Simpan nama usaha</button></div>
       </div>
       <div class="section card">
-        <h3>Pengaturan Pengingat Otomatis WhatsApp Pemilik</h3>
-        <p class="muted">Dikirim otomatis oleh server Cloudflare Worker (Cron Trigger) ke nomor WA pemilik saja, meskipun aplikasi ditutup. Token API WhatsApp disimpan aman di server Cloudflare, bukan di browser.</p>
+        <h3>Pengaturan Pengingat Otomatis WhatsApp</h3>
+        <p class="muted">Pengingat otomatis dikirim server Cloudflare ke semua nomor penerima yang terdaftar. Token API tetap tersimpan aman di Cloudflare.</p>
+        <div class="section">
+          <b>Daftar penerima WhatsApp</b>
+          <div class="muted">Nomor pemilik lama tetap digunakan sebagai penerima utama bila daftar ini masih kosong.</div>
+          ${d.recipients.length ? d.recipients.map(r => `<div class="actions" style="justify-content:space-between;margin-top:8px"><span><b>${esc(r.name)}</b><br><span class="muted">${esc(r.phone)}</span></span><button class="btn light small" data-remove-recipient="${esc(r.id)}">Hapus</button></div>`).join('') : '<div class="empty">Belum ada penerima tambahan.</div>'}
+          <div class="formgrid" style="margin-top:12px">
+            <div class="field"><label>Nama penerima</label><input id="recipientName" placeholder="Contoh: Admin Keuangan"></div>
+            <div class="field"><label>Nomor WhatsApp</label><input id="recipientPhone" type="tel" placeholder="081234567890 atau 6281234567890"></div>
+          </div>
+          <div class="actions"><button class="btn light" data-action="add-recipient">Tambah penerima</button></div>
+        </div>
         <div class="formgrid">
-          <div class="field"><label>Nomor WhatsApp Pemilik (Tujuan Pengingat)</label><input id="ownerWaPhone" type="tel" placeholder="Contoh: 081234567890 atau 6281234567890" value="${esc(cfg.ownerWaPhone)}"></div>
+          <div class="field"><label>Nomor WhatsApp Pemilik (utama / kompatibilitas lama)</label><input id="ownerWaPhone" type="tel" placeholder="081234567890 atau 6281234567890" value="${esc(cfg.ownerWaPhone)}"></div>
           <div class="field"><label>Status Pengingat Otomatis</label><select id="reminderEnabled"><option value="true" ${cfg.reminderEnabled ? 'selected' : ''}>Aktif</option><option value="false" ${!cfg.reminderEnabled ? 'selected' : ''}>Nonaktif</option></select></div>
-          <div class="field"><label>URL Cloudflare Worker</label><input id="workerUrl" type="url" placeholder="https://samoedra-reminder-worker.<akun>.workers.dev" value="${esc(cfg.workerUrl)}"></div>
+          <div class="field"><label>URL Cloudflare Worker</label><input id="workerUrl" type="url" placeholder="https://samoedra-one.nicksoas.workers.dev" value="${esc(cfg.workerUrl)}"></div>
           <div class="field"><label>Sync Secret Token (Opsional)</label><input id="syncSecret" type="password" placeholder="Token sinkronisasi Worker" value="${esc(cfg.syncSecret)}"></div>
         </div>
         <div class="actions" style="margin-top:14px">
@@ -351,6 +362,13 @@ async function action(a) {
     await render();
     toast('Nama usaha disimpan');
   }
+  if (a === 'add-recipient') {
+    try {
+      await S.addRecipient($('#recipientName').value, $('#recipientPhone').value);
+      await render();
+      toast('Penerima WhatsApp ditambahkan');
+    } catch (err) { toast(err.message || 'Gagal menambah penerima'); }
+  }
   if (a === 'save-reminder-config') {
     await S.saveReminderConfig({
       ownerWaPhone: $('#ownerWaPhone').value,
@@ -374,6 +392,12 @@ async function action(a) {
     } catch (err) {
       toast(err.message || 'Gagal sinkron ke server');
     }
+  }
+  const removeRecipientTarget = findAttrTarget(event, 'data-remove-recipient');
+  if (removeRecipientTarget) {
+    await S.removeRecipient(removeRecipientTarget.getAttribute('data-remove-recipient'));
+    await render();
+    toast('Penerima WhatsApp dihapus');
   }
   if (a === 'backup') {
     const blob = new Blob([JSON.stringify(await exportBackupPayload(), null, 2)], { type: 'application/json' });
