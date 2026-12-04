@@ -167,6 +167,14 @@ async function render() {
 
   if (page === 'promo') {
     const entries = await S.listPromoEntries();
+    const nowMonth=today().slice(0,7);
+    const monthly=entries.filter(x=>String(x.collectionDate||'').startsWith(nowMonth));
+    const totalCash=monthly.reduce((n,x)=>n+Number(x.cashAmount||0),0);
+    const totalItems={}; monthly.forEach(x=>(x.items||[]).forEach(it=>{totalItems[it.name]=(totalItems[it.name]||0)+Number(it.quantity||0);}));
+    const monthLines=['🎁 REKAP HADIAH PROMO SAMOEDRA ONE', 'Periode: '+nowMonth, 'Jumlah catatan: '+monthly.length, 'Total hadiah uang: '+fmt(totalCash), 'Status belum ditukar: '+monthly.filter(x=>S.promoEntryStatus(x)==='Belum ditukar').length, 'Status sebagian: '+monthly.filter(x=>S.promoEntryStatus(x)==='Sebagian ditukar').length, 'Status selesai: '+monthly.filter(x=>S.promoEntryStatus(x)==='Sudah ditukar').length, '','RINCIAN PER MEREK:'];
+    const byBrand={}; monthly.forEach(x=>{if(!byBrand[x.brand])byBrand[x.brand]={cash:0,shops:new Set(),items:{}};byBrand[x.brand].cash+=Number(x.cashAmount||0);byBrand[x.brand].shops.add(x.shop);(x.items||[]).forEach(it=>byBrand[x.brand].items[it.name]=(byBrand[x.brand].items[it.name]||0)+Number(it.quantity||0));});
+    Object.entries(byBrand).forEach(([brand,v])=>{monthLines.push('• '+brand+' — '+fmt(v.cash)+' — '+v.shops.size+' toko');Object.entries(v.items).forEach(([name,q])=>monthLines.push('  - '+name+': '+q));});
+    const waMonthUrl='https://wa.me/?text='+encodeURIComponent(monthLines.join('\\n'));
     const filtered = entries.filter(x => (x.shop+' '+x.brand).toLowerCase().includes(search.toLowerCase()));
     const rows = filtered.sort((a,b)=>b.collectionDate.localeCompare(a.collectionDate)).map(x => {
       const st=S.promoEntryStatus(x), cashLeft=x.cashAmount-(x.redeemedCash||0);
@@ -177,7 +185,7 @@ async function render() {
     const pending=entries.filter(x=>S.promoEntryStatus(x)==='Belum ditukar').length;
     const partial=entries.filter(x=>S.promoEntryStatus(x)==='Sebagian ditukar').length;
     const done=entries.filter(x=>S.promoEntryStatus(x)==='Sudah ditukar').length;
-    content='<div class="welcome"><div><h1>🎁 Promo Claim</h1><div class="muted">Lacak hadiah dari toko sampai distributor</div></div><button class="btn gold" data-action="new-promo">+ Catat hadiah</button></div><div class="grid">'+stat('Belum ditukar',pending,'Toko / catatan')+stat('Sebagian ditukar',partial,'Masih ada sisa')+stat('Sudah ditukar',done,'Riwayat tersimpan')+stat('Total catatan',entries.length,'Semua merek')+'</div><div class="section-head"><input class="search" id="search" placeholder="Cari toko atau merek..." value="'+esc(search)+'"></div>'+table(['Toko / Tanggal','Merek','Hadiah uang','Hadiah barang (ditukar/total)','Status','Aksi'],rows,'Belum ada hadiah promo yang dicatat.');
+    content='<div class="welcome"><div><h1>🎁 Promo Claim</h1><div class="muted">Lacak hadiah dari toko sampai distributor</div></div><button class="btn gold" data-action="new-promo">+ Catat hadiah</button></div><div class="section card"><b>Rekap WhatsApp bulan ini ('+nowMonth+')</b><div class="muted">Berdasarkan tanggal hadiah diterima, bukan tanggal penukaran.</div><div class="actions" style="margin-top:10px"><a class="btn wa" href="'+esc(waMonthUrl)+'" target="_blank" rel="noopener noreferrer">Siapkan laporan WhatsApp</a></div></div><div class="grid">'+stat('Belum ditukar',pending,'Toko / catatan')+stat('Sebagian ditukar',partial,'Masih ada sisa')+stat('Sudah ditukar',done,'Riwayat tersimpan')+stat('Total catatan',entries.length,'Semua merek')+'</div><div class="section-head"><input class="search" id="search" placeholder="Cari toko atau merek..." value="'+esc(search)+'"></div>'+table(['Toko / Tanggal','Merek','Hadiah uang','Hadiah barang (ditukar/total)','Status','Aksi'],rows,'Belum ada hadiah promo yang dicatat.');
   } else if (page === 'dashboard') {
     const unpaidInvoices = d.invoices.filter((i) => !isInvoicePaid(i));
     const outstanding = unpaidInvoices.reduce((a, i) => a + (Number(i.total) - Number(i.paidAmount)), 0);
