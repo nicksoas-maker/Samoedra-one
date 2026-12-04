@@ -1,6 +1,6 @@
 const DB_NAME = 'samoedra_one_db';
-const DB_VERSION = 1;
-const STORES = ['meta', 'suppliers', 'invoices', 'invoicePayments', 'cashflows'];
+const DB_VERSION = 2;
+const STORES = ['meta', 'suppliers', 'invoices', 'invoicePayments', 'cashflows', 'promoEntries', 'promoRedemptions'];
 const LS_PREFIX = 'samoedra_one_v2_fallback_';
 
 let cachedDB = null;
