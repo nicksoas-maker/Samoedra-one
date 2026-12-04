@@ -191,10 +191,26 @@ export async function snapshot() {
 export async function replaceAllAtomic(data) {
   const db = await openDB();
   if (!db) {
-    for (const s of STORES) {
-      writeFallback(s, Array.isArray(data[s]) ? data[s] : []);
+    const previous = {};
+    try {
+      for (const s of STORES) {
+        previous[s] = typeof localStorage === 'undefined' ? null : localStorage.getItem(LS_PREFIX + s);
+      }
+      for (const s of STORES) {
+        writeFallback(s, Array.isArray(data[s]) ? data[s] : []);
+      }
+      return true;
+    } catch (err) {
+      for (const s of STORES) {
+        try {
+          if (typeof localStorage !== 'undefined' && Object.prototype.hasOwnProperty.call(previous, s)) {
+            if (previous[s] === null) localStorage.removeItem(LS_PREFIX + s);
+            else localStorage.setItem(LS_PREFIX + s, previous[s]);
+          }
+        } catch (_) {}
+      }
+      throw new Error('Pemulihan backup gagal disimpan. Data sebelumnya dipertahankan sebisa mungkin; periksa ruang penyimpanan perangkat.');
     }
-    return true;
   }
 
   return new Promise((res, rej) => {
@@ -211,10 +227,26 @@ export async function replaceAllAtomic(data) {
     } catch (err) {
       cachedDB = null;
       useFallbackStorage = true;
-      for (const s of STORES) {
-        writeFallback(s, Array.isArray(data[s]) ? data[s] : []);
+      const previous = {};
+      try {
+        for (const s of STORES) {
+          previous[s] = typeof localStorage === 'undefined' ? null : localStorage.getItem(LS_PREFIX + s);
+        }
+        for (const s of STORES) {
+          writeFallback(s, Array.isArray(data[s]) ? data[s] : []);
+        }
+        res(true);
+      } catch (fallbackError) {
+        for (const s of STORES) {
+          try {
+            if (typeof localStorage !== 'undefined' && Object.prototype.hasOwnProperty.call(previous, s)) {
+              if (previous[s] === null) localStorage.removeItem(LS_PREFIX + s);
+              else localStorage.setItem(LS_PREFIX + s, previous[s]);
+            }
+          } catch (_) {}
+        }
+        rej(new Error('Pemulihan backup gagal disimpan. Data sebelumnya dipertahankan sebisa mungkin; periksa ruang penyimpanan perangkat.'));
       }
-      res(true);
     }
   });
 }
