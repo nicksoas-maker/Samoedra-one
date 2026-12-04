@@ -90,9 +90,15 @@ export async function syncInvoicesToWorker(){
 // PROMO CLAIM: data hadiah toko dan riwayat penukaran.
 export const listPromoEntries=()=>db.all('promoEntries');
 export const listPromoRedemptions=()=>db.all('promoRedemptions');
-export async function addPromoEntry(v){
+function validPromoDate(value){
+ const v=String(value||'');
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;
+ const d=new Date(v+'T00:00:00Z');
+ return !Number.isNaN(d.getTime())&&d.toISOString().slice(0,10)===v;
+}
+\nexport async function addPromoEntry(v){
  const shop=String(v.shop||'').trim(),brand=String(v.brand||'').trim(),distributor=String(v.distributor||'').trim();
- if(!shop||!brand)throw Error('Nama toko dan merek wajib diisi');
+ if(!shop||!brand)throw Error('Nama toko dan merek wajib diisi');\n const collectionDate=v.collectionDate||today();if(!validPromoDate(collectionDate))throw Error('Tanggal penerimaan hadiah tidak valid');
  const cash=Number(v.cashAmount||0);if(!Number.isSafeInteger(cash)||cash<0)throw Error('Nominal uang tidak valid');
  const items=[];
  for(const raw of (Array.isArray(v.items)?v.items:[])){
@@ -101,9 +107,17 @@ export async function addPromoEntry(v){
   const old=items.find(x=>x.name===name);if(old)old.quantity+=quantity;else items.push({name,quantity});
  }
  if(cash===0&&!items.length)throw Error('Isi nominal uang atau hadiah barang');
- const row={id:id(),shop,brand,distributor,collectionDate:v.collectionDate||today(),cashAmount:cash,items,redeemedCash:0,redeemedItems:[],notes:String(v.notes||'').trim(),createdAt:new Date().toISOString()};await db.put('promoEntries',row);return row;
+ const row={id:id(),shop,brand,distributor,collectionDate,cashAmount:cash,items,redeemedCash:0,redeemedItems:[],notes:String(v.notes||'').trim(),createdAt:new Date().toISOString()};await db.put('promoEntries',row);return row;
 }
-export function promoEntryStatus(e){const c=(e.redeemedCash||0)>=(e.cashAmount||0);const i=(e.items||[]).every(x=>(e.redeemedItems||[]).find(y=>y.name===x.name)?.quantity>=x.quantity);const any=(e.redeemedCash||0)>0||(e.redeemedItems||[]).some(x=>x.quantity>0);return c&&i?'Sudah ditukar':any?'Sebagian ditukar':'Belum ditukar';}
+export function promoEntryStatus(e){
+ const cashTotal=Math.max(0,Number(e.cashAmount||0)),cashDone=Math.max(0,Number(e.redeemedCash||0));
+ const totals=new Map(),done=new Map();
+ for(const x of (e.items||[]))totals.set(x.name,(totals.get(x.name)||0)+Math.max(0,Number(x.quantity||0)));
+ for(const x of (e.redeemedItems||[]))done.set(x.name,(done.get(x.name)||0)+Math.max(0,Number(x.quantity||0)));
+ const allCash=cashDone>=cashTotal,allItems=[...totals].every(([name,q])=>(done.get(name)||0)>=q);
+ const any=cashDone>0||[...done.values()].some(q=>q>0);
+ return allCash&&allItems?'Sudah ditukar':any?'Sebagian ditukar':'Belum ditukar';
+}
 export async function redeemPromoEntry(entryId,v){
  const rows=await listPromoEntries(),e=rows.find(x=>x.id===entryId);if(!e)throw Error('Catatan hadiah tidak ditemukan');
  const cash=Number(v.cashHanded||0),replacement=Number(v.cashReplacement||0);if(!Number.isSafeInteger(cash)||cash<0||cash>e.cashAmount-(e.redeemedCash||0))throw Error('Nominal uang melebihi sisa hadiah');if(!Number.isSafeInteger(replacement)||replacement<0)throw Error('Nominal pengganti tidak valid');
@@ -115,7 +129,7 @@ export async function redeemPromoEntry(entryId,v){
  }
  for(const x of items){const total=(e.items||[]).filter(y=>y.name===x.name).reduce((n,y)=>n+Number(y.quantity||0),0),done=(e.redeemedItems||[]).filter(y=>y.name===x.name).reduce((n,y)=>n+Number(y.quantity||0),0);if(x.quantity>total-done)throw Error('Jumlah '+x.name+' melebihi sisa');}
  if(!cash&&!items.length)throw Error('Isi hadiah uang atau barang yang diserahkan');
- const r={id:id(),entryId,shop:e.shop,brand:e.brand,distributor:String(v.distributor||e.distributor||''),redemptionDate:v.redemptionDate||today(),cashHanded:cash,cashReplacement:replacement,itemsHanded:items,replacementItems:(Array.isArray(v.replacementItems)?v.replacementItems:[]).map(x=>({name:String(x.name||'').trim(),quantity:Number(x.quantity)})).filter(x=>x.name&&Number.isSafeInteger(x.quantity)&&x.quantity>0),notes:String(v.notes||''),createdAt:new Date().toISOString()};
+ const redemptionDate=v.redemptionDate||today();if(!validPromoDate(redemptionDate))throw Error('Tanggal penukaran tidak valid');\n const replacementItems=[];for(const raw of (Array.isArray(v.replacementItems)?v.replacementItems:[])){const name=String(raw.name||'').trim(),quantity=Number(raw.quantity);if(!name||!Number.isSafeInteger(quantity)||quantity<=0)throw Error('Nama dan jumlah barang pengganti tidak valid');const old=replacementItems.find(x=>x.name===name);if(old)old.quantity+=quantity;else replacementItems.push({name,quantity});}\n const r={id:id(),entryId,shop:e.shop,brand:e.brand,distributor:String(v.distributor||e.distributor||''),redemptionDate,cashHanded:cash,cashReplacement:replacement,itemsHanded:items,replacementItems,notes:String(v.notes||''),createdAt:new Date().toISOString()};
  const next={...e,redeemedCash:(e.redeemedCash||0)+cash,redeemedItems:[...(e.redeemedItems||[])]};for(const x of items){const old=next.redeemedItems.find(y=>y.name===x.name);if(old)old.quantity+=x.quantity;else next.redeemedItems.push(x);}
  await db.putManyAtomic([{store:'promoEntries',row:next},{store:'promoRedemptions',row:r}]);return r;
 }
