@@ -45,7 +45,7 @@ export async function syncInvoicesToWorker(){
   const cfg=await getReminderConfig();
   if(!cfg.workerUrl)throw Error('URL Cloudflare Worker belum diisi di menu Pengaturan');
   if(!cfg.ownerWaPhone)throw Error('Nomor WhatsApp pemilik belum diisi di menu Pengaturan');
-  const [suppliers,invoices]=await Promise.all([listSuppliers(),listInvoices()]);
+  const [suppliers,invoices,recipients]=await Promise.all([listSuppliers(),listInvoices(),listRecipients()]);
   const endpoint=cfg.workerUrl.replace(/\/+$/,'')+'/api/sync-invoices';
   const headers={'Content-Type':'application/json'};
   if(cfg.syncSecret)headers['Authorization']='Bearer '+cfg.syncSecret;
@@ -54,6 +54,7 @@ export async function syncInvoicesToWorker(){
     headers,
     body:JSON.stringify({
       ownerWaPhone:cfg.ownerWaPhone,
+      recipients: recipients.length ? recipients : (cfg.ownerWaPhone ? [{name:'Pemilik',phone:cfg.ownerWaPhone}] : []),
       reminderEnabled:cfg.reminderEnabled,
       syncedAt:new Date().toISOString(),
       suppliers,
