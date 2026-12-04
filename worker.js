@@ -108,10 +108,12 @@ async function runScheduledReminders(env) {
   const raw = await env.REMINDER_KV.get('SAMOEDRA_STATE', { type: 'json' });
   if (!raw || raw.reminderEnabled === false) return;
 
-  const recipients = Array.isArray(raw.recipients) && raw.recipients.length
-    ? raw.recipients
-    : (raw.ownerWaPhone ? [{ name: 'Pemilik', phone: normalizePhone(raw.ownerWaPhone) }] : []);
-  const validRecipients = recipients.filter((r) => r.phone);
+  const recipients = [
+    ...(raw.ownerWaPhone ? [{ name: 'Pemilik', phone: normalizePhone(raw.ownerWaPhone) }] : []),
+    ...(Array.isArray(raw.recipients) ? raw.recipients : [])
+  ];
+  const uniqueRecipients = [...new Map(recipients.filter((r) => r.phone).map((r) => [r.phone, r])).values()];
+  const validRecipients = uniqueRecipients;
   if (!validRecipients.length) return;
 
   const todayStr = todayWibIso();
