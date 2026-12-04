@@ -218,3 +218,27 @@ export async function replaceAllAtomic(data) {
     }
   });
 }
+
+export async function putManyAtomic(records) {
+  const db = await openDB();
+  if (!db) {
+    const grouped = {};
+    for (const {store,row} of records) {
+      if (!grouped[store]) grouped[store] = readFallback(store);
+      const list = grouped[store], index = list.findIndex(x => x && x.id === row.id);
+      if (index >= 0) list[index] = row; else list.push(row);
+    }
+    for (const [store, rows] of Object.entries(grouped)) writeFallback(store, rows);
+    return true;
+  }
+  return new Promise((resolve,reject) => {
+    try {
+      const stores = [...new Set(records.map(x=>x.store))];
+      const tx = db.transaction(stores,'readwrite');
+      for (const {store,row} of records) tx.objectStore(store).put(row);
+      tx.oncomplete=()=>resolve(true);
+      tx.onerror=()=>reject(tx.error);
+      tx.onabort=()=>reject(tx.error||new Error('Penukaran promo dibatalkan.'));
+    } catch (err) { reject(err); }
+  });
+}
