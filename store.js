@@ -120,7 +120,7 @@ export function promoEntryStatus(e){
  const any=cashDone>0||[...done.values()].some(q=>q>0);
  return allCash&&allItems?'Sudah ditukar':any?'Sebagian ditukar':'Belum ditukar';
 }
-export async function redeemPromoEntry(entryId,v){
+async function redeemPromoEntryUnlocked(entryId,v){
  const rows=await listPromoEntries(),e=rows.find(x=>x.id===entryId);if(!e)throw Error('Catatan hadiah tidak ditemukan');
  const cash=Number(v.cashHanded||0),replacement=Number(v.cashReplacement||0);if(!Number.isSafeInteger(cash)||cash<0||cash>e.cashAmount-(e.redeemedCash||0))throw Error('Nominal uang melebihi sisa hadiah');if(!Number.isSafeInteger(replacement)||replacement<0)throw Error('Nominal pengganti tidak valid');
  const items=[];
@@ -141,7 +141,7 @@ export async function redeemPromoEntry(entryId,v){
  await db.putManyAtomic([{store:'promoEntries',row:next},{store:'promoRedemptions',row:r}]);return r;
 }
 
-export async function redeemPromoBatch(v) {
+async function redeemPromoBatchUnlocked(v) {
  const entries=await listPromoEntries(), allocations=[];
  const seen=new Set();
  for(const a of (Array.isArray(v.allocations)?v.allocations:[])) {
@@ -201,4 +201,25 @@ export async function redeemPromoBatch(v) {
  }
  await db.putManyAtomic(writes);
  return redemption;
+}
+
+
+// Serialisasi penukaran agar dua aksi bersamaan tidak menghitung sisa dari data lama.
+// Web Locks melindungi antar-tab pada browser yang mendukung; antrean lokal menjadi fallback.
+let promoMutationQueue = Promise.resolve();
+async function withPromoMutationLock(task) {
+  if (typeof navigator !== 'undefined' && navigator.locks && typeof navigator.locks.request === 'function') {
+    return navigator.locks.request('samoedra-one-promo-redemption', { mode: 'exclusive' }, task);
+  }
+  const result = promoMutationQueue.then(task, task);
+  promoMutationQueue = result.catch(() => {});
+  return result;
+}
+
+export function redeemPromoEntry(entryId, values) {
+  return withPromoMutationLock(() => redeemPromoEntryUnlocked(entryId, values));
+}
+
+export function redeemPromoBatch(values) {
+  return withPromoMutationLock(() => redeemPromoBatchUnlocked(values));
 }
