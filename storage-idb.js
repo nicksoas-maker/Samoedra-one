@@ -222,13 +222,29 @@ export async function replaceAllAtomic(data) {
 export async function putManyAtomic(records) {
   const db = await openDB();
   if (!db) {
-    const grouped = {};
+    const grouped = {}, previous = {};
     for (const {store,row} of records) {
-      if (!grouped[store]) grouped[store] = readFallback(store);
+      if (!STORES.includes(store)) throw new Error('Penyimpanan tidak dikenal: '+store);
+      if (!grouped[store]) {
+        previous[store] = typeof localStorage === 'undefined' ? null : localStorage.getItem(LS_PREFIX + store);
+        grouped[store] = readFallback(store);
+      }
       const list = grouped[store], index = list.findIndex(x => x && x.id === row.id);
       if (index >= 0) list[index] = row; else list.push(row);
     }
-    for (const [store, rows] of Object.entries(grouped)) writeFallback(store, rows);
+    try {
+      for (const [store, rows] of Object.entries(grouped)) writeFallback(store, rows);
+    } catch (err) {
+      for (const [store, raw] of Object.entries(previous)) {
+        try {
+          if (typeof localStorage !== 'undefined') {
+            if (raw === null) localStorage.removeItem(LS_PREFIX + store);
+            else localStorage.setItem(LS_PREFIX + store, raw);
+          }
+        } catch (_) {}
+      }
+      throw new Error('Penukaran gagal disimpan. Perubahan dibatalkan; periksa ruang penyimpanan perangkat.');
+    }
     return true;
   }
   return new Promise((resolve,reject) => {
