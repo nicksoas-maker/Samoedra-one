@@ -101,6 +101,28 @@ function buildReminderMessage(invoice, supplier) {
   ].join('\n');
 }
 
+
+function normalizeWhatsAppNumber(raw) {
+  let digits = String(raw || '').replace(/\\D/g, '');
+  if (digits.startsWith('0')) digits = '62' + digits.slice(1);
+  else if (digits.startsWith('8')) digits = '62' + digits;
+  return digits.length >= 10 && digits.length <= 15 ? digits : '';
+}
+
+function reminderRecipients(cfg, recipients) {
+  const all = [
+    ...(cfg.ownerWaPhone ? [{ name: 'Nomor utama', phone: cfg.ownerWaPhone }] : []),
+    ...(Array.isArray(recipients) ? recipients : [])
+  ];
+  const seen = new Set();
+  return all.map((r) => ({ name: String(r?.name || 'Penerima'), phone: normalizeWhatsAppNumber(r?.phone) }))
+    .filter((r) => {
+      if (!r.phone || seen.has(r.phone)) return false;
+      seen.add(r.phone);
+      return true;
+    });
+}
+
 function status(i) {
   if (isInvoicePaid(i)) return ['Lunas', 'paid'];
   const dLeft = daysUntilDue(i.dueDate);
@@ -157,12 +179,12 @@ async function render() {
         <td><b>${esc(s?.name || 'Supplier')}</b><div class="muted">No: ${esc(i.invoiceNumber || '-')}${i.notes ? ' • ' + esc(i.notes) : ''}</div></td>
         <td>${esc(formatIndoDate(i.dueDate))}<div><span class="badge ${badgeCls}">${esc(badgeLabel)}</span></div></td>
         <td><div class="muted">Total: ${fmt(i.total)}</div><div class="muted">Dibayar: ${fmt(i.paidAmount)}</div><div class="amount">Sisa: ${fmt(rem)}</div></td>
-        <td><div class="actions"><button class="btn small" data-pay="${i.id}">Bayar</button>${waAction}</div></td>
+        <td><div class="actions"><button class="btn small" data-pay="${i.id}">Bayar</button>${waAction}<button class="btn light small" data-send-multi-reminder="${i.id}">Kirim ke penerima</button></div></td>
       </tr>`;
     });
 
     const ownerInfo = d.reminderCfg.ownerWaPhone
-      ? `WA Pemilik: <b>${esc(d.reminderCfg.ownerWaPhone)}</b> (${d.reminderCfg.reminderEnabled ? 'Aktif via Server Cloudflare' : 'Dinonaktifkan'})`
+      ? `WA Pemilik: <b>${esc(d.reminderCfg.ownerWaPhone)}</b> (${d.reminderCfg.reminderEnabled ? 'Pengaturan server aktif' : 'Dinonaktifkan'})`
       : 'Nomor WA pemilik belum diatur di menu <b>Pengaturan</b>.';
 
     const reminderBanner = reminders.length
@@ -173,7 +195,7 @@ async function render() {
       const s = d.suppliers.find((x) => x.id === i.supplierId);
       const rem = Math.max(0, Number(i.total) - Number(i.paidAmount));
       return `<tr><td><b>${esc(s?.name || 'Supplier')}</b><div class="muted">No: ${esc(i.invoiceNumber || '-')}${i.notes ? ' • ' + esc(i.notes) : ''}</div></td><td>${esc(formatIndoDate(i.dueDate))}</td><td>${fmt(i.total)}</td><td class="amount">${fmt(rem)}</td><td><span class="badge ${status(i)[1]}">${status(i)[0]}</span></td></tr>`;
-    }))}</div><div class="section notice">Data tersimpan lokal di browser/perangkat ini dan disinkronkan ke Cloudflare Worker untuk pengiriman WhatsApp resmi terjadwal (bahkan saat aplikasi ditutup). Lakukan backup JSON berkala di menu Pengaturan.</div>`;
+    }))}</div><div class="section notice">Data tersimpan lokal di browser/perangkat ini. Pengiriman WhatsApp manual dapat disiapkan untuk beberapa nomor penerima. Pengiriman otomatis saat aplikasi ditutup memerlukan WhatsApp Cloud API resmi. Lakukan backup JSON berkala di menu Pengaturan.</div>`;
   } else if (page === 'suppliers') {
     const rows = d.suppliers
       .filter((x) => x.name.toLowerCase().includes(search.toLowerCase()))
@@ -226,7 +248,7 @@ async function render() {
       </div>
       <div class="section card">
         <h3>Pengaturan Pengingat Otomatis WhatsApp</h3>
-        <p class="muted">Pengingat otomatis dikirim server Cloudflare ke semua nomor penerima yang terdaftar. Token API tetap tersimpan aman di Cloudflare.</p>
+        <p class="muted">Daftarkan beberapa nomor penerima. Dari daftar tagihan, siapkan pesan WhatsApp yang sama untuk setiap nomor dan kirim satu per satu. Pengiriman otomatis server memerlukan WhatsApp Cloud API resmi.</p>
         <div class="section">
           <b>Daftar penerima WhatsApp</b>
           <div class="muted">Nomor pemilik lama tetap digunakan sebagai penerima utama bila daftar ini masih kosong.</div>
@@ -488,6 +510,29 @@ document.addEventListener('click', async (e) => {
     } catch (x) {
       toast(x.message);
     }
+  }
+
+  const multiReminderEl = findAttrTarget(e, 'data-send-multi-reminder');
+  const multiReminderId = multiReminderEl?.getAttribute('data-send-multi-reminder');
+  if (multiReminderId) {
+    const invoice = (await S.listInvoices()).find((x) => x.id === multiReminderId);
+    if (!invoice) return toast('Tagihan tidak ditemukan');
+    const supplier = (await S.listSuppliers()).find((x) => x.id === invoice.supplierId);
+    const [cfg, recipients] = await Promise.all([S.getReminderConfig(), S.listRecipients()]);
+    const targets = reminderRecipients(cfg, recipients);
+    if (!targets.length) {
+      toast('Tambahkan nomor penerima di menu Pengaturan terlebih dahulu');
+      page = 'settings';
+      await render();
+      return;
+    }
+    const msg = buildReminderMessage(invoice, supplier);
+    modal = `<div class="modal" id="modal"><div class="modalbox"><div class="modalhead"><h3>Kirim pengingat ke beberapa nomor</h3><button class="close" data-action="close">✕</button></div><p class="muted">Pilih nomor satu per satu. WhatsApp akan terbuka dengan pesan yang sudah disiapkan; tekan tombol Kirim di WhatsApp untuk mengirim.</p><div class="section">${targets.map((r, index) => {
+      const url = supplierWhatsAppUrl(r.phone, msg);
+      return `<div class="actions" style="justify-content:space-between;margin-top:8px"><span><b>${esc(index + 1)}. ${esc(r.name)}</b><br><span class="muted">${esc(r.phone)}</span></span><a class="btn light small" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Buka WhatsApp</a></div>`;
+    }).join('')}</div><div class="actions" style="margin-top:14px"><button class="btn light" type="button" data-action="close">Selesai</button></div></div></div>`;
+    await render();
+    return;
   }
 
   const prevEl = findAttrTarget(e, 'data-preview-reminder');
