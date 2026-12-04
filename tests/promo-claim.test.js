@@ -3,8 +3,9 @@ import { exportBackupPayload, validateBackupPayload } from '../backup-engine.js'
 
 class MemoryStorage {
   #data = new Map();
+  failKey = null;
   getItem(key) { return this.#data.has(key) ? this.#data.get(key) : null; }
-  setItem(key, value) { this.#data.set(key, String(value)); }
+  setItem(key, value) { if (key === this.failKey) { this.failKey = null; throw new Error('Simulated storage full'); } this.#data.set(key, String(value)); }
   removeItem(key) { this.#data.delete(key); }
   clear() { this.#data.clear(); }
 }
@@ -196,5 +197,14 @@ assert.deepEqual(restoredLegacy.promoRedemptions, []);
 const invalidDateBackup = structuredClone(backup);
 invalidDateBackup.data.promoEntries[0].collectionDate = '2026-02-31';
 assert.throws(() => validateBackupPayload(invalidDateBackup), /Tanggal hadiah promo/);
+
+// Pemulihan fallback harus mengembalikan data lama jika penulisan salah satu store gagal.
+const db = await import('../storage-idb.js');
+const beforeRestore = await db.snapshot();
+const replacementData = structuredClone(beforeRestore);
+replacementData.meta = [...replacementData.meta, { id: 'restore-test', key: 'restore-test', value: true }];
+localStorage.failKey = 'samoedra_one_v2_fallback_promoEntries';
+await assert.rejects(db.replaceAllAtomic(replacementData), /Pemulihan backup gagal/);
+assert.deepEqual(await db.snapshot(), beforeRestore);
 
 console.log('Promo Claim data tests: PASS');
