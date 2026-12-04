@@ -152,3 +152,26 @@ entries = await S.listPromoEntries();
 assert.equal(S.promoEntryStatus(entries.find(x => x.id === itemsOnly.id)), 'Sudah ditukar');
 
 console.log('Promo Claim data tests: PASS');
+
+
+// Dua penukaran bersamaan tidak boleh memakai saldo hadiah yang sama.
+const concurrent = await S.addPromoEntry({
+  shop: 'Toko Uji Bersamaan', brand: 'Aquviva',
+  collectionDate: '2026-12-05',
+  items: [{ name: 'Botol 600ml', quantity: 10 }]
+});
+const concurrentResults = await Promise.allSettled([
+  S.redeemPromoBatch({
+    distributor: 'Distributor Bersamaan', redemptionDate: '2026-12-05',
+    allocations: [{ entryId: concurrent.id, items: [{ name: 'Botol 600ml', quantity: 7 }] }]
+  }),
+  S.redeemPromoEntry(concurrent.id, {
+    distributor: 'Distributor Bersamaan', redemptionDate: '2026-12-05',
+    items: [{ name: 'Botol 600ml', quantity: 7 }]
+  })
+]);
+assert.equal(concurrentResults.filter(x => x.status === 'fulfilled').length, 1);
+assert.equal(concurrentResults.filter(x => x.status === 'rejected').length, 1);
+entries = await S.listPromoEntries();
+const concurrentSaved = entries.find(x => x.id === concurrent.id);
+assert.equal(concurrentSaved.redeemedItems.find(x => x.name === 'Botol 600ml').quantity, 7);
