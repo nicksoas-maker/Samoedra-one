@@ -375,7 +375,7 @@ function modalForm(title, body, submit) {
 }
 
 function field(label, name, type = 'text', required = true, extra = '') {
-  return `<div class="field"><label>${label}</label><input name="${name}" type="${type}" ${required ? 'required' : ''} ${extra}></div>`;
+  return `<div class="field"><label>${label}</label><input name="${esc(name)}" type="${type}" ${required ? 'required' : ''} ${extra}></div>`;
 }
 
 function parseNameQuantityLines(raw,label='Daftar hadiah') {
