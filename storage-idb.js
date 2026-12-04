@@ -1,6 +1,6 @@
 const DB_NAME = 'samoedra_one_db';
-const DB_VERSION = 1;
-const STORES = ['meta', 'suppliers', 'invoices', 'invoicePayments', 'cashflows'];
+const DB_VERSION = 2;
+const STORES = ['meta', 'suppliers', 'invoices', 'invoicePayments', 'cashflows', 'promoEntries', 'promoRedemptions'];
 const LS_PREFIX = 'samoedra_one_v2_fallback_';
 
 let cachedDB = null;
@@ -191,10 +191,26 @@ export async function snapshot() {
 export async function replaceAllAtomic(data) {
   const db = await openDB();
   if (!db) {
-    for (const s of STORES) {
-      writeFallback(s, Array.isArray(data[s]) ? data[s] : []);
+    const previous = {};
+    try {
+      for (const s of STORES) {
+        previous[s] = typeof localStorage === 'undefined' ? null : localStorage.getItem(LS_PREFIX + s);
+      }
+      for (const s of STORES) {
+        writeFallback(s, Array.isArray(data[s]) ? data[s] : []);
+      }
+      return true;
+    } catch (err) {
+      for (const s of STORES) {
+        try {
+          if (typeof localStorage !== 'undefined' && Object.prototype.hasOwnProperty.call(previous, s)) {
+            if (previous[s] === null) localStorage.removeItem(LS_PREFIX + s);
+            else localStorage.setItem(LS_PREFIX + s, previous[s]);
+          }
+        } catch (_) {}
+      }
+      throw new Error('Pemulihan backup gagal disimpan. Data sebelumnya dipertahankan sebisa mungkin; periksa ruang penyimpanan perangkat.');
     }
-    return true;
   }
 
   return new Promise((res, rej) => {
@@ -211,10 +227,66 @@ export async function replaceAllAtomic(data) {
     } catch (err) {
       cachedDB = null;
       useFallbackStorage = true;
-      for (const s of STORES) {
-        writeFallback(s, Array.isArray(data[s]) ? data[s] : []);
+      const previous = {};
+      try {
+        for (const s of STORES) {
+          previous[s] = typeof localStorage === 'undefined' ? null : localStorage.getItem(LS_PREFIX + s);
+        }
+        for (const s of STORES) {
+          writeFallback(s, Array.isArray(data[s]) ? data[s] : []);
+        }
+        res(true);
+      } catch (fallbackError) {
+        for (const s of STORES) {
+          try {
+            if (typeof localStorage !== 'undefined' && Object.prototype.hasOwnProperty.call(previous, s)) {
+              if (previous[s] === null) localStorage.removeItem(LS_PREFIX + s);
+              else localStorage.setItem(LS_PREFIX + s, previous[s]);
+            }
+          } catch (_) {}
+        }
+        rej(new Error('Pemulihan backup gagal disimpan. Data sebelumnya dipertahankan sebisa mungkin; periksa ruang penyimpanan perangkat.'));
       }
-      res(true);
     }
+  });
+}
+
+export async function putManyAtomic(records) {
+  const db = await openDB();
+  if (!db) {
+    const grouped = {}, previous = {};
+    for (const {store,row} of records) {
+      if (!STORES.includes(store)) throw new Error('Penyimpanan tidak dikenal: '+store);
+      if (!grouped[store]) {
+        previous[store] = typeof localStorage === 'undefined' ? null : localStorage.getItem(LS_PREFIX + store);
+        grouped[store] = readFallback(store);
+      }
+      const list = grouped[store], index = list.findIndex(x => x && x.id === row.id);
+      if (index >= 0) list[index] = row; else list.push(row);
+    }
+    try {
+      for (const [store, rows] of Object.entries(grouped)) writeFallback(store, rows);
+    } catch (err) {
+      for (const [store, raw] of Object.entries(previous)) {
+        try {
+          if (typeof localStorage !== 'undefined') {
+            if (raw === null) localStorage.removeItem(LS_PREFIX + store);
+            else localStorage.setItem(LS_PREFIX + store, raw);
+          }
+        } catch (_) {}
+      }
+      throw new Error('Penukaran gagal disimpan. Perubahan dibatalkan; periksa ruang penyimpanan perangkat.');
+    }
+    return true;
+  }
+  return new Promise((resolve,reject) => {
+    try {
+      const stores = [...new Set(records.map(x=>x.store))];
+      const tx = db.transaction(stores,'readwrite');
+      for (const {store,row} of records) tx.objectStore(store).put(row);
+      tx.oncomplete=()=>resolve(true);
+      tx.onerror=()=>reject(tx.error);
+      tx.onabort=()=>reject(tx.error||new Error('Penukaran promo dibatalkan.'));
+    } catch (err) { reject(err); }
   });
 }

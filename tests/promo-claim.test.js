@@ -1,0 +1,219 @@
+import assert from 'node:assert/strict';
+import { exportBackupPayload, validateBackupPayload } from '../backup-engine.js';
+
+class MemoryStorage {
+  #data = new Map();
+  failKey = null;
+  getItem(key) { return this.#data.has(key) ? this.#data.get(key) : null; }
+  setItem(key, value) { if (key === this.failKey) { this.failKey = null; throw new Error('Simulated storage full'); } this.#data.set(key, String(value)); }
+  removeItem(key) { this.#data.delete(key); }
+  clear() { this.#data.clear(); }
+}
+globalThis.localStorage = new MemoryStorage();
+
+const S = await import('../store.js');
+
+await assert.rejects(
+  S.addPromoEntry({ shop: 'Toko Salah', brand: 'Aquviva', collectionDate: '2026-02-31', cashAmount: 1000 }),
+  /Tanggal penerimaan/
+);
+
+const sri = await S.addPromoEntry({
+  shop: 'Toko Sri', brand: 'Aquviva', distributor: 'Distributor A',
+  collectionDate: '2026-12-01', cashAmount: 35000,
+  items: [{ name: 'Botol Aquviva 700ml', quantity: 7 }]
+});
+const maju = await S.addPromoEntry({
+  shop: 'Toko Maju', brand: 'Le Minerale', distributor: 'Distributor A',
+  collectionDate: '2026-12-02', cashAmount: 10000,
+  items: [{ name: 'Botol 600ml', quantity: 4 }]
+});
+
+const first = await S.redeemPromoBatch({
+  distributor: 'Distributor A', redemptionDate: '2026-12-04',
+  allocations: [
+    { entryId: sri.id, cashHanded: 15000, cashReplacement: 15000,
+      items: [{ name: 'Botol Aquviva 700ml', quantity: 3 }],
+      replacementItems: [{ name: 'Botol Aquviva 700ml', quantity: 3 }] },
+    { entryId: maju.id, cashHanded: 10000, cashReplacement: 10000,
+      items: [{ name: 'Botol 600ml', quantity: 4 }],
+      replacementItems: [{ name: 'Botol 600ml', quantity: 4 }] }
+  ]
+});
+assert.equal(first.cashHanded, 25000);
+assert.equal(first.allocations.length, 2);
+assert.equal(first.shop, '2 toko');
+
+let entries = await S.listPromoEntries();
+assert.equal(S.promoEntryStatus(entries.find(x => x.id === sri.id)), 'Sebagian ditukar');
+assert.equal(S.promoEntryStatus(entries.find(x => x.id === maju.id)), 'Sudah ditukar');
+
+const second = await S.redeemPromoBatch({
+  distributor: 'Distributor A', redemptionDate: '2026-12-05',
+  allocations: [{ entryId: sri.id, cashHanded: 20000, cashReplacement: 20000,
+    items: [{ name: 'Botol Aquviva 700ml', quantity: 4 }] }]
+});
+assert.equal(second.cashHanded, 20000);
+entries = await S.listPromoEntries();
+assert.equal(S.promoEntryStatus(entries.find(x => x.id === sri.id)), 'Sudah ditukar');
+
+const distributorB = await S.addPromoEntry({
+  shop: 'Toko B', brand: 'Teh Pucuk', distributor: 'Distributor B',
+  collectionDate: '2026-12-03', cashAmount: 5000
+});
+const historyBefore = (await S.listPromoRedemptions()).length;
+await assert.rejects(
+  S.redeemPromoBatch({
+    distributor: 'Distributor A', redemptionDate: '2026-12-05',
+    allocations: [{ entryId: distributorB.id, cashHanded: 5000 }]
+  }),
+  /Pisahkan penukaran/
+);
+assert.equal((await S.listPromoRedemptions()).length, historyBefore);
+await assert.rejects(
+  S.redeemPromoBatch({
+    distributor: 'Distributor B', redemptionDate: '2026-02-31',
+    allocations: [{ entryId: distributorB.id, cashHanded: 5000 }]
+  }),
+  /Tanggal penukaran/
+);
+assert.equal((await S.listPromoRedemptions()).length, historyBefore);
+
+const unlockedBatch = await S.addPromoEntry({
+  shop: 'Toko Kunci Batch', brand: 'Aquviva',
+  collectionDate: '2026-12-03', cashAmount: 5000
+});
+await S.redeemPromoBatch({
+  distributor: 'Distributor A', redemptionDate: '2026-12-05',
+  allocations: [{ entryId: unlockedBatch.id, cashHanded: 1000 }]
+});
+entries = await S.listPromoEntries();
+assert.equal(entries.find(x => x.id === unlockedBatch.id).distributor, 'Distributor A');
+await assert.rejects(
+  S.redeemPromoBatch({
+    distributor: 'Distributor B', redemptionDate: '2026-12-06',
+    allocations: [{ entryId: unlockedBatch.id, cashHanded: 1000 }]
+  }),
+  /tercatat untuk distributor/
+);
+
+const unlockedSingle = await S.addPromoEntry({
+  shop: 'Toko Kunci Single', brand: 'Teh Pucuk',
+  collectionDate: '2026-12-03', cashAmount: 5000
+});
+await S.redeemPromoEntry(unlockedSingle.id, {
+  distributor: 'Distributor C', redemptionDate: '2026-12-05', cashHanded: 1000
+});
+entries = await S.listPromoEntries();
+assert.equal(entries.find(x => x.id === unlockedSingle.id).distributor, 'Distributor C');
+await assert.rejects(
+  S.redeemPromoEntry(unlockedSingle.id, {
+    distributor: 'Distributor D', redemptionDate: '2026-12-06', cashHanded: 1000
+  }),
+  /sudah tercatat untuk distributor/
+);
+
+
+const cashOnly = await S.addPromoEntry({
+  shop: 'Toko Uang Saja', brand: 'Teh Pucuk',
+  collectionDate: '2026-12-03', cashAmount: 12000
+});
+const cashOnlyRedemption = await S.redeemPromoBatch({
+  distributor: 'Distributor Uang', redemptionDate: '2026-12-05',
+  allocations: [{ entryId: cashOnly.id, cashHanded: 12000, cashReplacement: 11000 }]
+});
+assert.equal(cashOnlyRedemption.cashHanded, 12000);
+assert.equal(cashOnlyRedemption.cashReplacement, 11000);
+entries = await S.listPromoEntries();
+assert.equal(S.promoEntryStatus(entries.find(x => x.id === cashOnly.id)), 'Sudah ditukar');
+
+const itemsOnly = await S.addPromoEntry({
+  shop: 'Toko Barang Saja', brand: 'Aquviva',
+  collectionDate: '2026-12-03',
+  items: [{ name: 'Tutup Botol Unik / 700ml', quantity: 2 }]
+});
+await S.redeemPromoEntry(itemsOnly.id, {
+  distributor: 'Distributor Barang', redemptionDate: '2026-12-05',
+  items: [{ name: 'Tutup Botol Unik / 700ml', quantity: 1 }],
+  replacementItems: [{ name: 'Botol Pengganti', quantity: 1 }]
+});
+entries = await S.listPromoEntries();
+assert.equal(S.promoEntryStatus(entries.find(x => x.id === itemsOnly.id)), 'Sebagian ditukar');
+await assert.rejects(
+  S.redeemPromoEntry(itemsOnly.id, {
+    distributor: 'Distributor Barang', redemptionDate: '2026-12-06',
+    items: [{ name: 'Tutup Botol Unik / 700ml', quantity: 2 }]
+  }),
+  /melebihi sisa/
+);
+await S.redeemPromoEntry(itemsOnly.id, {
+  distributor: 'Distributor Barang', redemptionDate: '2026-12-06',
+  items: [{ name: 'Tutup Botol Unik / 700ml', quantity: 1 }]
+});
+entries = await S.listPromoEntries();
+assert.equal(S.promoEntryStatus(entries.find(x => x.id === itemsOnly.id)), 'Sudah ditukar');
+
+
+// Dua penukaran bersamaan tidak boleh memakai saldo hadiah yang sama.
+const concurrent = await S.addPromoEntry({
+  shop: 'Toko Uji Bersamaan', brand: 'Aquviva',
+  collectionDate: '2026-12-05',
+  items: [{ name: 'Botol 600ml', quantity: 10 }]
+});
+const concurrentResults = await Promise.allSettled([
+  S.redeemPromoBatch({
+    distributor: 'Distributor Bersamaan', redemptionDate: '2026-12-05',
+    allocations: [{ entryId: concurrent.id, items: [{ name: 'Botol 600ml', quantity: 7 }] }]
+  }),
+  S.redeemPromoEntry(concurrent.id, {
+    distributor: 'Distributor Bersamaan', redemptionDate: '2026-12-05',
+    items: [{ name: 'Botol 600ml', quantity: 7 }]
+  })
+]);
+assert.equal(concurrentResults.filter(x => x.status === 'fulfilled').length, 1);
+assert.equal(concurrentResults.filter(x => x.status === 'rejected').length, 1);
+entries = await S.listPromoEntries();
+const concurrentSaved = entries.find(x => x.id === concurrent.id);
+assert.equal(concurrentSaved.redeemedItems.find(x => x.name === 'Botol 600ml').quantity, 7);
+
+const unsafeIdBackup = structuredClone(await exportBackupPayload());
+unsafeIdBackup.data.promoEntries[0].id = 'bad\"><img src=x onerror=alert(1)>';
+assert.throws(() => validateBackupPayload(unsafeIdBackup), /ID promoEntries tidak valid/);
+
+const backup = await exportBackupPayload();
+assert.equal(validateBackupPayload(backup).promoEntries.length, (await S.listPromoEntries()).length);
+const damagedBackup = structuredClone(backup);
+damagedBackup.data.promoEntries[0].redeemedItems = [{ name: 'Barang Palsu', quantity: 999 }];
+assert.throws(() => validateBackupPayload(damagedBackup), /melebihi hadiah asal/);
+
+
+
+// Backup V1 lama tanpa toko promo tetap dapat dipulihkan sebagai data promo kosong.
+const legacyBackup = structuredClone(backup);
+legacyBackup.schemaVersion = 1;
+delete legacyBackup.data.promoEntries;
+delete legacyBackup.data.promoRedemptions;
+const restoredLegacy = validateBackupPayload(legacyBackup);
+assert.deepEqual(restoredLegacy.promoEntries, []);
+assert.deepEqual(restoredLegacy.promoRedemptions, []);
+
+// Rincian barang pada setiap alokasi distributor juga harus tervalidasi.
+const damagedAllocation = structuredClone(backup);
+damagedAllocation.data.promoRedemptions[0].allocations[0].replacementItems = [{ name: 'Barang Rusak', quantity: 0 }];
+assert.throws(() => validateBackupPayload(damagedAllocation), /Barang pengganti per toko tidak valid/);
+
+// Tanggal kalender yang mustahil harus ditolak saat memeriksa backup.
+const invalidDateBackup = structuredClone(backup);
+invalidDateBackup.data.promoEntries[0].collectionDate = '2026-02-31';
+assert.throws(() => validateBackupPayload(invalidDateBackup), /Tanggal hadiah promo/);
+
+// Pemulihan fallback harus mengembalikan data lama jika penulisan salah satu store gagal.
+const db = await import('../storage-idb.js');
+const beforeRestore = await db.snapshot();
+const replacementData = structuredClone(beforeRestore);
+replacementData.meta = [...replacementData.meta, { id: 'restore-test', key: 'restore-test', value: true }];
+localStorage.failKey = 'samoedra_one_v2_fallback_promoEntries';
+await assert.rejects(db.replaceAllAtomic(replacementData), /Pemulihan backup gagal/);
+assert.deepEqual(await db.snapshot(), beforeRestore);
+
+console.log('Promo Claim data tests: PASS');

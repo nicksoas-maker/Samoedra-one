@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, "feature/v2.6-multi-whatsapp"]
+    branches: [main, "feature/v2.6-multi-whatsapp", "feature/promo-claim-v1"]
 
 jobs:
   javascript-and-worker-build:
@@ -25,5 +25,7 @@ jobs:
               node --input-type=module --check < "$file"
             fi
           done
+      - name: Test Promo Claim data integrity
+        run: node --experimental-default-type=module tests/promo-claim.test.js
       - name: Validate Cloudflare Worker bundle without deploying
         run: npx --yes wrangler@4 deploy --dry-run --outdir /tmp/samoedra-one-worker-build
