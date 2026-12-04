@@ -127,6 +127,12 @@ async function runScheduledReminders(env) {
     console.log('Kredensial WhatsApp Cloud API belum diatur di secret Worker.');
     return;
   }
+  // Pengingat terjadwal adalah pesan bisnis proaktif. Gunakan template Meta
+  // yang telah disetujui; jangan kirim free-form text di luar jendela 24 jam.
+  if (!env.WHATSAPP_TEMPLATE_NAME) {
+    console.error('WHATSAPP_TEMPLATE_NAME belum diatur. Pengingat otomatis dilewati sampai template Meta disetujui dan dikonfigurasi.');
+    return;
+  }
 
   const raw = await env.REMINDER_KV.get('SAMOEDRA_STATE', { type: 'json' });
   if (!raw || raw.reminderEnabled === false) return;
@@ -165,19 +171,16 @@ async function runScheduledReminders(env) {
 
     // Cegah pesan ganda untuk tagihan, tanggal pengingat, dan sisa tagihan yang sama
     const supplier = supplierMap.get(inv.supplierId);
-    const message = [
-      '🔔 PENGINGAT TAGIHAN SAMOEDRA ONE',
-      '',
-      `Supplier: ${supplier?.name || 'Supplier'}`,
-      `Nomor Tagihan: ${inv.invoiceNumber || '-'}`,
-      `Jatuh Tempo: ${formatIndoDate(inv.dueDate)}`,
-      `Total Tagihan: ${formatRupiah(total)}`,
-      `Sudah Dibayar: ${formatRupiah(paid)}`,
-      `Sisa Tagihan: ${formatRupiah(remaining)}`,
-      `Status: ${statusLabel}`,
-      '',
-      'Jangan lupa siapkan pembayaran!'
-    ].join('\n');
+    // Template Meta yang disetujui harus memiliki 7 parameter body sesuai urutan ini.
+    const templateParameters = [
+      supplier?.name || 'Supplier',
+      inv.invoiceNumber || '-',
+      formatIndoDate(inv.dueDate),
+      formatRupiah(total),
+      formatRupiah(paid),
+      formatRupiah(remaining),
+      statusLabel
+    ];
 
     for (const recipient of validRecipients) {
       const dedupKey = `REM_SENT:${inv.id}:${todayStr}:${remaining}:${recipient.phone}`;
@@ -193,8 +196,15 @@ async function runScheduledReminders(env) {
           body: JSON.stringify({
             messaging_product: 'whatsapp',
             to: recipient.phone,
-            type: 'text',
-            text: { body: `Untuk: ${recipient.name}\n\n${message}` }
+            type: 'template',
+            template: {
+              name: env.WHATSAPP_TEMPLATE_NAME,
+              language: { code: env.WHATSAPP_TEMPLATE_LANGUAGE || 'id' },
+              components: [{
+                type: 'body',
+                parameters: templateParameters.map((value) => ({ type: 'text', text: String(value) }))
+              }]
+            }
           })
         });
         if (waRes.ok) {
