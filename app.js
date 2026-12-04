@@ -184,11 +184,11 @@ async function render() {
     });
 
     const ownerInfo = d.reminderCfg.ownerWaPhone
-      ? `WA Pemilik: <b>${esc(d.reminderCfg.ownerWaPhone)}</b> (${d.reminderCfg.reminderEnabled ? 'Pengaturan server aktif' : 'Dinonaktifkan'})`
+      ? `WA Pemilik: <b>${esc(d.reminderCfg.ownerWaPhone)}</b> (Nomor utama)`
       : 'Nomor WA pemilik belum diatur di menu <b>Pengaturan</b>.';
 
     const reminderBanner = reminders.length
-      ? `<div class="section reminder-alert"><b>🔔 Pengingat Otomatis Tagihan:</b> Terdapat <b>${reminders.length} tagihan</b> dalam 7 hari ke depan atau sudah terlambat. ${ownerInfo}</div>`
+      ? `<div class="section reminder-alert"><b>🔔 Daftar Pengingat Tagihan:</b> Terdapat <b>${reminders.length} tagihan</b> dalam 7 hari ke depan atau sudah terlambat. ${ownerInfo}</div>`
       : `<div class="section notice"><b>🔔 Pengingat Otomatis Tagihan:</b> Tidak ada tagihan aktif pada jangka 7 hari ke depan atau sudah terlambat. ${ownerInfo}</div>`;
 
     content = `<div class="welcome"><div><h1>Selamat datang 👋</h1><div class="muted">Ringkasan usaha ${esc(d.profile)}</div></div><button class="btn gold" data-action="new-invoice">+ Catat tagihan</button></div>${reminderBanner}<div class="grid">${stat('Total tagihan belum lunas', fmt(outstanding), 'Sisa tagihan aktif supplier')}${stat('Jatuh tempo hari ini', fmt(dueTodayAmt), 'Perlu disiapkan hari ini')}${stat('Tagihan terlambat', fmt(overdueAmt), 'Diingatkan harian sampai lunas')}${stat('Jatuh Tempo 7 Hari & Arus Kas Bersih', `${upcomingH7Count} Tagihan • ${fmt(cash)}`, 'Jadwal 7 hari ke depan & selisih kas')}</div><div class="section"><div class="section-head"><h2>Daftar pengingat jatuh tempo</h2><span class="muted">7 Hari ke Depan &amp; Terlambat (Lunas otomatis berhenti)</span></div>${table(['Supplier / Tagihan', 'Jatuh tempo', 'Rincian nominal', 'Aksi'], reminderRows, 'Tidak ada tagihan jatuh tempo dalam 7 hari atau yang terlambat.')}</div><div class="section"><div class="section-head"><h2>Tagihan terbaru</h2><button class="btn light small" data-page="invoices">Lihat semua</button></div>${table(['Supplier / Tagihan', 'Jatuh tempo', 'Total', 'Sisa', 'Status'], recent.map((i) => {
@@ -247,8 +247,8 @@ async function render() {
         <div class="actions" style="margin-top:12px"><button class="btn" data-action="save-profile">Simpan nama usaha</button></div>
       </div>
       <div class="section card">
-        <h3>Pengaturan Pengingat Otomatis WhatsApp</h3>
-        <p class="muted">Daftarkan beberapa nomor penerima. Dari daftar tagihan, siapkan pesan WhatsApp yang sama untuk setiap nomor dan kirim satu per satu. Pengiriman otomatis server memerlukan WhatsApp Cloud API resmi.</p>
+        <h3>Pengiriman Pengingat WhatsApp</h3>
+        <p class="muted">Mode utama: gunakan WhatsApp biasa. Daftarkan beberapa nomor, lalu dari daftar tagihan tekan “Kirim ke penerima”. WhatsApp akan terbuka satu per satu dan Anda menekan Kirim sendiri. Tidak perlu Facebook Developer atau WhatsApp Cloud API. Integrasi server otomatis hanya pilihan tambahan dan memerlukan WhatsApp Cloud API resmi.</p>
         <div class="section">
           <b>Daftar penerima WhatsApp</b>
           <div class="muted">Nomor pemilik lama tetap digunakan sebagai penerima utama bila daftar ini masih kosong.</div>
@@ -261,13 +261,13 @@ async function render() {
         </div>
         <div class="formgrid">
           <div class="field"><label>Nomor WhatsApp Pemilik (utama / kompatibilitas lama)</label><input id="ownerWaPhone" type="tel" placeholder="081234567890 atau 6281234567890" value="${esc(cfg.ownerWaPhone)}"></div>
-          <div class="field"><label>Status Pengingat Otomatis</label><select id="reminderEnabled"><option value="true" ${cfg.reminderEnabled ? 'selected' : ''}>Aktif</option><option value="false" ${!cfg.reminderEnabled ? 'selected' : ''}>Nonaktif</option></select></div>
-          <div class="field"><label>URL Cloudflare Worker</label><input id="workerUrl" type="url" placeholder="https://samoedra-one.nicksoas.workers.dev" value="${esc(cfg.workerUrl)}"></div>
+          <div class="field"><label>Pengingat server (opsional)</label><select id="reminderEnabled"><option value="true" ${cfg.reminderEnabled ? 'selected' : ''}>Aktif</option><option value="false" ${!cfg.reminderEnabled ? 'selected' : ''}>Nonaktif</option></select></div>
+          <div class="field"><label>URL Cloudflare Worker (opsional)</label><input id="workerUrl" type="url" placeholder="https://samoedra-one.nicksoas.workers.dev" value="${esc(cfg.workerUrl)}"></div>
           <div class="field"><label>Sync Secret Token (Opsional)</label><input id="syncSecret" type="password" autocomplete="new-password" placeholder="Isi jika SYNC_SECRET dipasang di Cloudflare" value="${esc(cfg.syncSecret)}"></div>
         </div>
         <div class="actions" style="margin-top:14px">
           <button class="btn gold" data-action="save-reminder-config">Simpan pengaturan pengingat</button>
-          <button class="btn" data-action="sync-worker">Sinkronkan tagihan ke server sekarang</button>
+          <button class="btn" data-action="sync-worker">Sinkronkan ke server (opsional)</button>
         </div>
       </div>
       <div class="section card">
