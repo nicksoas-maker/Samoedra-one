@@ -32,7 +32,10 @@ export default {
 
       const state = {
         ownerWaPhone: normalizePhone(payload.ownerWaPhone || ''),
-        recipients: Array.isArray(payload.recipients) ? payload.recipients.map((r) => ({ name: String(r.name || 'Penerima'), phone: normalizePhone(r.phone || '') })).filter((r) => r.phone) : [],
+        recipients: Array.isArray(payload.recipients) ? payload.recipients.map((item) => {
+          const r = item && typeof item === 'object' ? item : {};
+          return { name: String(r.name || 'Penerima'), phone: normalizePhone(r.phone || '') };
+        }).filter((r) => r.phone) : [],
         reminderEnabled: payload.reminderEnabled !== false,
         syncedAt: payload.syncedAt || new Date().toISOString(),
         suppliers: Array.isArray(payload.suppliers) ? payload.suppliers : [],
@@ -64,8 +67,11 @@ export default {
 
 function normalizePhone(raw) {
   let digits = String(raw || '').replace(/\D/g, '');
+  if (!digits) return '';
   if (digits.startsWith('0')) digits = '62' + digits.slice(1);
-  if (digits && !digits.startsWith('62')) digits = '62' + digits;
+  else if (digits.startsWith('8')) digits = '62' + digits;
+  else if (!digits.startsWith('62')) digits = '62' + digits;
+  if (digits.length < 10 || digits.length > 15) return '';
   return digits;
 }
 
