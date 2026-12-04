@@ -1,9 +1,7 @@
-SAMOEDRA ONE V2 — PAKET STRUKTUR ROOT DATAR
-Unggah semua file di dalam ZIP ini langsung ke root branch main repository GitHub samoedra-one (tanpa folder tambahan).
+SAMOEDRA ONE V2.4 — PAKET WEB PWA (KHUSUS REPOSITORY FRONTEND)
+Unggah semua 8 file di dalam ZIP ini langsung ke root branch main repository GitHub samoedra-one.
+JANGAN masukkan file wrangler.toml atau worker.js ke repository web utama agar build Cloudflare tidak gagal.
+
 Konfigurasi build/deploy:
 - Build command: kosong
 - Output directory: /
-
-Catatan penting:
-- Data tersimpan lokal di browser/perangkat menggunakan IndexedDB (belum sinkron cloud).
-- Uji terlebih dahulu dengan data contoh serta backup/restore JSON sebelum memakai data usaha sebenarnya.
