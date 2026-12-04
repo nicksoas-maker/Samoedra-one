@@ -7,7 +7,7 @@ Folder ini berisi implementasi sisi server untuk mengirim pengingat tagihan otom
 - Pengingat terjadwal hanya memakai **template WhatsApp yang sudah disetujui Meta**. Worker tidak mengirim pesan teks bebas untuk pengingat proaktif, sehingga tidak mengandalkan jendela layanan 24 jam.
 - Template harus memiliki 7 variabel body berurutan: nama supplier, nomor tagihan, tanggal jatuh tempo, total tagihan, jumlah dibayar, sisa tagihan, dan status. Nama/language template dikonfigurasi lewat `WHATSAPP_TEMPLATE_NAME` dan `WHATSAPP_TEMPLATE_LANGUAGE`.
 - Pengiriman berjalan otomatis di server sesuai jadwal Cron meskipun browser/aplikasi ditutup.
-- Deduplikasi per tagihan, tanggal WIB, sisa tagihan, dan nomor penerima (`REM_SENT:<invoiceId>:<tanggalWIB>:<sisaTagihan>:<recipientPhone>`) mencegah pengiriman pesan ganda pada tanggal pengingat yang sama, dan otomatis memperbarui pengingat jika nominal sisa tagihan berubah setelah pembayaran sebagian.
+- Deduplikasi per tagihan, tanggal WIB, sisa tagihan, dan nomor penerima (`REM_SENT:<invoiceId>:<tanggalWIB>:<sisaTagihan>:<recipientPhone>`) menandai pesan yang berhasil dikirim per penerima pada tanggal pengingat yang sama, dan membuat kunci baru jika nominal sisa tagihan berubah setelah pembayaran sebagian. Karena penyimpanan KV bersifat eventual consistency, mekanisme ini bukan jaminan exactly-once saat terjadi eksekusi bersamaan.
 - Jika tagihan sudah lunas (`sisa <= 0`), pengingat langsung berhenti.
 
 ## Langkah Deploy Cloudflare Worker
@@ -21,4 +21,4 @@ Folder ini berisi implementasi sisi server untuk mengirim pengingat tagihan otom
      `Pengingat tagihan. Supplier: {{1}}. Nomor: {{2}}. Jatuh tempo: {{3}}. Total: {{4}}. Dibayar: {{5}}. Sisa: {{6}}. Status: {{7}}. Mohon siapkan pembayaran.`
    - Jangan aktifkan pengingat otomatis sebelum template disetujui Meta.
 3. Jalankan `npx wrangler deploy`.
-4. Di aplikasi **SAMOEDRA ONE**, buka menu **Pengaturan**, isi **Nomor WhatsApp Pemilik**, **URL Cloudflare Worker**, dan **Sync Secret Token** (jika dipakai), lalu tekan **Sinkronkan tagihan ke server sekarang**.
+4. Di aplikasi **SAMOEDRA ONE**, buka menu **Pengaturan**, isi **Nomor WhatsApp Pemilik**, **URL Cloudflare Worker**, dan **Sync Secret Token** (wajib), lalu tekan **Sinkronkan tagihan ke server sekarang**.
