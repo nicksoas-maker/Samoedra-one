@@ -143,7 +143,10 @@ export async function redeemPromoBatch(v) {
    replacementMap.set(name,(replacementMap.get(name)||0)+qty);
   }
   const replacements=[...replacementMap].map(([name,quantity])=>({name,quantity}));
-  if(!cash&&!items.length&&!replacement&&!replacements.length)continue;
+  if(!cash&&!items.length){
+   if(replacement||replacements.length)throw Error('Catat dulu hadiah yang diserahkan dari '+e.shop+' sebelum mencatat penggantinya');
+   continue;
+  }
   allocations.push({entryId:e.id,shop:e.shop,brand:e.brand,collectionDate:e.collectionDate,cashHanded:cash,cashReplacement:replacement,itemsHanded:items,replacementItems:replacements});
  }
  if(!allocations.length)throw Error('Pilih minimal satu hadiah yang diserahkan atau pengganti yang diterima');
