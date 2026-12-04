@@ -12,14 +12,25 @@ export default {
     }
 
     if (url.pathname === '/api/sync-invoices' && request.method === 'POST') {
-      if (env.SYNC_SECRET) {
-        const auth = request.headers.get('Authorization') || '';
-        if (auth !== `Bearer ${env.SYNC_SECRET}`) {
-          return new Response(JSON.stringify({ error: 'Unauthorized' }), {
-            status: 401,
-            headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-          });
-        }
+      // Tolak sinkronisasi jika secret belum dipasang; jangan biarkan endpoint terbuka.
+      if (!env.SYNC_SECRET) {
+        return new Response(JSON.stringify({ error: 'SYNC_SECRET belum dikonfigurasi di Cloudflare Worker' }), {
+          status: 503,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
+      }
+      const auth = request.headers.get('Authorization') || '';
+      if (auth !== `Bearer ${env.SYNC_SECRET}`) {
+        return new Response(JSON.stringify({ error: 'Token sinkronisasi tidak cocok' }), {
+          status: 401,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
+      }
+      if (!env.REMINDER_KV) {
+        return new Response(JSON.stringify({ error: 'Penyimpanan KV belum dikonfigurasi untuk lingkungan ini' }), {
+          status: 503,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
       }
 
       const payload = await request.json().catch(() => null);
@@ -32,6 +43,10 @@ export default {
 
       const state = {
         ownerWaPhone: normalizePhone(payload.ownerWaPhone || ''),
+        recipients: Array.isArray(payload.recipients) ? payload.recipients.map((item) => {
+          const r = item && typeof item === 'object' ? item : {};
+          return { name: String(r.name || 'Penerima'), phone: normalizePhone(r.phone || '') };
+        }).filter((r) => r.phone) : [],
         reminderEnabled: payload.reminderEnabled !== false,
         syncedAt: payload.syncedAt || new Date().toISOString(),
         suppliers: Array.isArray(payload.suppliers) ? payload.suppliers : [],
@@ -57,14 +72,19 @@ export default {
   },
 
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(runScheduledReminders(env));
+    ctx.waitUntil(runScheduledReminders(env).catch((err) => {
+      console.error('Proses pengingat terjadwal gagal:', err?.message || err);
+    }));
   }
 };
 
 function normalizePhone(raw) {
   let digits = String(raw || '').replace(/\D/g, '');
+  if (!digits) return '';
   if (digits.startsWith('0')) digits = '62' + digits.slice(1);
-  if (digits && !digits.startsWith('62')) digits = '62' + digits;
+  else if (digits.startsWith('8')) digits = '62' + digits;
+  else if (!digits.startsWith('62')) digits = '62' + digits;
+  if (digits.length < 10 || digits.length > 15) return '';
   return digits;
 }
 
@@ -99,16 +119,31 @@ function formatRupiah(amount) {
 }
 
 async function runScheduledReminders(env) {
+  if (!env.REMINDER_KV) {
+    console.error('Binding REMINDER_KV belum dikonfigurasi; pengingat otomatis dilewati.');
+    return;
+  }
   if (!env.WHATSAPP_TOKEN || !env.WHATSAPP_PHONE_NUMBER_ID) {
     console.log('Kredensial WhatsApp Cloud API belum diatur di secret Worker.');
+    return;
+  }
+  // Pengingat terjadwal adalah pesan bisnis proaktif. Gunakan template Meta
+  // yang telah disetujui; jangan kirim free-form text di luar jendela 24 jam.
+  if (!env.WHATSAPP_TEMPLATE_NAME) {
+    console.error('WHATSAPP_TEMPLATE_NAME belum diatur. Pengingat otomatis dilewati sampai template Meta disetujui dan dikonfigurasi.');
     return;
   }
 
   const raw = await env.REMINDER_KV.get('SAMOEDRA_STATE', { type: 'json' });
   if (!raw || raw.reminderEnabled === false) return;
 
-  const ownerPhone = normalizePhone(raw.ownerWaPhone);
-  if (!ownerPhone) return;
+  const recipients = [
+    ...(raw.ownerWaPhone ? [{ name: 'Pemilik', phone: normalizePhone(raw.ownerWaPhone) }] : []),
+    ...(Array.isArray(raw.recipients) ? raw.recipients : [])
+  ];
+  const uniqueRecipients = [...new Map(recipients.filter((r) => r.phone).map((r) => [r.phone, r])).values()];
+  const validRecipients = uniqueRecipients;
+  if (!validRecipients.length) return;
 
   const todayStr = todayWibIso();
   const suppliers = Array.isArray(raw.suppliers) ? raw.suppliers : [];
@@ -135,44 +170,53 @@ async function runScheduledReminders(env) {
       : 'SEGERA JATUH TEMPO';
 
     // Cegah pesan ganda untuk tagihan, tanggal pengingat, dan sisa tagihan yang sama
-    const dedupKey = `REM_SENT:${inv.id}:${todayStr}:${remaining}`;
-    const alreadySent = await env.REMINDER_KV.get(dedupKey);
-    if (alreadySent) continue;
-
     const supplier = supplierMap.get(inv.supplierId);
-    const message = [
-      '🔔 PENGINGAT TAGIHAN SAMOEDRA ONE',
-      '',
-      `Supplier: ${supplier?.name || 'Supplier'}`,
-      `Nomor Tagihan: ${inv.invoiceNumber || '-'}`,
-      `Jatuh Tempo: ${formatIndoDate(inv.dueDate)}`,
-      `Total Tagihan: ${formatRupiah(total)}`,
-      `Sudah Dibayar: ${formatRupiah(paid)}`,
-      `Sisa Tagihan: ${formatRupiah(remaining)}`,
-      `Status: ${statusLabel}`,
-      '',
-      'Jangan lupa siapkan pembayaran!'
-    ].join('\n');
+    // Template Meta yang disetujui harus memiliki 7 parameter body sesuai urutan ini.
+    const templateParameters = [
+      supplier?.name || 'Supplier',
+      inv.invoiceNumber || '-',
+      formatIndoDate(inv.dueDate),
+      formatRupiah(total),
+      formatRupiah(paid),
+      formatRupiah(remaining),
+      statusLabel
+    ];
 
-    const waRes = await fetch(`https://graph.facebook.com/v21.0/${env.WHATSAPP_PHONE_NUMBER_ID}/messages`, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${env.WHATSAPP_TOKEN}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        messaging_product: 'whatsapp',
-        to: ownerPhone,
-        type: 'text',
-        text: { body: message }
-      })
-    });
-
-    if (waRes.ok) {
-      await env.REMINDER_KV.put(dedupKey, new Date().toISOString(), { expirationTtl: 60 * 60 * 24 * 60 });
-    } else {
-      const errTxt = await waRes.text();
-      console.error('Gagal mengirim WhatsApp Cloud API:', waRes.status, errTxt);
+    for (const recipient of validRecipients) {
+      const dedupKey = `REM_SENT:${inv.id}:${todayStr}:${remaining}:${recipient.phone}`;
+      const alreadySent = await env.REMINDER_KV.get(dedupKey);
+      if (alreadySent) continue;
+      try {
+        const waRes = await fetch(`https://graph.facebook.com/v21.0/${env.WHATSAPP_PHONE_NUMBER_ID}/messages`, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${env.WHATSAPP_TOKEN}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            messaging_product: 'whatsapp',
+            to: recipient.phone,
+            type: 'template',
+            template: {
+              name: env.WHATSAPP_TEMPLATE_NAME,
+              language: { code: env.WHATSAPP_TEMPLATE_LANGUAGE || 'id' },
+              components: [{
+                type: 'body',
+                parameters: templateParameters.map((value) => ({ type: 'text', text: String(value) }))
+              }]
+            }
+          })
+        });
+        if (waRes.ok) {
+          await env.REMINDER_KV.put(dedupKey, new Date().toISOString(), { expirationTtl: 60 * 60 * 24 * 60 });
+        } else {
+          const errTxt = await waRes.text();
+          console.error('Gagal mengirim WhatsApp Cloud API ke', recipient.phone.slice(-4), ':', waRes.status, errTxt);
+        }
+      } catch (err) {
+        // Kegagalan jaringan satu penerima tidak boleh menghentikan penerima lainnya.
+        console.error('Gangguan pengiriman WhatsApp ke nomor akhir', recipient.phone.slice(-4), err?.message || err);
+      }
     }
   }
 }

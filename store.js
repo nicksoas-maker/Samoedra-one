@@ -1,6 +1,10 @@
 import * as db from './storage-idb.js';
 const id=()=>crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2);
-const today=()=>new Date().toISOString().slice(0,10);
+const today=()=>{
+  const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+  const part=type=>parts.find(item=>item.type===type)?.value||'';
+  return `${part('year')}-${part('month')}-${part('day')}`;
+};
 export const money=n=>new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(Number(n)||0);
 export const dateNow=today;
 export async function init(){const m=await db.all('meta');if(!m.some(x=>x.key==='businessName'))await db.put('meta',{id:'profile',key:'businessName',value:'BERKAH SAMOEDRA ALAM'});}
@@ -16,7 +20,23 @@ export async function saveProfile(name){if(!name.trim())throw Error('Nama usaha 
 export async function importData(data){return db.replaceAllAtomic(data);}
 
 export async function listRecipients(){const row=(await db.all('meta')).find(x=>x.key==='reminderRecipients');return Array.isArray(row?.value)?row.value:[];}
-export async function addRecipient(name,phone){name=String(name||'').trim();phone=String(phone||'').trim();if(!name)throw Error('Nama penerima wajib diisi');if(!phone)throw Error('Nomor WhatsApp wajib diisi');const list=await listRecipients();list.push({id:id(),name,phone});await db.put('meta',{id:'reminderRecipients',key:'reminderRecipients',value:list});return list;}
+function normalizeRecipientPhone(raw){
+  let digits=String(raw||'').replace(/\D/g,'');
+  if(digits.startsWith('0'))digits='62'+digits.slice(1);
+  else if(digits.startsWith('8'))digits='62'+digits;
+  if(digits.length<10||digits.length>15)throw Error('Nomor WhatsApp tidak valid. Periksa kembali kode negara dan jumlah digit.');
+  return digits;
+}
+export async function addRecipient(name,phone){
+  name=String(name||'').trim();
+  if(!name)throw Error('Nama penerima wajib diisi');
+  phone=normalizeRecipientPhone(phone);
+  const list=await listRecipients();
+  if(list.some(r=>normalizeRecipientPhone(r.phone)===phone))throw Error('Nomor WhatsApp sudah terdaftar');
+  list.push({id:id(),name,phone});
+  await db.put('meta',{id:'reminderRecipients',key:'reminderRecipients',value:list});
+  return list;
+}
 export async function removeRecipient(rid){const list=(await listRecipients()).filter(x=>x.id!==rid);await db.put('meta',{id:'reminderRecipients',key:'reminderRecipients',value:list});return list;}
 
 export async function getReminderConfig(){
@@ -44,8 +64,8 @@ export async function saveReminderConfig(cfg){
 export async function syncInvoicesToWorker(){
   const cfg=await getReminderConfig();
   if(!cfg.workerUrl)throw Error('URL Cloudflare Worker belum diisi di menu Pengaturan');
-  if(!cfg.ownerWaPhone)throw Error('Nomor WhatsApp pemilik belum diisi di menu Pengaturan');
-  const [suppliers,invoices]=await Promise.all([listSuppliers(),listInvoices()]);
+  const [suppliers,invoices,recipients]=await Promise.all([listSuppliers(),listInvoices(),listRecipients()]);
+  if(!cfg.ownerWaPhone && !recipients.length)throw Error('Tambahkan minimal satu penerima WhatsApp atau isi nomor pemilik di menu Pengaturan');
   const endpoint=cfg.workerUrl.replace(/\/+$/,'')+'/api/sync-invoices';
   const headers={'Content-Type':'application/json'};
   if(cfg.syncSecret)headers['Authorization']='Bearer '+cfg.syncSecret;
@@ -54,6 +74,7 @@ export async function syncInvoicesToWorker(){
     headers,
     body:JSON.stringify({
       ownerWaPhone:cfg.ownerWaPhone,
+      recipients: recipients.length ? recipients : (cfg.ownerWaPhone ? [{name:'Pemilik',phone:cfg.ownerWaPhone}] : []),
       reminderEnabled:cfg.reminderEnabled,
       syncedAt:new Date().toISOString(),
       suppliers,
