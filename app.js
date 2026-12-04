@@ -343,7 +343,7 @@ async function action(a) {
       async (f) => {
         const created = await S.addInvoice(Object.fromEntries(f.entries()));
         const cfg = await S.getReminderConfig();
-        if (cfg.workerUrl && cfg.ownerWaPhone) {
+        if (cfg.workerUrl && (cfg.ownerWaPhone || (await S.listRecipients()).length)) {
           S.syncInvoicesToWorker().catch(() => {});
         }
         return created;
@@ -365,8 +365,18 @@ async function action(a) {
   if (a === 'add-recipient') {
     try {
       await S.addRecipient($('#recipientName').value, $('#recipientPhone').value);
+      const cfg = await S.getReminderConfig();
+      let syncMessage = 'Penerima ditambahkan. Tekan Sinkronkan ke server untuk menerapkan perubahan.';
+      if (cfg.workerUrl) {
+        try {
+          await S.syncInvoicesToWorker();
+          syncMessage = 'Penerima ditambahkan dan berhasil disinkronkan ke server.';
+        } catch (syncErr) {
+          syncMessage = 'Penerima tersimpan, tetapi sinkronisasi gagal: ' + (syncErr.message || 'periksa koneksi dan pengaturan');
+        }
+      }
       await render();
-      toast('Penerima WhatsApp ditambahkan');
+      toast(syncMessage);
     } catch (err) { toast(err.message || 'Gagal menambah penerima'); }
   }
   if (a === 'save-reminder-config') {
@@ -431,8 +441,18 @@ document.addEventListener('click', async (e) => {
   const removeRecipientEl = findAttrTarget(e, 'data-remove-recipient');
   if (removeRecipientEl) {
     await S.removeRecipient(removeRecipientEl.getAttribute('data-remove-recipient'));
+    const cfg = await S.getReminderConfig();
+    let syncMessage = 'Penerima dihapus dari perangkat. Sinkronkan ke server untuk menerapkan perubahan.';
+    if (cfg.workerUrl) {
+      try {
+        await S.syncInvoicesToWorker();
+        syncMessage = 'Penerima dihapus dan perubahan berhasil disinkronkan ke server.';
+      } catch (syncErr) {
+        syncMessage = 'Penerima dihapus di perangkat, tetapi sinkronisasi gagal: ' + (syncErr.message || 'periksa koneksi dan pengaturan');
+      }
+    }
     await render();
-    toast('Penerima WhatsApp dihapus');
+    toast(syncMessage);
     return;
   }
   const aEl = findAttrTarget(e, 'data-action');
