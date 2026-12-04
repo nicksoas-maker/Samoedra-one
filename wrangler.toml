@@ -8,7 +8,7 @@ crons = ["0 1 * * *"]
 
 [[kv_namespaces]]
 binding = "REMINDER_KV"
-id = "REPLACE_WITH_KV_NAMESPACE_ID"
+id = "2d1b53604b46462997e28b4bac176bfe"
 
 # Rahasia / kredensial API WhatsApp Cloud API (Meta) disimpan lewat `wrangler secret put`:
 # - WHATSAPP_TOKEN
