@@ -193,6 +193,11 @@ const restoredLegacy = validateBackupPayload(legacyBackup);
 assert.deepEqual(restoredLegacy.promoEntries, []);
 assert.deepEqual(restoredLegacy.promoRedemptions, []);
 
+// Rincian barang pada setiap alokasi distributor juga harus tervalidasi.
+const damagedAllocation = structuredClone(backup);
+damagedAllocation.data.promoRedemptions[0].allocations[0].replacementItems = [{ name: 'Barang Rusak', quantity: 0 }];
+assert.throws(() => validateBackupPayload(damagedAllocation), /Barang pengganti per toko tidak valid/);
+
 // Tanggal kalender yang mustahil harus ditolak saat memeriksa backup.
 const invalidDateBackup = structuredClone(backup);
 invalidDateBackup.data.promoEntries[0].collectionDate = '2026-02-31';
