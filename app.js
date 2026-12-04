@@ -263,7 +263,7 @@ async function render() {
           <div class="field"><label>Nomor WhatsApp Pemilik (utama / kompatibilitas lama)</label><input id="ownerWaPhone" type="tel" placeholder="081234567890 atau 6281234567890" value="${esc(cfg.ownerWaPhone)}"></div>
           <div class="field"><label>Pengingat server (opsional)</label><select id="reminderEnabled"><option value="true" ${cfg.reminderEnabled ? 'selected' : ''}>Aktif</option><option value="false" ${!cfg.reminderEnabled ? 'selected' : ''}>Nonaktif</option></select></div>
           <div class="field"><label>URL Cloudflare Worker (opsional)</label><input id="workerUrl" type="url" placeholder="https://samoedra-one.nicksoas.workers.dev" value="${esc(cfg.workerUrl)}"></div>
-          <div class="field"><label>Sync Secret Token (Opsional)</label><input id="syncSecret" type="password" autocomplete="new-password" placeholder="Isi jika SYNC_SECRET dipasang di Cloudflare" value="${esc(cfg.syncSecret)}"></div>
+          <div class="field"><label>Sync Secret Token (wajib untuk sinkronisasi server)</label><input id="syncSecret" type="password" autocomplete="new-password" placeholder="Wajib sama dengan SYNC_SECRET di Cloudflare" value="${esc(cfg.syncSecret)}"></div>
         </div>
         <div class="actions" style="margin-top:14px">
           <button class="btn gold" data-action="save-reminder-config">Simpan pengaturan pengingat</button>
@@ -279,7 +279,7 @@ async function render() {
           <input id="restoreFile" type="file" accept="application/json,.json" hidden>
         </div>
       </div>
-      <div class="section notice">Penting: data utama tersimpan lokal di browser/perangkat ini. Selalu simpan backup JSON secara berkala. ${APP_VERSION} mengirim pengingat terjadwal melalui server Cloudflare Worker dan WhatsApp Cloud API resmi.</div>`;
+      <div class="section notice">Penting: data utama tersimpan lokal di browser/perangkat ini. Selalu simpan backup JSON secara berkala. Pengiriman manual memakai WhatsApp biasa; pengiriman otomatis server memerlukan Worker dan WhatsApp Cloud API resmi.</div>`;
   }
 
   $('#app').innerHTML = `<header class="topbar"><div class="brand">SAMOEDRA ONE<small>ONE PLATFORM. TOTAL BUSINESS CONTROL.</small></div><div style="font-size:11px;color:#b8c5d5">${APP_VERSION} • ${getStorageMode()}</div></header><main class="wrap">${content}<div class="footer">SAMOEDRA ONE • BERKAH SAMOEDRA ALAM</div></main><nav class="bottomnav">${nav.map(([p, ic, t]) => `<button class="navbtn ${page === p ? 'active' : ''}" data-page="${p}"><span>${ic}</span>${t}</button>`).join('')}</nav>${modal || ''}`;
