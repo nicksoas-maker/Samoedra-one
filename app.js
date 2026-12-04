@@ -219,7 +219,7 @@ async function render() {
     content = `<div class="welcome"><div><h1>Laporan</h1><div class="muted">Ringkasan berdasarkan transaksi yang dicatat</div></div></div><div class="grid">${stat('Total pemasukan', fmt(inc), 'Semua catatan pemasukan')}${stat('Total pengeluaran', fmt(exp), 'Termasuk pembayaran supplier')}${stat('Selisih kas', fmt(inc - exp), 'Pemasukan − pengeluaran')}${stat('Sisa tagihan supplier', fmt(open), 'Belum termasuk kewajiban yang belum dicatat')}</div><div class="section notice">Laporan ini berdasarkan data yang dimasukkan ke aplikasi. Pastikan seluruh transaksi sudah dicatat agar hasilnya akurat.</div>`;
   } else if (page === 'settings') {
     const cfg = d.reminderCfg;
-    content = `<div class="welcome"><div><h1>Pengaturan & Backup</h1><div class="muted">Kelola identitas usaha, WhatsApp pemilik, server pengingat, dan backup</div></div></div>
+    content = `<div class="welcome"><div><h1>Pengaturan & Backup</h1><div class="muted">Kelola identitas usaha, penerima WhatsApp, server pengingat, dan backup</div></div></div>
       <div class="card">
         <div class="field"><label>Nama usaha</label><input id="businessName" value="${esc(d.profile)}"></div>
         <div class="actions" style="margin-top:12px"><button class="btn" data-action="save-profile">Simpan nama usaha</button></div>
@@ -241,7 +241,7 @@ async function render() {
           <div class="field"><label>Nomor WhatsApp Pemilik (utama / kompatibilitas lama)</label><input id="ownerWaPhone" type="tel" placeholder="081234567890 atau 6281234567890" value="${esc(cfg.ownerWaPhone)}"></div>
           <div class="field"><label>Status Pengingat Otomatis</label><select id="reminderEnabled"><option value="true" ${cfg.reminderEnabled ? 'selected' : ''}>Aktif</option><option value="false" ${!cfg.reminderEnabled ? 'selected' : ''}>Nonaktif</option></select></div>
           <div class="field"><label>URL Cloudflare Worker</label><input id="workerUrl" type="url" placeholder="https://samoedra-one.nicksoas.workers.dev" value="${esc(cfg.workerUrl)}"></div>
-          <div class="field"><label>Sync Secret Token (Opsional)</label><input id="syncSecret" type="password" placeholder="Token sinkronisasi Worker" value="${esc(cfg.syncSecret)}"></div>
+          <div class="field"><label>Sync Secret Token (Wajib)</label><input id="syncSecret" type="password" autocomplete="new-password" placeholder="Token yang sama dengan Cloudflare SYNC_SECRET" value="${esc(cfg.syncSecret)}"></div>
         </div>
         <div class="actions" style="margin-top:14px">
           <button class="btn gold" data-action="save-reminder-config">Simpan pengaturan pengingat</button>
