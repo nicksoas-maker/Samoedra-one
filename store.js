@@ -6,7 +6,7 @@ export const dateNow=today;
 export async function init(){const m=await db.all('meta');if(!m.some(x=>x.key==='businessName'))await db.put('meta',{id:'profile',key:'businessName',value:'BERKAH SAMOEDRA ALAM'});}
 export const listSuppliers=()=>db.all('suppliers');export const listInvoices=()=>db.all('invoices');export const listPayments=()=>db.all('invoicePayments');export const listCashflows=()=>db.all('cashflows');
 export async function addSupplier(name,phone='',notes=''){name=name.trim();if(!name)throw Error('Nama supplier wajib diisi');if((await listSuppliers()).some(s=>s.name.toLowerCase()===name.toLowerCase()))throw Error('Supplier sudah terdaftar');const row={id:id(),name,phone,notes,createdAt:new Date().toISOString()};await db.put('suppliers',row);return row;}
-export async function addInvoice(v){const suppliers=await listSuppliers();if(!suppliers.some(s=>s.id===v.supplierId))throw Error('Pilih supplier');const number=v.invoiceNumber.trim();if(!number)throw Error('Nomor faktur wajib diisi');if((await listInvoices()).some(x=>x.supplierId===v.supplierId&&x.invoiceNumber.toLowerCase()===number.toLowerCase()))throw Error('Nomor faktur sudah ada untuk supplier ini');const total=Number(v.total);if(!Number.isSafeInteger(total)||total<=0||total>100000000000)throw Error('Nominal faktur tidak valid');const row={id:id(),supplierId:v.supplierId,invoiceNumber:number,issueDate:v.issueDate,dueDate:v.dueDate,total,paidAmount:0,status:'unpaid',notes:v.notes||'',createdAt:new Date().toISOString()};await db.put('invoices',row);return row;}
+export async function addInvoice(v){const suppliers=await listSuppliers();if(!suppliers.some(s=>s.id===v.supplierId))throw Error('Pilih supplier');const rawNum=(v.invoiceNumber||'').trim();const number=rawNum||`TAG-${Date.now().toString(36).toUpperCase()}`;if(rawNum&&(await listInvoices()).some(x=>x.supplierId===v.supplierId&&x.invoiceNumber.toLowerCase()===number.toLowerCase()))throw Error('Nomor faktur sudah ada untuk supplier ini');const total=Number(v.total);if(!Number.isSafeInteger(total)||total<=0||total>100000000000)throw Error('Nominal faktur tidak valid');const row={id:id(),supplierId:v.supplierId,invoiceNumber:number,issueDate:v.issueDate,dueDate:v.dueDate,total,paidAmount:0,status:'unpaid',notes:v.notes||'',createdAt:new Date().toISOString()};await db.put('invoices',row);return row;}
 export async function addPayment(invoiceId,amount,date=today(),note=''){const n=Number(amount);if(!Number.isSafeInteger(n)||n<=0)throw Error('Nominal pembayaran tidak valid');const inv=(await listInvoices()).find(x=>x.id===invoiceId);if(!inv)throw Error('Faktur tidak ditemukan');if(n>inv.total-inv.paidAmount)throw Error('Pembayaran melebihi sisa tagihan');const p={id:id(),invoiceId,amount:n,paymentDate:date,note,createdAt:new Date().toISOString(),voided:false};const c={id:id(),type:'expense',category:'Pembayaran supplier',description:`Pembayaran ${inv.invoiceNumber}`,amount:n,date,referenceType:'invoice_payment',referenceId:p.id};p.cashflowId=c.id;const next={...inv,paidAmount:inv.paidAmount+n,status:inv.paidAmount+n>=inv.total?'paid':'partial'};const database=await db.openDB();if(!database){await db.put('invoices',next);await db.put('invoicePayments',p);await db.put('cashflows',c);return p;}return new Promise((resolve,reject)=>{try{const tx=database.transaction(['invoices','invoicePayments','cashflows'],'readwrite');tx.objectStore('invoices').put(next);tx.objectStore('invoicePayments').put(p);tx.objectStore('cashflows').put(c);tx.oncomplete=()=>resolve(p);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error('Transaksi pembayaran dibatalkan.'));}catch(err){reject(err);}});}
 export async function addCashflow(type,category,description,amount,date){const n=Number(amount);if(!Number.isSafeInteger(n)||n<=0)throw Error('Nominal tidak valid');const row={id:id(),type,category,description,amount:n,date,referenceType:'manual',referenceId:null};await db.put('cashflows',row);return row;}
 export async function removeSupplier(sid){if((await listInvoices()).some(i=>i.supplierId===sid))throw Error('Supplier memiliki faktur dan tidak dapat dihapus');await db.remove('suppliers',sid);}
@@ -14,3 +14,53 @@ export async function removeInvoice(iid){if((await listPayments()).some(p=>p.inv
 export async function profile(){return (await db.all('meta')).find(x=>x.key==='businessName')?.value||'BERKAH SAMOEDRA ALAM';}
 export async function saveProfile(name){if(!name.trim())throw Error('Nama usaha wajib diisi');await db.put('meta',{id:'profile',key:'businessName',value:name.trim()});}
 export async function importData(data){return db.replaceAllAtomic(data);}
+
+export async function listRecipients(){const row=(await db.all('meta')).find(x=>x.key==='reminderRecipients');return Array.isArray(row?.value)?row.value:[];}
+export async function addRecipient(name,phone){name=String(name||'').trim();phone=String(phone||'').trim();if(!name)throw Error('Nama penerima wajib diisi');if(!phone)throw Error('Nomor WhatsApp wajib diisi');const list=await listRecipients();list.push({id:id(),name,phone});await db.put('meta',{id:'reminderRecipients',key:'reminderRecipients',value:list});return list;}
+export async function removeRecipient(rid){const list=(await listRecipients()).filter(x=>x.id!==rid);await db.put('meta',{id:'reminderRecipients',key:'reminderRecipients',value:list});return list;}
+
+export async function getReminderConfig(){
+  const row=(await db.all('meta')).find(x=>x.key==='reminderConfig');
+  return Object.assign({
+    ownerWaPhone:'',
+    reminderEnabled:true,
+    workerUrl:'',
+    syncSecret:''
+  }, row?.value||{});
+}
+
+export async function saveReminderConfig(cfg){
+  const cur=await getReminderConfig();
+  const next={
+    ownerWaPhone:String(cfg.ownerWaPhone??cur.ownerWaPhone??'').trim(),
+    reminderEnabled:Boolean(cfg.reminderEnabled??cur.reminderEnabled),
+    workerUrl:String(cfg.workerUrl??cur.workerUrl??'').trim(),
+    syncSecret:String(cfg.syncSecret??cur.syncSecret??'').trim()
+  };
+  await db.put('meta',{id:'reminderConfig',key:'reminderConfig',value:next});
+  return next;
+}
+
+export async function syncInvoicesToWorker(){
+  const cfg=await getReminderConfig();
+  if(!cfg.workerUrl)throw Error('URL Cloudflare Worker belum diisi di menu Pengaturan');
+  if(!cfg.ownerWaPhone)throw Error('Nomor WhatsApp pemilik belum diisi di menu Pengaturan');
+  const [suppliers,invoices]=await Promise.all([listSuppliers(),listInvoices()]);
+  const endpoint=cfg.workerUrl.replace(/\/+$/,'')+'/api/sync-invoices';
+  const headers={'Content-Type':'application/json'};
+  if(cfg.syncSecret)headers['Authorization']='Bearer '+cfg.syncSecret;
+  const res=await fetch(endpoint,{
+    method:'POST',
+    headers,
+    body:JSON.stringify({
+      ownerWaPhone:cfg.ownerWaPhone,
+      reminderEnabled:cfg.reminderEnabled,
+      syncedAt:new Date().toISOString(),
+      suppliers,
+      invoices
+    })
+  });
+  const json=await res.json().catch(()=>({}));
+  if(!res.ok)throw Error(json.error||`Gagal sinkron ke server (${res.status})`);
+  return json;
+}

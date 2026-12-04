@@ -1,0 +1,178 @@
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    const corsHeaders = {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization'
+    };
+
+    if (request.method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers: corsHeaders });
+    }
+
+    if (url.pathname === '/api/sync-invoices' && request.method === 'POST') {
+      if (env.SYNC_SECRET) {
+        const auth = request.headers.get('Authorization') || '';
+        if (auth !== `Bearer ${env.SYNC_SECRET}`) {
+          return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+            status: 401,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+          });
+        }
+      }
+
+      const payload = await request.json().catch(() => null);
+      if (!payload || !Array.isArray(payload.invoices)) {
+        return new Response(JSON.stringify({ error: 'Payload tidak valid' }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
+      }
+
+      const state = {
+        ownerWaPhone: normalizePhone(payload.ownerWaPhone || ''),
+        reminderEnabled: payload.reminderEnabled !== false,
+        syncedAt: payload.syncedAt || new Date().toISOString(),
+        suppliers: Array.isArray(payload.suppliers) ? payload.suppliers : [],
+        invoices: payload.invoices
+      };
+
+      await env.REMINDER_KV.put('SAMOEDRA_STATE', JSON.stringify(state));
+
+      return new Response(JSON.stringify({
+        ok: true,
+        invoiceCount: state.invoices.length,
+        syncedAt: state.syncedAt
+      }), {
+        status: 200,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      });
+    }
+
+    return new Response('SAMOEDRA ONE Reminder Worker aktif.', {
+      status: 200,
+      headers: { ...corsHeaders, 'Content-Type': 'text/plain; charset=utf-8' }
+    });
+  },
+
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(runScheduledReminders(env));
+  }
+};
+
+function normalizePhone(raw) {
+  let digits = String(raw || '').replace(/\D/g, '');
+  if (digits.startsWith('0')) digits = '62' + digits.slice(1);
+  if (digits && !digits.startsWith('62')) digits = '62' + digits;
+  return digits;
+}
+
+function todayWibIso() {
+  // Hitung tanggal kalender WIB (UTC+7)
+  const now = new Date();
+  const wib = new Date(now.getTime() + 7 * 3600 * 1000);
+  return wib.toISOString().slice(0, 10);
+}
+
+function diffDaysIso(todayIso, dueIso) {
+  if (!dueIso || !/^\d{4}-\d{2}-\d{2}$/.test(dueIso)) return 9999;
+  const [ty, tm, td] = todayIso.split('-').map(Number);
+  const [dy, dm, dd] = dueIso.split('-').map(Number);
+  return Math.round((Date.UTC(dy, dm - 1, dd) - Date.UTC(ty, tm - 1, td)) / 86400000);
+}
+
+function formatIndoDate(isoDate) {
+  if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return isoDate || '-';
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return new Intl.DateTimeFormat('id-ID', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC'
+  }).format(dt);
+}
+
+function formatRupiah(amount) {
+  return 'Rp' + Math.round(Number(amount) || 0).toLocaleString('id-ID');
+}
+
+async function runScheduledReminders(env) {
+  if (!env.WHATSAPP_TOKEN || !env.WHATSAPP_PHONE_NUMBER_ID) {
+    console.log('Kredensial WhatsApp Cloud API belum diatur di secret Worker.');
+    return;
+  }
+
+  const raw = await env.REMINDER_KV.get('SAMOEDRA_STATE', { type: 'json' });
+  if (!raw || raw.reminderEnabled === false) return;
+
+  const ownerPhone = normalizePhone(raw.ownerWaPhone);
+  if (!ownerPhone) return;
+
+  const todayStr = todayWibIso();
+  const suppliers = Array.isArray(raw.suppliers) ? raw.suppliers : [];
+  const invoices = Array.isArray(raw.invoices) ? raw.invoices : [];
+  const supplierMap = new Map(suppliers.map((s) => [s.id, s]));
+
+  for (const inv of invoices) {
+    const total = Number(inv.total || 0);
+    const paid = Number(inv.paidAmount || 0);
+    const remaining = total - paid;
+
+    // 4. Pengingat otomatis berhenti ketika tagihan sudah lunas
+    if (remaining <= 0 || inv.status === 'paid') continue;
+
+    const daysLeft = diffDaysIso(todayStr, inv.dueDate);
+    // 1. H-3, 2. Hari jatuh tempo (0), 3. Setiap hari untuk tagihan terlambat (< 0)
+    const shouldRemind = daysLeft === 3 || daysLeft === 0 || daysLeft < 0;
+    if (!shouldRemind) continue;
+
+    const statusLabel = daysLeft < 0
+      ? `TERLAMBAT ${Math.abs(daysLeft)} HARI`
+      : daysLeft === 0
+      ? 'JATUH TEMPO HARI INI'
+      : 'SEGERA JATUH TEMPO';
+
+    // Cegah pesan ganda untuk tagihan, tanggal pengingat, dan sisa tagihan yang sama
+    const dedupKey = `REM_SENT:${inv.id}:${todayStr}:${remaining}`;
+    const alreadySent = await env.REMINDER_KV.get(dedupKey);
+    if (alreadySent) continue;
+
+    const supplier = supplierMap.get(inv.supplierId);
+    const message = [
+      '🔔 PENGINGAT TAGIHAN SAMOEDRA ONE',
+      '',
+      `Supplier: ${supplier?.name || 'Supplier'}`,
+      `Nomor Tagihan: ${inv.invoiceNumber || '-'}`,
+      `Jatuh Tempo: ${formatIndoDate(inv.dueDate)}`,
+      `Total Tagihan: ${formatRupiah(total)}`,
+      `Sudah Dibayar: ${formatRupiah(paid)}`,
+      `Sisa Tagihan: ${formatRupiah(remaining)}`,
+      `Status: ${statusLabel}`,
+      '',
+      'Jangan lupa siapkan pembayaran!'
+    ].join('\n');
+
+    const waRes = await fetch(`https://graph.facebook.com/v21.0/${env.WHATSAPP_PHONE_NUMBER_ID}/messages`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${env.WHATSAPP_TOKEN}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        messaging_product: 'whatsapp',
+        to: ownerPhone,
+        type: 'text',
+        text: { body: message }
+      })
+    });
+
+    if (waRes.ok) {
+      await env.REMINDER_KV.put(dedupKey, new Date().toISOString(), { expirationTtl: 60 * 60 * 24 * 60 });
+    } else {
+      const errTxt = await waRes.text();
+      console.error('Gagal mengirim WhatsApp Cloud API:', waRes.status, errTxt);
+    }
+  }
+}

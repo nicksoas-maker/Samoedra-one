@@ -1,0 +1,16 @@
+name = "samoedra-one-reminder-worker"
+main = "worker.js"
+compatibility_date = "2025-05-01"
+
+[triggers]
+# Jalan otomatis setiap hari pukul 08:00 WIB (01:00 UTC)
+crons = ["0 1 * * *"]
+
+[[kv_namespaces]]
+binding = "REMINDER_KV"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"
+
+# Rahasia / kredensial API WhatsApp Cloud API (Meta) disimpan lewat `wrangler secret put`:
+# - WHATSAPP_TOKEN
+# - WHATSAPP_PHONE_NUMBER_ID
+# - SYNC_SECRET (opsional, untuk mengamankan endpoint /api/sync-invoices)

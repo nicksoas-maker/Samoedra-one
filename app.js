@@ -2,7 +2,7 @@ import * as S from './store.js';
 import { requestPersistentStorage, getStorageMode } from './storage-idb.js';
 import { exportBackupPayload, restoreBackupPayload } from './backup-engine.js';
 
-const APP_VERSION = 'V2';
+const APP_VERSION = 'V2.2';
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -16,36 +16,102 @@ const nav = [
   ['invoices', '▤', 'Tagihan'],
   ['cashflow', '⇄', 'Kas'],
   ['reports', '▥', 'Laporan'],
-  ['settings', '⚙', 'Setelan']
+  ['settings', '⚙', 'Pengaturan']
 ];
 
 const today = () => new Date().toISOString().slice(0, 10);
 const fmt = S.money;
+
+function formatIndoDate(isoDate) {
+  if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return isoDate || '-';
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return new Intl.DateTimeFormat('id-ID', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC'
+  }).format(dt);
+}
 
 function toast(msg) {
   const n = document.createElement('div');
   n.className = 'toast';
   n.textContent = msg;
   document.body.append(n);
-  setTimeout(() => n.remove(), 2600);
+  setTimeout(() => n.remove(), 2800);
+}
+
+function daysUntilDue(dueDate) {
+  if (!dueDate || !/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) return 9999;
+  const [ty, tm, td] = today().split('-').map(Number);
+  const [dy, dm, dd] = dueDate.split('-').map(Number);
+  const baseUtc = Date.UTC(ty, tm - 1, td);
+  const dueUtc = Date.UTC(dy, dm - 1, dd);
+  return Math.round((dueUtc - baseUtc) / 86400000);
+}
+
+function isInvoicePaid(i) {
+  return Number(i.paidAmount || 0) >= Number(i.total || 0);
+}
+
+function dueInvoices(invoices) {
+  return invoices
+    .filter((i) => !isInvoicePaid(i) && i.dueDate)
+    .map((i) => ({ ...i, daysLeft: daysUntilDue(i.dueDate) }))
+    .filter((i) => i.daysLeft === 3 || i.daysLeft === 0 || i.daysLeft < 0)
+    .sort((a, b) => a.daysLeft - b.daysLeft);
+}
+
+function reminderMeta(daysLeft, paid) {
+  if (paid) return ['LUNAS (PENGINGAT BERHENTI)', 'paid'];
+  if (daysLeft < 0) return [`TERLAMBAT ${Math.abs(daysLeft)} HARI`, 'overdue'];
+  if (daysLeft === 0) return ['JATUH TEMPO HARI INI', 'overdue'];
+  if (daysLeft === 3) return ['SEGERA JATUH TEMPO (H-3)', 'partial'];
+  return ['BELUM JATUH TEMPO', ''];
+}
+
+function buildReminderMessage(invoice, supplier) {
+  const paid = isInvoicePaid(invoice);
+  const dLeft = daysUntilDue(invoice.dueDate);
+  const [statusText] = reminderMeta(dLeft, paid);
+  const total = Number(invoice.total || 0);
+  const paidAmt = Number(invoice.paidAmount || 0);
+  const remaining = Math.max(0, total - paidAmt);
+  return [
+    '🔔 PENGINGAT TAGIHAN SAMOEDRA ONE',
+    '',
+    `Supplier: ${supplier?.name || 'Supplier'}`,
+    `Nomor Tagihan: ${invoice.invoiceNumber || '-'}`,
+    `Jatuh Tempo: ${formatIndoDate(invoice.dueDate)}`,
+    `Total Tagihan: ${fmt(total)}`,
+    `Sudah Dibayar: ${fmt(paidAmt)}`,
+    `Sisa Tagihan: ${fmt(remaining)}`,
+    `Status: ${statusText}`,
+    '',
+    'Jangan lupa siapkan pembayaran!'
+  ].join('\n');
 }
 
 function status(i) {
-  if (i.paidAmount >= i.total) return ['Lunas', 'paid'];
-  if (i.dueDate < today()) return ['Terlambat', 'overdue'];
-  if (i.paidAmount > 0) return ['Sebagian', 'partial'];
+  if (isInvoicePaid(i)) return ['Lunas', 'paid'];
+  const dLeft = daysUntilDue(i.dueDate);
+  if (dLeft < 0) return ['Terlambat', 'overdue'];
+  if (dLeft === 0) return ['Jatuh tempo hari ini', 'overdue'];
+  if (Number(i.paidAmount || 0) > 0) return ['Sebagian', 'partial'];
   return ['Belum bayar', ''];
 }
 
 async function data() {
-  const [suppliers, invoices, payments, cashflows, profile] = await Promise.all([
+  const [suppliers, invoices, payments, cashflows, profile, reminderCfg] = await Promise.all([
     S.listSuppliers(),
     S.listInvoices(),
     S.listPayments(),
     S.listCashflows(),
-    S.profile()
+    S.profile(),
+    S.getReminderConfig()
   ]);
-  return { suppliers, invoices, payments, cashflows, profile };
+  return { suppliers, invoices, payments, cashflows, profile, reminderCfg };
 }
 
 function table(headers, rows, empty = 'Belum ada data.') {
@@ -61,18 +127,42 @@ async function render() {
   let content = '';
 
   if (page === 'dashboard') {
-    const outstanding = d.invoices.reduce((a, i) => a + i.total - i.paidAmount, 0);
-    const overdue = d.invoices.filter((i) => status(i)[1] === 'overdue').reduce((a, i) => a + i.total - i.paidAmount, 0);
-    const due = d.invoices.filter((i) => i.dueDate === today() && i.paidAmount < i.total).reduce((a, i) => a + i.total - i.paidAmount, 0);
+    const unpaidInvoices = d.invoices.filter((i) => !isInvoicePaid(i));
+    const outstanding = unpaidInvoices.reduce((a, i) => a + (Number(i.total) - Number(i.paidAmount)), 0);
+    const overdueAmt = unpaidInvoices.filter((i) => daysUntilDue(i.dueDate) < 0).reduce((a, i) => a + (Number(i.total) - Number(i.paidAmount)), 0);
+    const dueTodayAmt = unpaidInvoices.filter((i) => daysUntilDue(i.dueDate) === 0).reduce((a, i) => a + (Number(i.total) - Number(i.paidAmount)), 0);
+    const upcomingH3Count = unpaidInvoices.filter((i) => daysUntilDue(i.dueDate) === 3).length;
     const income = d.cashflows.filter((x) => x.type === 'income').reduce((a, x) => a + x.amount, 0);
     const expense = d.cashflows.filter((x) => x.type === 'expense').reduce((a, x) => a + x.amount, 0);
     const cash = income - expense;
     const recent = [...d.invoices].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5);
+    const reminders = dueInvoices(d.invoices);
 
-    content = `<div class="welcome"><div><h1>Selamat datang 👋</h1><div class="muted">Ringkasan usaha ${esc(d.profile)}</div></div><button class="btn gold" data-action="new-invoice">+ Catat tagihan</button></div><div class="grid">${stat('Total tagihan belum lunas', fmt(outstanding), 'Sisa seluruh faktur supplier')}${stat('Jatuh tempo hari ini', fmt(due), 'Perlu dibayar hari ini')}${stat('Tagihan terlambat', fmt(overdue), 'Sudah melewati tanggal jatuh tempo')}${stat('Arus kas bersih tercatat', fmt(cash), 'Pemasukan dikurangi pengeluaran')}</div><div class="section"><div class="section-head"><h2>Tagihan terbaru</h2><button class="btn light small" data-page="invoices">Lihat semua</button></div>${table(['Supplier / Faktur', 'Jatuh tempo', 'Total', 'Sisa', 'Status'], recent.map((i) => {
+    const reminderRows = reminders.map((i) => {
       const s = d.suppliers.find((x) => x.id === i.supplierId);
-      return `<tr><td><b>${esc(s?.name || 'Supplier')}</b><div class="muted">${esc(i.invoiceNumber)}</div></td><td>${esc(i.dueDate)}</td><td>${fmt(i.total)}</td><td class="amount">${fmt(i.total - i.paidAmount)}</td><td><span class="badge ${status(i)[1]}">${status(i)[0]}</span></td></tr>`;
-    }))}</div><div class="section notice">Data tersimpan di browser/perangkat ini. Lakukan backup secara berkala melalui menu Setelan. Data belum tersinkron otomatis ke perangkat lain.</div>`;
+      const [badgeLabel, badgeCls] = reminderMeta(i.daysLeft, false);
+      const rem = Math.max(0, Number(i.total) - Number(i.paidAmount));
+      return `<tr>
+        <td><b>${esc(s?.name || 'Supplier')}</b><div class="muted">No: ${esc(i.invoiceNumber || '-')}${i.notes ? ' • ' + esc(i.notes) : ''}</div></td>
+        <td>${esc(formatIndoDate(i.dueDate))}<div><span class="badge ${badgeCls}">${esc(badgeLabel)}</span></div></td>
+        <td><div class="muted">Total: ${fmt(i.total)}</div><div class="muted">Dibayar: ${fmt(i.paidAmount)}</div><div class="amount">Sisa: ${fmt(rem)}</div></td>
+        <td><div class="actions"><button class="btn small" data-pay="${i.id}">Bayar</button><button class="btn light small" data-preview-reminder="${i.id}">Pesan</button></div></td>
+      </tr>`;
+    });
+
+    const ownerInfo = d.reminderCfg.ownerWaPhone
+      ? `WA Pemilik: <b>${esc(d.reminderCfg.ownerWaPhone)}</b> (${d.reminderCfg.reminderEnabled ? 'Aktif via Server Cloudflare' : 'Dinonaktifkan'})`
+      : 'Nomor WA pemilik belum diatur di menu <b>Pengaturan</b>.';
+
+    const reminderBanner = reminders.length
+      ? `<div class="section reminder-alert"><b>🔔 Pengingat Otomatis Tagihan:</b> Terdapat <b>${reminders.length} tagihan</b> pada jadwal pengingat (H-3, hari ini, atau terlambat). ${ownerInfo}</div>`
+      : `<div class="section notice"><b>🔔 Pengingat Otomatis Tagihan:</b> Tidak ada tagihan aktif pada jadwal H-3, hari ini, atau terlambat. ${ownerInfo}</div>`;
+
+    content = `<div class="welcome"><div><h1>Selamat datang 👋</h1><div class="muted">Ringkasan usaha ${esc(d.profile)}</div></div><button class="btn gold" data-action="new-invoice">+ Catat tagihan</button></div>${reminderBanner}<div class="grid">${stat('Total tagihan belum lunas', fmt(outstanding), 'Sisa tagihan aktif supplier')}${stat('Jatuh tempo hari ini', fmt(dueTodayAmt), 'Perlu disiapkan hari ini')}${stat('Tagihan terlambat', fmt(overdueAmt), 'Diingatkan harian sampai lunas')}${stat('H-3 & Arus Kas Bersih', `${upcomingH3Count} Tagihan • ${fmt(cash)}`, 'Jadwal H-3 & selisih kas')}</div><div class="section"><div class="section-head"><h2>Daftar pengingat jatuh tempo</h2><span class="muted">H-3, Hari Ini &amp; Terlambat (Lunas otomatis berhenti)</span></div>${table(['Supplier / Tagihan', 'Jatuh tempo', 'Rincian nominal', 'Aksi'], reminderRows, 'Tidak ada tagihan yang masuk jadwal pengingat H-3, hari ini, atau terlambat.')}</div><div class="section"><div class="section-head"><h2>Tagihan terbaru</h2><button class="btn light small" data-page="invoices">Lihat semua</button></div>${table(['Supplier / Tagihan', 'Jatuh tempo', 'Total', 'Sisa', 'Status'], recent.map((i) => {
+      const s = d.suppliers.find((x) => x.id === i.supplierId);
+      const rem = Math.max(0, Number(i.total) - Number(i.paidAmount));
+      return `<tr><td><b>${esc(s?.name || 'Supplier')}</b><div class="muted">No: ${esc(i.invoiceNumber || '-')}${i.notes ? ' • ' + esc(i.notes) : ''}</div></td><td>${esc(formatIndoDate(i.dueDate))}</td><td>${fmt(i.total)}</td><td class="amount">${fmt(rem)}</td><td><span class="badge ${status(i)[1]}">${status(i)[0]}</span></td></tr>`;
+    }))}</div><div class="section notice">Data tersimpan lokal di browser/perangkat ini dan disinkronkan ke Cloudflare Worker untuk pengiriman WhatsApp resmi terjadwal (bahkan saat aplikasi ditutup). Lakukan backup JSON berkala di menu Pengaturan.</div>`;
   } else if (page === 'suppliers') {
     const rows = d.suppliers
       .filter((x) => x.name.toLowerCase().includes(search.toLowerCase()))
@@ -81,28 +171,72 @@ async function render() {
     content = `<div class="welcome"><div><h1>Supplier</h1><div class="muted">Database pemasok usaha</div></div><button class="btn gold" data-action="new-supplier">+ Supplier</button></div><div class="section-head"><input class="search" id="search" placeholder="Cari supplier..." value="${esc(search)}"></div>${table(['Nama supplier', 'Telepon', 'Jumlah faktur', 'Aksi'], rows, 'Belum ada supplier. Tambahkan supplier pertama.')}`;
   } else if (page === 'invoices') {
     const rows = d.invoices
-      .filter((i) => (d.suppliers.find((s) => s.id === i.supplierId)?.name || '').toLowerCase().includes(search.toLowerCase()) || i.invoiceNumber.toLowerCase().includes(search.toLowerCase()))
+      .filter((i) => {
+        const sName = (d.suppliers.find((s) => s.id === i.supplierId)?.name || '').toLowerCase();
+        const q = search.toLowerCase();
+        return sName.includes(q) || (i.invoiceNumber || '').toLowerCase().includes(q) || (i.notes || '').toLowerCase().includes(q);
+      })
       .sort((a, b) => b.dueDate.localeCompare(a.dueDate))
       .map((i) => {
         const s = d.suppliers.find((x) => x.id === i.supplierId);
-        return `<tr><td><b>${esc(s?.name || '-')}</b><div class="muted">${esc(i.invoiceNumber)}</div></td><td>${esc(i.issueDate)}</td><td>${esc(i.dueDate)}</td><td>${fmt(i.total)}</td><td>${fmt(i.total - i.paidAmount)}</td><td><span class="badge ${status(i)[1]}">${status(i)[0]}</span></td><td>${i.paidAmount < i.total ? `<button class="btn small" data-pay="${i.id}">Bayar</button>` : ''} <button class="btn danger small" data-del-invoice="${i.id}">Hapus</button></td></tr>`;
+        const paid = isInvoicePaid(i);
+        const rem = Math.max(0, Number(i.total) - Number(i.paidAmount));
+        return `<tr>
+          <td><b>${esc(s?.name || '-')}</b><div class="muted">No: ${esc(i.invoiceNumber || '-')}${i.notes ? ' • ' + esc(i.notes) : ''}</div></td>
+          <td>${esc(formatIndoDate(i.issueDate))}</td>
+          <td>${esc(formatIndoDate(i.dueDate))}</td>
+          <td>${fmt(i.total)}</td>
+          <td>${fmt(i.paidAmount)}</td>
+          <td class="amount">${fmt(rem)}</td>
+          <td><span class="badge ${status(i)[1]}">${status(i)[0]}</span></td>
+          <td><div class="actions">${!paid ? `<button class="btn small" data-pay="${i.id}">Bayar</button><button class="btn light small" data-preview-reminder="${i.id}">Pesan</button>` : '<span class="muted">Pengingat stop</span>'} <button class="btn danger small" data-del-invoice="${i.id}">Hapus</button></div></td>
+        </tr>`;
       });
 
-    content = `<div class="welcome"><div><h1>Tagihan supplier</h1><div class="muted">Catat faktur, pantau jatuh tempo, dan pembayaran</div></div><button class="btn gold" data-action="new-invoice">+ Tagihan</button></div><div class="section-head"><input class="search" id="search" placeholder="Cari supplier / nomor faktur" value="${esc(search)}"></div>${table(['Supplier / Faktur', 'Tanggal faktur', 'Jatuh tempo', 'Total', 'Sisa', 'Status', 'Aksi'], rows, 'Belum ada tagihan supplier.')}`;
+    content = `<div class="welcome"><div><h1>Tagihan supplier</h1><div class="muted">Catat tagihan, pantau jatuh tempo, dan pembayaran</div></div><button class="btn gold" data-action="new-invoice">+ Tagihan</button></div><div class="section-head"><input class="search" id="search" placeholder="Cari supplier / no. tagihan / catatan" value="${esc(search)}"></div>${table(['Supplier / Tagihan', 'Tanggal', 'Jatuh tempo', 'Total', 'Dibayar', 'Sisa', 'Status', 'Aksi'], rows, 'Belum ada tagihan supplier.')}`;
   } else if (page === 'cashflow') {
     const rows = d.cashflows
       .sort((a, b) => b.date.localeCompare(a.date))
-      .map((c) => `<tr><td>${esc(c.date)}</td><td><span class="badge ${c.type === 'income' ? 'paid' : 'overdue'}">${c.type === 'income' ? 'Pemasukan' : 'Pengeluaran'}</span></td><td>${esc(c.category)}</td><td>${esc(c.description)}</td><td class="amount">${c.type === 'income' ? '+' : '−'} ${fmt(c.amount)}</td></tr>`);
+      .map((c) => `<tr><td>${esc(formatIndoDate(c.date))}</td><td><span class="badge ${c.type === 'income' ? 'paid' : 'overdue'}">${c.type === 'income' ? 'Pemasukan' : 'Pengeluaran'}</span></td><td>${esc(c.category)}</td><td>${esc(c.description)}</td><td class="amount">${c.type === 'income' ? '+' : '−'} ${fmt(c.amount)}</td></tr>`);
 
     content = `<div class="welcome"><div><h1>Arus kas</h1><div class="muted">Catatan pemasukan dan pengeluaran</div></div><button class="btn gold" data-action="new-cashflow">+ Catat kas</button></div>${table(['Tanggal', 'Jenis', 'Kategori', 'Keterangan', 'Nominal'], rows, 'Belum ada catatan kas.')}`;
   } else if (page === 'reports') {
     const inc = d.cashflows.filter((x) => x.type === 'income').reduce((a, x) => a + x.amount, 0);
     const exp = d.cashflows.filter((x) => x.type === 'expense').reduce((a, x) => a + x.amount, 0);
-    const open = d.invoices.reduce((a, x) => a + x.total - x.paidAmount, 0);
+    const open = d.invoices.reduce((a, x) => a + Math.max(0, Number(x.total) - Number(x.paidAmount)), 0);
 
     content = `<div class="welcome"><div><h1>Laporan</h1><div class="muted">Ringkasan berdasarkan transaksi yang dicatat</div></div></div><div class="grid">${stat('Total pemasukan', fmt(inc), 'Semua catatan pemasukan')}${stat('Total pengeluaran', fmt(exp), 'Termasuk pembayaran supplier')}${stat('Selisih kas', fmt(inc - exp), 'Pemasukan − pengeluaran')}${stat('Sisa tagihan supplier', fmt(open), 'Belum termasuk kewajiban yang belum dicatat')}</div><div class="section notice">Laporan ini berdasarkan data yang dimasukkan ke aplikasi. Pastikan seluruh transaksi sudah dicatat agar hasilnya akurat.</div>`;
   } else if (page === 'settings') {
-    content = `<div class="welcome"><div><h1>Setelan & Backup</h1><div class="muted">Kelola identitas usaha dan keamanan data</div></div></div><div class="card"><div class="field"><label>Nama usaha</label><input id="businessName" value="${esc(d.profile)}"></div><div class="actions" style="margin-top:12px"><button class="btn" data-action="save-profile">Simpan nama usaha</button></div></div><div class="section card"><h3>Backup & pemulihan</h3><p class="muted">Backup menyimpan data supplier, tagihan, pembayaran, dan arus kas dalam file JSON.</p><div class="actions"><button class="btn gold" data-action="backup">Unduh backup JSON</button><button class="btn light" data-action="restore">Pulihkan backup</button><input id="restoreFile" type="file" accept="application/json,.json" hidden></div></div><div class="section notice">Penting: data hanya tersimpan di browser/perangkat ini. Hapus data browser atau berganti perangkat dapat membuat data tidak tersedia. Selalu simpan backup di tempat aman. ${APP_VERSION} belum memiliki sinkronisasi cloud.</div>`;
+    const cfg = d.reminderCfg;
+    content = `<div class="welcome"><div><h1>Pengaturan & Backup</h1><div class="muted">Kelola identitas usaha, WhatsApp pemilik, server pengingat, dan backup</div></div></div>
+      <div class="card">
+        <div class="field"><label>Nama usaha</label><input id="businessName" value="${esc(d.profile)}"></div>
+        <div class="actions" style="margin-top:12px"><button class="btn" data-action="save-profile">Simpan nama usaha</button></div>
+      </div>
+      <div class="section card">
+        <h3>Pengaturan Pengingat Otomatis WhatsApp Pemilik</h3>
+        <p class="muted">Dikirim otomatis oleh server Cloudflare Worker (Cron Trigger) ke nomor WA pemilik saja, meskipun aplikasi ditutup. Token API WhatsApp disimpan aman di server Cloudflare, bukan di browser.</p>
+        <div class="formgrid">
+          <div class="field"><label>Nomor WhatsApp Pemilik (Tujuan Pengingat)</label><input id="ownerWaPhone" type="tel" placeholder="Contoh: 081234567890 atau 6281234567890" value="${esc(cfg.ownerWaPhone)}"></div>
+          <div class="field"><label>Status Pengingat Otomatis</label><select id="reminderEnabled"><option value="true" ${cfg.reminderEnabled ? 'selected' : ''}>Aktif</option><option value="false" ${!cfg.reminderEnabled ? 'selected' : ''}>Nonaktif</option></select></div>
+          <div class="field"><label>URL Cloudflare Worker</label><input id="workerUrl" type="url" placeholder="https://samoedra-reminder-worker.<akun>.workers.dev" value="${esc(cfg.workerUrl)}"></div>
+          <div class="field"><label>Sync Secret Token (Opsional)</label><input id="syncSecret" type="password" placeholder="Token sinkronisasi Worker" value="${esc(cfg.syncSecret)}"></div>
+        </div>
+        <div class="actions" style="margin-top:14px">
+          <button class="btn gold" data-action="save-reminder-config">Simpan pengaturan pengingat</button>
+          <button class="btn" data-action="sync-worker">Sinkronkan tagihan ke server sekarang</button>
+        </div>
+      </div>
+      <div class="section card">
+        <h3>Backup &amp; pemulihan</h3>
+        <p class="muted">Backup menyimpan data supplier, tagihan, pembayaran, dan arus kas dalam file JSON.</p>
+        <div class="actions">
+          <button class="btn gold" data-action="backup">Unduh backup JSON</button>
+          <button class="btn light" data-action="restore">Pulihkan backup</button>
+          <input id="restoreFile" type="file" accept="application/json,.json" hidden>
+        </div>
+      </div>
+      <div class="section notice">Penting: data utama tersimpan lokal di browser/perangkat ini. Selalu simpan backup JSON secara berkala. ${APP_VERSION} mengirim pengingat terjadwal melalui server Cloudflare Worker dan WhatsApp Cloud API resmi.</div>`;
   }
 
   $('#app').innerHTML = `<header class="topbar"><div class="brand">SAMOEDRA ONE<small>ONE PLATFORM. TOTAL BUSINESS CONTROL.</small></div><div style="font-size:11px;color:#b8c5d5">${APP_VERSION} • ${getStorageMode()}</div></header><main class="wrap">${content}<div class="footer">SAMOEDRA ONE • BERKAH SAMOEDRA ALAM</div></main><nav class="bottomnav">${nav.map(([p, ic, t]) => `<button class="navbtn ${page === p ? 'active' : ''}" data-page="${p}"><span>${ic}</span>${t}</button>`).join('')}</nav>${modal || ''}`;
@@ -184,8 +318,15 @@ async function action(a) {
     }
     modalForm(
       'Catat tagihan supplier',
-      `<div class="formgrid">${selectField('Supplier', 'supplierId', d.suppliers.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join(''))}${field('Nomor faktur', 'invoiceNumber')}${field('Tanggal faktur', 'issueDate', 'date', true, `value="${today()}"`)}${field('Tanggal jatuh tempo', 'dueDate', 'date', true, `value="${today()}"`)}${field('Total tagihan (Rp)', 'total', 'number', true, 'min="1" step="1"')}<div class="field full"><label>Catatan</label><textarea name="notes" rows="2"></textarea></div></div>`,
-      (f) => S.addInvoice(Object.fromEntries(f.entries()))
+      `<div class="formgrid">${selectField('Supplier', 'supplierId', d.suppliers.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join(''))}${field('Nomor tagihan (opsional)', 'invoiceNumber', 'text', false, 'placeholder="Kosongkan untuk otomatis"')}${field('Tanggal tagihan', 'issueDate', 'date', true, `value="${today()}"`)}${field('Tanggal jatuh tempo', 'dueDate', 'date', true, `value="${today()}"`)}${field('Total tagihan (Rp)', 'total', 'number', true, 'min="1" step="1"')}<div class="field full"><label>Catatan</label><textarea name="notes" rows="2"></textarea></div></div>`,
+      async (f) => {
+        const created = await S.addInvoice(Object.fromEntries(f.entries()));
+        const cfg = await S.getReminderConfig();
+        if (cfg.workerUrl && cfg.ownerWaPhone) {
+          S.syncInvoicesToWorker().catch(() => {});
+        }
+        return created;
+      }
     );
   }
   if (a === 'new-cashflow') {
@@ -199,6 +340,30 @@ async function action(a) {
     await S.saveProfile($('#businessName').value);
     await render();
     toast('Nama usaha disimpan');
+  }
+  if (a === 'save-reminder-config') {
+    await S.saveReminderConfig({
+      ownerWaPhone: $('#ownerWaPhone').value,
+      reminderEnabled: $('#reminderEnabled').value === 'true',
+      workerUrl: $('#workerUrl').value,
+      syncSecret: $('#syncSecret').value
+    });
+    await render();
+    toast('Pengaturan pengingat disimpan');
+  }
+  if (a === 'sync-worker') {
+    try {
+      await S.saveReminderConfig({
+        ownerWaPhone: $('#ownerWaPhone').value,
+        reminderEnabled: $('#reminderEnabled').value === 'true',
+        workerUrl: $('#workerUrl').value,
+        syncSecret: $('#syncSecret').value
+      });
+      const res = await S.syncInvoicesToWorker();
+      toast(`Tersinkron ke server (${res.invoiceCount ?? 0} tagihan)`);
+    } catch (err) {
+      toast(err.message || 'Gagal sinkron ke server');
+    }
   }
   if (a === 'backup') {
     const blob = new Blob([JSON.stringify(await exportBackupPayload(), null, 2)], { type: 'application/json' });
@@ -238,16 +403,26 @@ document.addEventListener('click', async (e) => {
   const aEl = findAttrTarget(e, 'data-action');
   const a = aEl?.dataset.action;
   if (a) return action(a);
+
   const payEl = findAttrTarget(e, 'data-pay');
   const pay = payEl?.dataset.pay;
   if (pay) {
     const invoice = (await S.listInvoices()).find((x) => x.id === pay);
+    const rem = Math.max(0, Number(invoice.total) - Number(invoice.paidAmount));
     modalForm(
       'Pembayaran supplier',
-      `<div class="notice">Sisa tagihan: <b>${fmt(invoice.total - invoice.paidAmount)}</b></div><div class="formgrid" style="margin-top:12px">${field('Nominal pembayaran (Rp)', 'amount', 'number', true, `max="${invoice.total - invoice.paidAmount}" min="1"`)}${field('Tanggal pembayaran', 'date', 'date', true, `value="${today()}"`)}<div class="field full"><label>Catatan</label><input name="note"></div></div>`,
-      (f) => S.addPayment(pay, f.get('amount'), f.get('date'), f.get('note'))
+      `<div class="notice">Sisa tagihan: <b>${fmt(rem)}</b></div><div class="formgrid" style="margin-top:12px">${field('Nominal pembayaran (Rp)', 'amount', 'number', true, `max="${rem}" min="1"`)}${field('Tanggal pembayaran', 'date', 'date', true, `value="${today()}"`)}<div class="field full"><label>Catatan</label><input name="note"></div></div>`,
+      async (f) => {
+        const res = await S.addPayment(pay, f.get('amount'), f.get('date'), f.get('note'));
+        const cfg = await S.getReminderConfig();
+        if (cfg.workerUrl && cfg.ownerWaPhone) {
+          S.syncInvoicesToWorker().catch(() => {});
+        }
+        return res;
+      }
     );
   }
+
   const dsEl = findAttrTarget(e, 'data-del-supplier');
   const ds = dsEl?.dataset.delSupplier;
   if (ds) {
@@ -259,6 +434,19 @@ document.addEventListener('click', async (e) => {
       toast(x.message);
     }
   }
+
+  const prevEl = findAttrTarget(e, 'data-preview-reminder');
+  const prevId = prevEl?.dataset.previewReminder;
+  if (prevId) {
+    const invoice = (await S.listInvoices()).find((x) => x.id === prevId);
+    if (!invoice) return toast('Tagihan tidak ditemukan');
+    const supplier = (await S.listSuppliers()).find((x) => x.id === invoice.supplierId);
+    const msg = buildReminderMessage(invoice, supplier);
+    modal = `<div class="modal" id="modal"><div class="modalbox"><div class="modalhead"><h3>Format Pesan Pengingat WA</h3><button class="close" data-action="close">✕</button></div><pre class="reminder-pre">${esc(msg)}</pre><div class="actions" style="margin-top:14px"><button class="btn light" type="button" data-action="close">Tutup</button></div></div></div>`;
+    await render();
+    return;
+  }
+
   const diEl = findAttrTarget(e, 'data-del-invoice');
   const di = diEl?.dataset.delInvoice;
   if (di) {
