@@ -393,12 +393,6 @@ async function action(a) {
       toast(err.message || 'Gagal sinkron ke server');
     }
   }
-  const removeRecipientTarget = findAttrTarget(event, 'data-remove-recipient');
-  if (removeRecipientTarget) {
-    await S.removeRecipient(removeRecipientTarget.getAttribute('data-remove-recipient'));
-    await render();
-    toast('Penerima WhatsApp dihapus');
-  }
   if (a === 'backup') {
     const blob = new Blob([JSON.stringify(await exportBackupPayload(), null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -433,6 +427,13 @@ document.addEventListener('click', async (e) => {
     search = '';
     modal = null;
     return render();
+  }
+  const removeRecipientEl = findAttrTarget(e, 'data-remove-recipient');
+  if (removeRecipientEl) {
+    await S.removeRecipient(removeRecipientEl.getAttribute('data-remove-recipient'));
+    await render();
+    toast('Penerima WhatsApp dihapus');
+    return;
   }
   const aEl = findAttrTarget(e, 'data-action');
   const a = aEl?.dataset.action;
