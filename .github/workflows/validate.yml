@@ -1,0 +1,27 @@
+name: Validate SAMOEDRA ONE
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, "feature/v2.6-multi-whatsapp"]
+
+jobs:
+  javascript-syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check JavaScript syntax
+        run: |
+          set -e
+          for file in app.js store.js worker.js storage-idb.js backup-engine.js; do
+            if [ -f "$file" ]; then
+              echo "Checking $file"
+              node --input-type=module --check < "$file"
+            fi
+          done
