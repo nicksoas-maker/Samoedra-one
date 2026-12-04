@@ -2,7 +2,7 @@ import * as S from './store.js';
 import { requestPersistentStorage, getStorageMode } from './storage-idb.js';
 import { exportBackupPayload, restoreBackupPayload } from './backup-engine.js';
 
-const APP_VERSION = 'V2.4';
+const APP_VERSION = 'V2.5';
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -59,7 +59,7 @@ function dueInvoices(invoices) {
   return invoices
     .filter((i) => !isInvoicePaid(i) && i.dueDate)
     .map((i) => ({ ...i, daysLeft: daysUntilDue(i.dueDate) }))
-    .filter((i) => i.daysLeft === 3 || i.daysLeft === 0 || i.daysLeft < 0)
+    .filter((i) => i.daysLeft <= 7)
     .sort((a, b) => a.daysLeft - b.daysLeft);
 }
 
@@ -67,8 +67,16 @@ function reminderMeta(daysLeft, paid) {
   if (paid) return ['LUNAS (PENGINGAT BERHENTI)', 'paid'];
   if (daysLeft < 0) return [`TERLAMBAT ${Math.abs(daysLeft)} HARI`, 'overdue'];
   if (daysLeft === 0) return ['JATUH TEMPO HARI INI', 'overdue'];
-  if (daysLeft === 3) return ['SEGERA JATUH TEMPO (H-3)', 'partial'];
+  if (daysLeft > 0) return [`JATUH TEMPO DALAM ${daysLeft} HARI`, 'partial'];
   return ['BELUM JATUH TEMPO', ''];
+}
+
+function supplierWhatsAppUrl(phone, message) {
+  let digits = String(phone || '').replace(/\D/g, '');
+  if (digits.startsWith('0')) digits = '62' + digits.slice(1);
+  else if (digits.startsWith('8')) digits = '62' + digits;
+  if (digits.length < 10 || digits.length > 15) return '';
+  return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
 }
 
 function buildReminderMessage(invoice, supplier) {
@@ -89,7 +97,7 @@ function buildReminderMessage(invoice, supplier) {
     `Sisa Tagihan: ${fmt(remaining)}`,
     `Status: ${statusText}`,
     '',
-    'Jangan lupa siapkan pembayaran!'
+    'Mohon konfirmasi rencana pembayaran. Terima kasih.'
   ].join('\n');
 }
 
@@ -131,7 +139,7 @@ async function render() {
     const outstanding = unpaidInvoices.reduce((a, i) => a + (Number(i.total) - Number(i.paidAmount)), 0);
     const overdueAmt = unpaidInvoices.filter((i) => daysUntilDue(i.dueDate) < 0).reduce((a, i) => a + (Number(i.total) - Number(i.paidAmount)), 0);
     const dueTodayAmt = unpaidInvoices.filter((i) => daysUntilDue(i.dueDate) === 0).reduce((a, i) => a + (Number(i.total) - Number(i.paidAmount)), 0);
-    const upcomingH3Count = unpaidInvoices.filter((i) => daysUntilDue(i.dueDate) === 3).length;
+    const upcomingH7Count = unpaidInvoices.filter((i) => daysUntilDue(i.dueDate) > 0 && daysUntilDue(i.dueDate) <= 7).length;
     const income = d.cashflows.filter((x) => x.type === 'income').reduce((a, x) => a + x.amount, 0);
     const expense = d.cashflows.filter((x) => x.type === 'expense').reduce((a, x) => a + x.amount, 0);
     const cash = income - expense;
@@ -142,11 +150,13 @@ async function render() {
       const s = d.suppliers.find((x) => x.id === i.supplierId);
       const [badgeLabel, badgeCls] = reminderMeta(i.daysLeft, false);
       const rem = Math.max(0, Number(i.total) - Number(i.paidAmount));
+      const waUrl = supplierWhatsAppUrl(s?.phone, buildReminderMessage(i, s));
+      const waAction = waUrl ? `<a class="btn light small" href="${waUrl}" target="_blank" rel="noopener noreferrer">WhatsApp</a>` : `<button class="btn light small" data-preview-reminder="${i.id}">Pesan</button>`;
       return `<tr>
         <td><b>${esc(s?.name || 'Supplier')}</b><div class="muted">No: ${esc(i.invoiceNumber || '-')}${i.notes ? ' • ' + esc(i.notes) : ''}</div></td>
         <td>${esc(formatIndoDate(i.dueDate))}<div><span class="badge ${badgeCls}">${esc(badgeLabel)}</span></div></td>
         <td><div class="muted">Total: ${fmt(i.total)}</div><div class="muted">Dibayar: ${fmt(i.paidAmount)}</div><div class="amount">Sisa: ${fmt(rem)}</div></td>
-        <td><div class="actions"><button class="btn small" data-pay="${i.id}">Bayar</button><button class="btn light small" data-preview-reminder="${i.id}">Pesan</button></div></td>
+        <td><div class="actions"><button class="btn small" data-pay="${i.id}">Bayar</button>${waAction}</div></td>
       </tr>`;
     });
 
@@ -155,10 +165,10 @@ async function render() {
       : 'Nomor WA pemilik belum diatur di menu <b>Pengaturan</b>.';
 
     const reminderBanner = reminders.length
-      ? `<div class="section reminder-alert"><b>🔔 Pengingat Otomatis Tagihan:</b> Terdapat <b>${reminders.length} tagihan</b> pada jadwal pengingat (H-3, hari ini, atau terlambat). ${ownerInfo}</div>`
-      : `<div class="section notice"><b>🔔 Pengingat Otomatis Tagihan:</b> Tidak ada tagihan aktif pada jadwal H-3, hari ini, atau terlambat. ${ownerInfo}</div>`;
+      ? `<div class="section reminder-alert"><b>🔔 Pengingat Otomatis Tagihan:</b> Terdapat <b>${reminders.length} tagihan</b> dalam 7 hari ke depan atau sudah terlambat. ${ownerInfo}</div>`
+      : `<div class="section notice"><b>🔔 Pengingat Otomatis Tagihan:</b> Tidak ada tagihan aktif pada jangka 7 hari ke depan atau sudah terlambat. ${ownerInfo}</div>`;
 
-    content = `<div class="welcome"><div><h1>Selamat datang 👋</h1><div class="muted">Ringkasan usaha ${esc(d.profile)}</div></div><button class="btn gold" data-action="new-invoice">+ Catat tagihan</button></div>${reminderBanner}<div class="grid">${stat('Total tagihan belum lunas', fmt(outstanding), 'Sisa tagihan aktif supplier')}${stat('Jatuh tempo hari ini', fmt(dueTodayAmt), 'Perlu disiapkan hari ini')}${stat('Tagihan terlambat', fmt(overdueAmt), 'Diingatkan harian sampai lunas')}${stat('H-3 & Arus Kas Bersih', `${upcomingH3Count} Tagihan • ${fmt(cash)}`, 'Jadwal H-3 & selisih kas')}</div><div class="section"><div class="section-head"><h2>Daftar pengingat jatuh tempo</h2><span class="muted">H-3, Hari Ini &amp; Terlambat (Lunas otomatis berhenti)</span></div>${table(['Supplier / Tagihan', 'Jatuh tempo', 'Rincian nominal', 'Aksi'], reminderRows, 'Tidak ada tagihan yang masuk jadwal pengingat H-3, hari ini, atau terlambat.')}</div><div class="section"><div class="section-head"><h2>Tagihan terbaru</h2><button class="btn light small" data-page="invoices">Lihat semua</button></div>${table(['Supplier / Tagihan', 'Jatuh tempo', 'Total', 'Sisa', 'Status'], recent.map((i) => {
+    content = `<div class="welcome"><div><h1>Selamat datang 👋</h1><div class="muted">Ringkasan usaha ${esc(d.profile)}</div></div><button class="btn gold" data-action="new-invoice">+ Catat tagihan</button></div>${reminderBanner}<div class="grid">${stat('Total tagihan belum lunas', fmt(outstanding), 'Sisa tagihan aktif supplier')}${stat('Jatuh tempo hari ini', fmt(dueTodayAmt), 'Perlu disiapkan hari ini')}${stat('Tagihan terlambat', fmt(overdueAmt), 'Diingatkan harian sampai lunas')}${stat('Jatuh Tempo 7 Hari & Arus Kas Bersih', `${upcomingH7Count} Tagihan • ${fmt(cash)}`, 'Jadwal 7 hari ke depan & selisih kas')}</div><div class="section"><div class="section-head"><h2>Daftar pengingat jatuh tempo</h2><span class="muted">7 Hari ke Depan &amp; Terlambat (Lunas otomatis berhenti)</span></div>${table(['Supplier / Tagihan', 'Jatuh tempo', 'Rincian nominal', 'Aksi'], reminderRows, 'Tidak ada tagihan jatuh tempo dalam 7 hari atau yang terlambat.')}</div><div class="section"><div class="section-head"><h2>Tagihan terbaru</h2><button class="btn light small" data-page="invoices">Lihat semua</button></div>${table(['Supplier / Tagihan', 'Jatuh tempo', 'Total', 'Sisa', 'Status'], recent.map((i) => {
       const s = d.suppliers.find((x) => x.id === i.supplierId);
       const rem = Math.max(0, Number(i.total) - Number(i.paidAmount));
       return `<tr><td><b>${esc(s?.name || 'Supplier')}</b><div class="muted">No: ${esc(i.invoiceNumber || '-')}${i.notes ? ' • ' + esc(i.notes) : ''}</div></td><td>${esc(formatIndoDate(i.dueDate))}</td><td>${fmt(i.total)}</td><td class="amount">${fmt(rem)}</td><td><span class="badge ${status(i)[1]}">${status(i)[0]}</span></td></tr>`;
