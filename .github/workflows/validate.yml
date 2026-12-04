@@ -7,7 +7,7 @@ on:
     branches: [main, "feature/v2.6-multi-whatsapp"]
 
 jobs:
-  javascript-syntax:
+  javascript-and-worker-build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -25,3 +25,5 @@ jobs:
               node --input-type=module --check < "$file"
             fi
           done
+      - name: Validate Cloudflare Worker bundle without deploying
+        run: npx --yes wrangler@4 deploy --dry-run --outdir /tmp/samoedra-one-worker-build
