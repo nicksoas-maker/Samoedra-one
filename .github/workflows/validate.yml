@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, "feature/v2.6-multi-whatsapp"]
+    branches: [main, "feature/v2.6-multi-whatsapp", "feature/promo-claim-v1"]
 
 jobs:
   javascript-and-worker-build:
