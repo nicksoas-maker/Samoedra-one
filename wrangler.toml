@@ -10,9 +10,10 @@ crons = ["0 1 * * *"]
 binding = "REMINDER_KV"
 id = "2d1b53604b46462997e28b4bac176bfe"
 
-# Preview sengaja tidak memakai KV produksi. Sinkronisasi server dinonaktifkan
-# sampai namespace KV khusus preview disediakan.
-previews = {}
+# PERINGATAN: namespace preview terpisah belum disediakan.
+# Jangan deploy atau uji sinkronisasi pada lingkungan preview dengan binding ini.
+# Sebelum preview dipakai, buat KV namespace khusus dan isi preview_id berbeda
+# dari id produksi pada binding REMINDER_KV.
 
 # Rahasia / kredensial API WhatsApp Cloud API (Meta) disimpan lewat `wrangler secret put`:
 # - WHATSAPP_TOKEN
