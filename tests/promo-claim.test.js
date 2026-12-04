@@ -111,4 +111,44 @@ await assert.rejects(
   /sudah tercatat untuk distributor/
 );
 
+
+const cashOnly = await S.addPromoEntry({
+  shop: 'Toko Uang Saja', brand: 'Teh Pucuk',
+  collectionDate: '2026-12-03', cashAmount: 12000
+});
+const cashOnlyRedemption = await S.redeemPromoBatch({
+  distributor: 'Distributor Uang', redemptionDate: '2026-12-05',
+  allocations: [{ entryId: cashOnly.id, cashHanded: 12000, cashReplacement: 11000 }]
+});
+assert.equal(cashOnlyRedemption.cashHanded, 12000);
+assert.equal(cashOnlyRedemption.cashReplacement, 11000);
+entries = await S.listPromoEntries();
+assert.equal(S.promoEntryStatus(entries.find(x => x.id === cashOnly.id)), 'Sudah ditukar');
+
+const itemsOnly = await S.addPromoEntry({
+  shop: 'Toko Barang Saja', brand: 'Aquviva',
+  collectionDate: '2026-12-03',
+  items: [{ name: 'Tutup Botol Unik / 700ml', quantity: 2 }]
+});
+await S.redeemPromoEntry(itemsOnly.id, {
+  distributor: 'Distributor Barang', redemptionDate: '2026-12-05',
+  items: [{ name: 'Tutup Botol Unik / 700ml', quantity: 1 }],
+  replacementItems: [{ name: 'Botol Pengganti', quantity: 1 }]
+});
+entries = await S.listPromoEntries();
+assert.equal(S.promoEntryStatus(entries.find(x => x.id === itemsOnly.id)), 'Sebagian ditukar');
+await assert.rejects(
+  S.redeemPromoEntry(itemsOnly.id, {
+    distributor: 'Distributor Barang', redemptionDate: '2026-12-06',
+    items: [{ name: 'Tutup Botol Unik / 700ml', quantity: 2 }]
+  }),
+  /melebihi sisa/
+);
+await S.redeemPromoEntry(itemsOnly.id, {
+  distributor: 'Distributor Barang', redemptionDate: '2026-12-06',
+  items: [{ name: 'Tutup Botol Unik / 700ml', quantity: 1 }]
+});
+entries = await S.listPromoEntries();
+assert.equal(S.promoEntryStatus(entries.find(x => x.id === itemsOnly.id)), 'Sudah ditukar');
+
 console.log('Promo Claim data tests: PASS');
