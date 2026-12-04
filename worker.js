@@ -32,6 +32,7 @@ export default {
 
       const state = {
         ownerWaPhone: normalizePhone(payload.ownerWaPhone || ''),
+        recipients: Array.isArray(payload.recipients) ? payload.recipients.map((r) => ({ name: String(r.name || 'Penerima'), phone: normalizePhone(r.phone || '') })).filter((r) => r.phone) : [],
         reminderEnabled: payload.reminderEnabled !== false,
         syncedAt: payload.syncedAt || new Date().toISOString(),
         suppliers: Array.isArray(payload.suppliers) ? payload.suppliers : [],
@@ -107,8 +108,11 @@ async function runScheduledReminders(env) {
   const raw = await env.REMINDER_KV.get('SAMOEDRA_STATE', { type: 'json' });
   if (!raw || raw.reminderEnabled === false) return;
 
-  const ownerPhone = normalizePhone(raw.ownerWaPhone);
-  if (!ownerPhone) return;
+  const recipients = Array.isArray(raw.recipients) && raw.recipients.length
+    ? raw.recipients
+    : (raw.ownerWaPhone ? [{ name: 'Pemilik', phone: normalizePhone(raw.ownerWaPhone) }] : []);
+  const validRecipients = recipients.filter((r) => r.phone);
+  if (!validRecipients.length) return;
 
   const todayStr = todayWibIso();
   const suppliers = Array.isArray(raw.suppliers) ? raw.suppliers : [];
@@ -135,10 +139,6 @@ async function runScheduledReminders(env) {
       : 'SEGERA JATUH TEMPO';
 
     // Cegah pesan ganda untuk tagihan, tanggal pengingat, dan sisa tagihan yang sama
-    const dedupKey = `REM_SENT:${inv.id}:${todayStr}:${remaining}`;
-    const alreadySent = await env.REMINDER_KV.get(dedupKey);
-    if (alreadySent) continue;
-
     const supplier = supplierMap.get(inv.supplierId);
     const message = [
       '🔔 PENGINGAT TAGIHAN SAMOEDRA ONE',
@@ -154,25 +154,29 @@ async function runScheduledReminders(env) {
       'Jangan lupa siapkan pembayaran!'
     ].join('\n');
 
-    const waRes = await fetch(`https://graph.facebook.com/v21.0/${env.WHATSAPP_PHONE_NUMBER_ID}/messages`, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${env.WHATSAPP_TOKEN}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        messaging_product: 'whatsapp',
-        to: ownerPhone,
-        type: 'text',
-        text: { body: message }
-      })
-    });
-
-    if (waRes.ok) {
-      await env.REMINDER_KV.put(dedupKey, new Date().toISOString(), { expirationTtl: 60 * 60 * 24 * 60 });
-    } else {
-      const errTxt = await waRes.text();
-      console.error('Gagal mengirim WhatsApp Cloud API:', waRes.status, errTxt);
+    for (const recipient of validRecipients) {
+      const dedupKey = `REM_SENT:${inv.id}:${todayStr}:${remaining}:${recipient.phone}`;
+      const alreadySent = await env.REMINDER_KV.get(dedupKey);
+      if (alreadySent) continue;
+      const waRes = await fetch(`https://graph.facebook.com/v21.0/${env.WHATSAPP_PHONE_NUMBER_ID}/messages`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${env.WHATSAPP_TOKEN}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          messaging_product: 'whatsapp',
+          to: recipient.phone,
+          type: 'text',
+          text: { body: `Untuk: ${recipient.name}\n\n${message}` }
+        })
+      });
+      if (waRes.ok) {
+        await env.REMINDER_KV.put(dedupKey, new Date().toISOString(), { expirationTtl: 60 * 60 * 24 * 60 });
+      } else {
+        const errTxt = await waRes.text();
+        console.error('Gagal mengirim WhatsApp Cloud API ke', recipient.phone, ':', waRes.status, errTxt);
+      }
     }
   }
 }
