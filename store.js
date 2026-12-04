@@ -17,7 +17,7 @@ export async function importData(data){return db.replaceAllAtomic(data);}
 
 export async function listRecipients(){const row=(await db.all('meta')).find(x=>x.key==='reminderRecipients');return Array.isArray(row?.value)?row.value:[];}
 function normalizeRecipientPhone(raw){
-  let digits=String(raw||'').replace(/\\D/g,'');
+  let digits=String(raw||'').replace(/\D/g,'');
   if(digits.startsWith('0'))digits='62'+digits.slice(1);
   else if(digits.startsWith('8'))digits='62'+digits;
   if(digits.length<10||digits.length>15)throw Error('Nomor WhatsApp tidak valid. Periksa kembali kode negara dan jumlah digit.');
@@ -60,8 +60,8 @@ export async function saveReminderConfig(cfg){
 export async function syncInvoicesToWorker(){
   const cfg=await getReminderConfig();
   if(!cfg.workerUrl)throw Error('URL Cloudflare Worker belum diisi di menu Pengaturan');
-  if(!cfg.ownerWaPhone)throw Error('Nomor WhatsApp pemilik belum diisi di menu Pengaturan');
   const [suppliers,invoices,recipients]=await Promise.all([listSuppliers(),listInvoices(),listRecipients()]);
+  if(!cfg.ownerWaPhone && !recipients.length)throw Error('Tambahkan minimal satu penerima WhatsApp atau isi nomor pemilik di menu Pengaturan');
   const endpoint=cfg.workerUrl.replace(/\/+$/,'')+'/api/sync-invoices';
   const headers={'Content-Type':'application/json'};
   if(cfg.syncSecret)headers['Authorization']='Bearer '+cfg.syncSecret;
