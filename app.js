@@ -173,7 +173,14 @@ async function render() {
     const totalItems={}; monthly.forEach(x=>(x.items||[]).forEach(it=>{totalItems[it.name]=(totalItems[it.name]||0)+Number(it.quantity||0);}));
     const monthLines=['🎁 REKAP HADIAH PROMO SAMOEDRA ONE', 'Periode: '+nowMonth, 'Jumlah catatan: '+monthly.length, 'Total hadiah uang: '+fmt(totalCash), 'Status belum ditukar: '+monthly.filter(x=>S.promoEntryStatus(x)==='Belum ditukar').length, 'Status sebagian: '+monthly.filter(x=>S.promoEntryStatus(x)==='Sebagian ditukar').length, 'Status selesai: '+monthly.filter(x=>S.promoEntryStatus(x)==='Sudah ditukar').length, '','RINCIAN PER MEREK:'];
     const byBrand={}; monthly.forEach(x=>{if(!byBrand[x.brand])byBrand[x.brand]={cash:0,shops:new Set(),items:{}};byBrand[x.brand].cash+=Number(x.cashAmount||0);byBrand[x.brand].shops.add(x.shop);(x.items||[]).forEach(it=>byBrand[x.brand].items[it.name]=(byBrand[x.brand].items[it.name]||0)+Number(it.quantity||0));});
-    Object.entries(byBrand).forEach(([brand,v])=>{monthLines.push('• '+brand+' — '+fmt(v.cash)+' — '+v.shops.size+' toko');Object.entries(v.items).forEach(([name,q])=>monthLines.push('  - '+name+': '+q));});
+    Object.entries(byBrand).forEach(([brand,v])=>{
+      monthLines.push('• '+brand+' — '+fmt(v.cash)+' — '+v.shops.size+' toko');
+      Object.entries(v.items).forEach(([name,q])=>monthLines.push('  Total '+name+': '+q));
+      monthly.filter(x=>x.brand===brand).forEach(x=>{
+        monthLines.push('  Toko '+x.shop+' | '+fmt(x.cashAmount||0));
+        (x.items||[]).forEach(it=>monthLines.push('    - '+it.name+': '+it.quantity));
+      });
+    });
     const waMonthUrl='https://wa.me/?text='+encodeURIComponent(monthLines.join('\n'));
     const filtered = entries.filter(x => (x.shop+' '+x.brand).toLowerCase().includes(search.toLowerCase()));
     const rows = filtered.sort((a,b)=>b.collectionDate.localeCompare(a.collectionDate)).map(x => {
