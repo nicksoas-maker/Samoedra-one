@@ -181,7 +181,7 @@ export async function redeemPromoBatch(v) {
  if(!distributor)throw Error('Nama distributor wajib diisi');
  const conflicting=allocations.find(x=>x.distributor&&x.distributor.toLowerCase()!==distributor.toLowerCase());
  if(conflicting)throw Error('Hadiah dari '+conflicting.shop+' tercatat untuk distributor '+conflicting.distributor+'. Pisahkan penukaran berdasarkan distributor.');
- if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||Number.isNaN(Date.parse(date+'T00:00:00')))throw Error('Tanggal penukaran tidak valid');
+ if(!validPromoDate(date))throw Error('Tanggal penukaran tidak valid');
  const totalCash=allocations.reduce((n,x)=>n+x.cashHanded,0);
  const totalReplacement=allocations.reduce((n,x)=>n+x.cashReplacement,0);
  const allItems={},allReplacement={};
