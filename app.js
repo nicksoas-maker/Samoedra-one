@@ -30,36 +30,6 @@ function toast(msg) {
   setTimeout(() => n.remove(), 2600);
 }
 
-function dueInvoices(invoices) {
-  const base = new Date(today() + 'T00:00:00');
-  return invoices
-    .filter((i) => i.paidAmount < i.total && i.dueDate)
-    .map((i) => {
-      const due = new Date(i.dueDate + 'T00:00:00');
-      const daysUntilDue = Math.round((due - base) / 86400000);
-      return { ...i, daysUntilDue };
-    })
-    .filter((i) => i.daysUntilDue <= 3)
-    .sort((a, b) => a.daysUntilDue - b.daysUntilDue);
-}
-
-function dueBadge(days) {
-  if (days < 0) return ['Terlambat ' + Math.abs(days) + ' hari', 'overdue'];
-  if (days === 0) return ['Jatuh tempo hari ini', 'partial'];
-  return ['H-' + days + ' (' + days + ' hari lagi)', ''];
-}
-
-function personalReminderText(invoice, supplier) {
-  const [label] = dueBadge(invoice.daysUntilDue);
-  const notePart = invoice.notes ? '\nCatatan: ' + invoice.notes : '';
-  return 'PENGINGAT BAYAR TAGIHAN — SAMOEDRA ONE\n' +
-    'Supplier: ' + (supplier?.name || 'Supplier') + '\n' +
-    'Status: ' + label + '\n' +
-    'Jatuh tempo: ' + invoice.dueDate + '\n' +
-    'Sisa tagihan: ' + fmt(invoice.total - invoice.paidAmount) +
-    notePart;
-}
-
 function status(i) {
   if (i.paidAmount >= i.total) return ['Lunas', 'paid'];
   if (i.dueDate < today()) return ['Terlambat', 'overdue'];
@@ -98,20 +68,10 @@ async function render() {
     const expense = d.cashflows.filter((x) => x.type === 'expense').reduce((a, x) => a + x.amount, 0);
     const cash = income - expense;
     const recent = [...d.invoices].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5);
-    const reminders = dueInvoices(d.invoices);
-    const reminderRows = reminders.map((i) => {
-      const s = d.suppliers.find((x) => x.id === i.supplierId);
-      const [label, cls] = dueBadge(i.daysUntilDue);
-      return `<tr><td><b>${esc(s?.name || 'Supplier')}</b><div class="muted">${esc(i.notes || 'Tagihan supplier')}</div></td><td>${esc(i.dueDate)}<div><span class="badge ${cls}">${label}</span></div></td><td class="amount">${fmt(i.total - i.paidAmount)}</td><td><div class="actions"><button class="btn small" data-pay="${i.id}">Bayar</button><button class="btn light small" data-copy-reminder="${i.id}">Salin</button></div></td></tr>`;
-    });
 
-    const reminderBanner = reminders.length
-      ? `<div class="section reminder-alert"><b>🔔 Pengingat Pribadi:</b> Ada <b>${reminders.length} tagihan</b> yang terlambat atau jatuh tempo dalam 3 hari ke depan.</div>`
-      : '';
-
-    content = `<div class="welcome"><div><h1>Selamat datang 👋</h1><div class="muted">Ringkasan usaha ${esc(d.profile)}</div></div><button class="btn gold" data-action="new-invoice">+ Catat tagihan</button></div>${reminderBanner}<div class="grid">${stat('Total tagihan belum lunas', fmt(outstanding), 'Sisa seluruh tagihan supplier')}${stat('Jatuh tempo hari ini', fmt(due), 'Perlu dibayar hari ini')}${stat('Tagihan terlambat', fmt(overdue), 'Sudah melewati tanggal jatuh tempo')}${stat('Arus kas bersih tercatat', fmt(cash), 'Pemasukan dikurangi pengeluaran')}</div><div class="section"><div class="section-head"><h2>Pengingat jatuh tempo</h2><span class="muted">Terlambat, hari ini &amp; H-3</span></div>${table(['Supplier / Catatan', 'Jatuh tempo', 'Sisa tagihan', 'Aksi'], reminderRows, 'Aman — tidak ada tagihan jatuh tempo dalam 3 hari ke depan.')}</div><div class="section"><div class="section-head"><h2>Tagihan terbaru</h2><button class="btn light small" data-page="invoices">Lihat semua</button></div>${table(['Supplier / Catatan', 'Jatuh tempo', 'Total', 'Sisa', 'Status'], recent.map((i) => {
+    content = `<div class="welcome"><div><h1>Selamat datang 👋</h1><div class="muted">Ringkasan usaha ${esc(d.profile)}</div></div><button class="btn gold" data-action="new-invoice">+ Catat tagihan</button></div><div class="grid">${stat('Total tagihan belum lunas', fmt(outstanding), 'Sisa seluruh faktur supplier')}${stat('Jatuh tempo hari ini', fmt(due), 'Perlu dibayar hari ini')}${stat('Tagihan terlambat', fmt(overdue), 'Sudah melewati tanggal jatuh tempo')}${stat('Arus kas bersih tercatat', fmt(cash), 'Pemasukan dikurangi pengeluaran')}</div><div class="section"><div class="section-head"><h2>Tagihan terbaru</h2><button class="btn light small" data-page="invoices">Lihat semua</button></div>${table(['Supplier / Faktur', 'Jatuh tempo', 'Total', 'Sisa', 'Status'], recent.map((i) => {
       const s = d.suppliers.find((x) => x.id === i.supplierId);
-      return `<tr><td><b>${esc(s?.name || 'Supplier')}</b><div class="muted">${esc(i.notes || 'Tagihan supplier')}</div></td><td>${esc(i.dueDate)}</td><td>${fmt(i.total)}</td><td class="amount">${fmt(i.total - i.paidAmount)}</td><td><span class="badge ${status(i)[1]}">${status(i)[0]}</span></td></tr>`;
+      return `<tr><td><b>${esc(s?.name || 'Supplier')}</b><div class="muted">${esc(i.invoiceNumber)}</div></td><td>${esc(i.dueDate)}</td><td>${fmt(i.total)}</td><td class="amount">${fmt(i.total - i.paidAmount)}</td><td><span class="badge ${status(i)[1]}">${status(i)[0]}</span></td></tr>`;
     }))}</div><div class="section notice">Data tersimpan di browser/perangkat ini. Lakukan backup secara berkala melalui menu Setelan. Data belum tersinkron otomatis ke perangkat lain.</div>`;
   } else if (page === 'suppliers') {
     const rows = d.suppliers
@@ -121,14 +81,14 @@ async function render() {
     content = `<div class="welcome"><div><h1>Supplier</h1><div class="muted">Database pemasok usaha</div></div><button class="btn gold" data-action="new-supplier">+ Supplier</button></div><div class="section-head"><input class="search" id="search" placeholder="Cari supplier..." value="${esc(search)}"></div>${table(['Nama supplier', 'Telepon', 'Jumlah faktur', 'Aksi'], rows, 'Belum ada supplier. Tambahkan supplier pertama.')}`;
   } else if (page === 'invoices') {
     const rows = d.invoices
-      .filter((i) => (d.suppliers.find((s) => s.id === i.supplierId)?.name || '').toLowerCase().includes(search.toLowerCase()) || (i.notes || '').toLowerCase().includes(search.toLowerCase()))
+      .filter((i) => (d.suppliers.find((s) => s.id === i.supplierId)?.name || '').toLowerCase().includes(search.toLowerCase()) || i.invoiceNumber.toLowerCase().includes(search.toLowerCase()))
       .sort((a, b) => b.dueDate.localeCompare(a.dueDate))
       .map((i) => {
         const s = d.suppliers.find((x) => x.id === i.supplierId);
-        return `<tr><td><b>${esc(s?.name || '-')}</b><div class="muted">${esc(i.notes || 'Tagihan supplier')}</div></td><td>${esc(i.issueDate)}</td><td>${esc(i.dueDate)}</td><td>${fmt(i.total)}</td><td>${fmt(i.total - i.paidAmount)}</td><td><span class="badge ${status(i)[1]}">${status(i)[0]}</span></td><td><div class="actions">${i.paidAmount < i.total ? `<button class="btn small" data-pay="${i.id}">Bayar</button><button class="btn light small" data-copy-reminder="${i.id}">Salin</button>` : ''} <button class="btn danger small" data-del-invoice="${i.id}">Hapus</button></div></td></tr>`;
+        return `<tr><td><b>${esc(s?.name || '-')}</b><div class="muted">${esc(i.invoiceNumber)}</div></td><td>${esc(i.issueDate)}</td><td>${esc(i.dueDate)}</td><td>${fmt(i.total)}</td><td>${fmt(i.total - i.paidAmount)}</td><td><span class="badge ${status(i)[1]}">${status(i)[0]}</span></td><td>${i.paidAmount < i.total ? `<button class="btn small" data-pay="${i.id}">Bayar</button>` : ''} <button class="btn danger small" data-del-invoice="${i.id}">Hapus</button></td></tr>`;
       });
 
-    content = `<div class="welcome"><div><h1>Tagihan supplier</h1><div class="muted">Catat faktur, pantau jatuh tempo, dan pembayaran</div></div><button class="btn gold" data-action="new-invoice">+ Tagihan</button></div><div class="section-head"><input class="search" id="search" placeholder="Cari supplier / catatan" value="${esc(search)}"></div>${table(['Supplier / Faktur', 'Tanggal faktur', 'Jatuh tempo', 'Total', 'Sisa', 'Status', 'Aksi'], rows, 'Belum ada tagihan supplier.')}`;
+    content = `<div class="welcome"><div><h1>Tagihan supplier</h1><div class="muted">Catat faktur, pantau jatuh tempo, dan pembayaran</div></div><button class="btn gold" data-action="new-invoice">+ Tagihan</button></div><div class="section-head"><input class="search" id="search" placeholder="Cari supplier / nomor faktur" value="${esc(search)}"></div>${table(['Supplier / Faktur', 'Tanggal faktur', 'Jatuh tempo', 'Total', 'Sisa', 'Status', 'Aksi'], rows, 'Belum ada tagihan supplier.')}`;
   } else if (page === 'cashflow') {
     const rows = d.cashflows
       .sort((a, b) => b.date.localeCompare(a.date))
@@ -224,7 +184,7 @@ async function action(a) {
     }
     modalForm(
       'Catat tagihan supplier',
-      `<div class="formgrid">${selectField('Supplier', 'supplierId', d.suppliers.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join(''))}${field('Tanggal faktur', 'issueDate', 'date', true, `value="${today()}"`)}${field('Tanggal jatuh tempo', 'dueDate', 'date', true, `value="${today()}"`)}${field('Total tagihan (Rp)', 'total', 'number', true, 'min="1" step="1"')}<div class="field full"><label>Catatan</label><textarea name="notes" rows="2"></textarea></div></div>`,
+      `<div class="formgrid">${selectField('Supplier', 'supplierId', d.suppliers.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join(''))}${field('Nomor faktur', 'invoiceNumber')}${field('Tanggal faktur', 'issueDate', 'date', true, `value="${today()}"`)}${field('Tanggal jatuh tempo', 'dueDate', 'date', true, `value="${today()}"`)}${field('Total tagihan (Rp)', 'total', 'number', true, 'min="1" step="1"')}<div class="field full"><label>Catatan</label><textarea name="notes" rows="2"></textarea></div></div>`,
       (f) => S.addInvoice(Object.fromEntries(f.entries()))
     );
   }
@@ -298,28 +258,6 @@ document.addEventListener('click', async (e) => {
     } catch (x) {
       toast(x.message);
     }
-  }
-  const copyEl = findAttrTarget(e, 'data-copy-reminder');
-  const copyId = copyEl?.dataset.copyReminder;
-  if (copyId) {
-    const invoice = (await S.listInvoices()).find((x) => x.id === copyId);
-    if (!invoice) return toast('Tagihan tidak ditemukan');
-    const supplier = (await S.listSuppliers()).find((x) => x.id === invoice.supplierId);
-    const base = new Date(today() + 'T00:00:00');
-    const due = new Date(invoice.dueDate + 'T00:00:00');
-    const daysUntilDue = Math.round((due - base) / 86400000);
-    const text = personalReminderText({ ...invoice, daysUntilDue }, supplier);
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(text);
-        toast('Pengingat disalin ke clipboard');
-      } else {
-        prompt('Salin teks pengingat berikut:', text);
-      }
-    } catch (_) {
-      prompt('Salin teks pengingat berikut:', text);
-    }
-    return;
   }
   const diEl = findAttrTarget(e, 'data-del-invoice');
   const di = diEl?.dataset.delInvoice;
