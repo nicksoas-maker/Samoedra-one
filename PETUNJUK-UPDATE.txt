@@ -1,0 +1,27 @@
+SAMOEDRA ONE — PAKET UPDATE PENGINGAT TAGIHAN & WHATSAPP
+
+Isi ZIP:
+1. UPDATER-SAMOEDRA-ONE.html — alat offline untuk menghasilkan app.js terbaru dari app.js asli di repository.
+2. sw.js — pengganti service worker dengan cache v8.
+3. PETUNJUK-UPDATE.txt — panduan pemasangan.
+
+FITUR:
+- Dashboard menampilkan tagihan terlambat dan yang jatuh tempo dalam 7 hari.
+- Tombol WhatsApp menyiapkan pesan berisi nomor faktur, tanggal jatuh tempo, dan sisa tagihan.
+- Tidak memakai WhatsApp API dan tidak mengirim pesan otomatis.
+- Jika nomor supplier kosong, pesan disalin (jika browser mengizinkan clipboard) dan nomor supplier perlu dilengkapi.
+
+CARA PAKAI:
+1. Backup data dari menu Setelan di SAMOEDRA ONE terlebih dahulu.
+2. Buka GitHub repository nicksoas-maker/Samoedra-one.
+3. Unduh file app.js dari branch main.
+4. Buka file UPDATER-SAMOEDRA-ONE.html di browser HP.
+5. Pilih file app.js yang tadi diunduh, lalu tekan "Buat app.js terbaru".
+6. File app.js baru akan terunduh. Di GitHub, buka app.js > Edit (ikon pensil) atau upload/replace file, lalu simpan commit.
+7. Ganti file sw.js di repository dengan sw.js dari ZIP ini, lalu commit.
+8. Tunggu deployment Cloudflare selesai. Tutup lalu buka ulang aplikasi. Jika tampilan lama masih muncul, refresh atau hapus cache situs.
+
+CATATAN:
+- ZIP ini tidak mengubah database dan tidak menghapus data transaksi.
+- File app.js hasil updater dibuat berdasarkan struktur app.js yang diperiksa pada repository saat paket disiapkan. Jika struktur file sudah berubah, updater akan menolak membuat file daripada merusak kode.
+- Perubahan belum dipasang otomatis ke GitHub. Bos perlu mengganti app.js dan sw.js di repository.

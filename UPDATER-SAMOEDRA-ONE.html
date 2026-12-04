@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Updater SAMOEDRA ONE</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#f3f6fa;color:#182334;margin:0;padding:22px}
+main{max-width:650px;margin:auto;background:white;padding:22px;border-radius:16px}
+h1{font-size:22px}p,li{line-height:1.55}.btn{display:inline-block;background:#0b1728;color:white;padding:12px 16px;border:0;border-radius:10px;font-weight:700}
+input{display:block;margin:16px 0}.note{background:#fff6df;padding:12px;border-radius:10px}
+#status{white-space:pre-wrap;margin-top:15px}
+</style>
+</head>
+<body><main>
+<h1>SAMOEDRA ONE — Updater Pengingat Tagihan</h1>
+<p>Alat ini bekerja offline di browser. Pilih file <b>app.js</b> dari repository SAMOEDRA ONE. Updater akan membuat file pengganti yang berisi pengingat tagihan dan tombol WhatsApp.</p>
+<div class="note"><b>Penting:</b> Sebelum mengganti file, unduh backup data aplikasi melalui menu Setelan. Updater tidak membaca atau mengubah data tagihan; hanya mengubah kode aplikasi.</div>
+<input id="file" type="file" accept=".js,text/javascript">
+<button class="btn" id="go">Buat app.js terbaru</button>
+<div id="status" aria-live="polite"></div>
+<script>
+const $=id=>document.getElementById(id);
+$('go').onclick=async()=>{
+ const f=$('file').files[0]; if(!f){$('status').textContent='Pilih file app.js terlebih dahulu.';return;}
+ let s=await f.text();
+ const fail=m=>{$('status').textContent='Gagal: '+m+'\nTidak ada file yang diunduh. Pastikan app.js berasal dari repository SAMOEDRA ONE versi saat ini.';};
+ if(!s.includes("function status(i) {") || !s.includes("const recent = [...d.invoices].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5);") || !s.includes("</div><div class=\"section\"><div class=\"section-head\"><h2>Tagihan terbaru</h2>") || !s.includes("  const diEl = findAttrTarget(e, 'data-del-invoice');")) return fail('Struktur app.js tidak cocok dengan versi dasar yang diperiksa.');
+ if(s.includes('function dueInvoices(invoices)')) return fail('Fitur pengingat tampaknya sudah ada. Tidak perlu dipasang dua kali.');
+ const helper = [
+"function dueInvoices(invoices) {",
+"  const base = new Date(today() + 'T00:00:00');",
+"  return invoices.filter((i) => i.paidAmount < i.total && i.dueDate).map((i) => {",
+"    const due = new Date(i.dueDate + 'T00:00:00');",
+"    return { ...i, daysUntilDue: Math.round((due - base) / 86400000) };",
+"  }).filter((i) => i.daysUntilDue <= 7).sort((a, b) => a.daysUntilDue - b.daysUntilDue);",
+"}",
+"",
+"function reminderText(invoice, supplier) {",
+"  const dueLabel = invoice.daysUntilDue < 0 ? 'terlambat ' + Math.abs(invoice.daysUntilDue) + ' hari' : invoice.daysUntilDue === 0 ? 'jatuh tempo hari ini' : 'jatuh tempo ' + invoice.dueDate;",
+"  return 'Halo ' + (supplier?.name || 'Bapak/Ibu') + ', kami ingin mengingatkan tagihan supplier berikut:\\n' +",
+"    'Nomor faktur: ' + invoice.invoiceNumber + '\\n' +",
+"    'Tanggal jatuh tempo: ' + invoice.dueDate + ' (' + dueLabel + ')\\n' +",
+"    'Sisa tagihan: ' + fmt(invoice.total - invoice.paidAmount) + '\\n\\n' +",
+"    'Mohon konfirmasi rencana pembayarannya. Terima kasih.\\nBERKAH SAMOEDRA ALAM';",
+"}",
+"",
+"function whatsappUrl(phone, message) {",
+"  let number = String(phone || '').replace(/\\\\D/g, '');",
+"  if (number.startsWith('0')) number = '62' + number.slice(1);",
+"  if (number && !number.startsWith('62')) number = '62' + number;",
+"  return 'https://wa.me/' + number + '?text=' + encodeURIComponent(message);",
+"}",
+""
+].join('\n');
+ s=s.replace("function status(i) {",helper+"function status(i) {");
+ const oldRecent="    const recent = [...d.invoices].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5);";
+ const newRecent=oldRecent+[
+"    const reminders = dueInvoices(d.invoices);",
+"    const reminderRows = reminders.map((i) => {",
+"      const s = d.suppliers.find((x) => x.id === i.supplierId);",
+"      const label = i.daysUntilDue < 0 ? 'Terlambat ' + Math.abs(i.daysUntilDue) + ' hari' : i.daysUntilDue === 0 ? 'Jatuh tempo hari ini' : 'Jatuh tempo ' + i.dueDate;",
+"      return `<tr><td><b>${esc(s?.name || 'Supplier')}</b><div class=\"muted\">${esc(i.invoiceNumber)}</div></td><td><span class=\"badge ${i.daysUntilDue < 0 ? 'overdue' : i.daysUntilDue === 0 ? 'partial' : ''}\">${label}</span></td><td class=\"amount\">${fmt(i.total - i.paidAmount)}</td><td><button class=\"btn small wa-btn\" data-wa=\"${i.id}\">WhatsApp</button></td></tr>`;",
+"    });"
+].join('\n');
+ s=s.replace(oldRecent,newRecent);
+ const oldSection="</div><div class=\"section\"><div class=\"section-head\"><h2>Tagihan terbaru</h2>";
+ const newSection="</div><div class=\"section\"><div class=\"section-head\"><h2>Pengingat tagihan</h2><span class=\"muted\">7 hari ke depan &amp; yang terlambat</span></div>${table(['Supplier / Faktur', 'Pengingat', 'Sisa tagihan', 'Aksi'], reminderRows, 'Tidak ada tagihan yang jatuh tempo dalam 7 hari ke depan.')}</div><div class=\"section\"><div class=\"section-head\"><h2>Tagihan terbaru</h2>";
+ s=s.replace(oldSection,newSection);
+ const clickMarker="  const diEl = findAttrTarget(e, 'data-del-invoice');";
+ const handler=[
+"  const waEl = findAttrTarget(e, 'data-wa');",
+"  const waId = waEl?.dataset.wa;",
+"  if (waId) {",
+"    const invoice = (await S.listInvoices()).find((x) => x.id === waId);",
+"    if (!invoice) return toast('Tagihan tidak ditemukan');",
+"    const supplier = (await S.listSuppliers()).find((x) => x.id === invoice.supplierId);",
+"    const enriched = { ...invoice, daysUntilDue: Math.round((new Date(invoice.dueDate + 'T00:00:00') - new Date(today() + 'T00:00:00')) / 86400000) };",
+"    const message = reminderText(enriched, supplier);",
+"    if (!supplier?.phone) {",
+"      if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(message); toast('Nomor supplier kosong. Pesan disalin; tambahkan nomor telepon supplier.'); }",
+"      else toast('Nomor telepon supplier belum diisi.');",
+"      return;",
+"    }",
+"    window.open(whatsappUrl(supplier.phone, message), '_blank', 'noopener');",
+"    return;",
+"  }",
+""
+].join('\n');
+ s=s.replace(clickMarker,handler+clickMarker);
+ const blob=new Blob([s],{type:'text/javascript;charset=utf-8'});
+ const url=URL.createObjectURL(blob); const a=document.createElement('a');a.href=url;a.download='app.js';a.click();URL.revokeObjectURL(url);
+ $('status').textContent='Berhasil membuat app.js terbaru. Unggah file hasil unduhan ini untuk menggantikan app.js lama di repository.';
+};
+</script></main></body></html>
