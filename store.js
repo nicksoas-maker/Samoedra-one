@@ -60,6 +60,7 @@ export async function saveReminderConfig(cfg){
 export async function syncInvoicesToWorker(){
   const cfg=await getReminderConfig();
   if(!cfg.workerUrl)throw Error('URL Cloudflare Worker belum diisi di menu Pengaturan');
+  if(!cfg.syncSecret)throw Error('Sync Secret Token wajib diisi. Atur token yang sama di Cloudflare Worker.');
   const [suppliers,invoices,recipients]=await Promise.all([listSuppliers(),listInvoices(),listRecipients()]);
   if(!cfg.ownerWaPhone && !recipients.length)throw Error('Tambahkan minimal satu penerima WhatsApp atau isi nomor pemilik di menu Pengaturan');
   const endpoint=cfg.workerUrl.replace(/\/+$/,'')+'/api/sync-invoices';
