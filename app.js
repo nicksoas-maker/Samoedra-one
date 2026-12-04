@@ -241,7 +241,7 @@ async function render() {
           <div class="field"><label>Nomor WhatsApp Pemilik (utama / kompatibilitas lama)</label><input id="ownerWaPhone" type="tel" placeholder="081234567890 atau 6281234567890" value="${esc(cfg.ownerWaPhone)}"></div>
           <div class="field"><label>Status Pengingat Otomatis</label><select id="reminderEnabled"><option value="true" ${cfg.reminderEnabled ? 'selected' : ''}>Aktif</option><option value="false" ${!cfg.reminderEnabled ? 'selected' : ''}>Nonaktif</option></select></div>
           <div class="field"><label>URL Cloudflare Worker</label><input id="workerUrl" type="url" placeholder="https://samoedra-one.nicksoas.workers.dev" value="${esc(cfg.workerUrl)}"></div>
-          <div class="field"><label>Sync Secret Token (Wajib)</label><input id="syncSecret" type="password" autocomplete="new-password" placeholder="Token yang sama dengan Cloudflare SYNC_SECRET" value="${esc(cfg.syncSecret)}"></div>
+          <div class="field"><label>Sync Secret Token (Opsional)</label><input id="syncSecret" type="password" autocomplete="new-password" placeholder="Isi jika SYNC_SECRET dipasang di Cloudflare" value="${esc(cfg.syncSecret)}"></div>
         </div>
         <div class="actions" style="margin-top:14px">
           <button class="btn gold" data-action="save-reminder-config">Simpan pengaturan pengingat</button>
