@@ -12,14 +12,18 @@ export default {
     }
 
     if (url.pathname === '/api/sync-invoices' && request.method === 'POST') {
-      if (env.SYNC_SECRET) {
-        const auth = request.headers.get('Authorization') || '';
-        if (auth !== `Bearer ${env.SYNC_SECRET}`) {
-          return new Response(JSON.stringify({ error: 'Unauthorized' }), {
-            status: 401,
-            headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-          });
-        }
+      if (!env.SYNC_SECRET) {
+        return new Response(JSON.stringify({ error: 'SYNC_SECRET belum dikonfigurasi di Cloudflare Worker' }), {
+          status: 503,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
+      }
+      const auth = request.headers.get('Authorization') || '';
+      if (auth !== `Bearer ${env.SYNC_SECRET}`) {
+        return new Response(JSON.stringify({ error: 'Token sinkronisasi tidak cocok' }), {
+          status: 401,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
       }
 
       const payload = await request.json().catch(() => null);
