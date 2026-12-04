@@ -14,3 +14,8 @@ id = "2d1b53604b46462997e28b4bac176bfe"
 # - WHATSAPP_TOKEN
 # - WHATSAPP_PHONE_NUMBER_ID
 # - SYNC_SECRET (opsional, untuk mengamankan endpoint /api/sync-invoices)
+
+[assets]
+directory = "./"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
