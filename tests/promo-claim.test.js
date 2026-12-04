@@ -77,4 +77,38 @@ await assert.rejects(
 );
 assert.equal((await S.listPromoRedemptions()).length, historyBefore);
 
+const unlockedBatch = await S.addPromoEntry({
+  shop: 'Toko Kunci Batch', brand: 'Aquviva',
+  collectionDate: '2026-12-03', cashAmount: 5000
+});
+await S.redeemPromoBatch({
+  distributor: 'Distributor A', redemptionDate: '2026-12-05',
+  allocations: [{ entryId: unlockedBatch.id, cashHanded: 1000 }]
+});
+entries = await S.listPromoEntries();
+assert.equal(entries.find(x => x.id === unlockedBatch.id).distributor, 'Distributor A');
+await assert.rejects(
+  S.redeemPromoBatch({
+    distributor: 'Distributor B', redemptionDate: '2026-12-06',
+    allocations: [{ entryId: unlockedBatch.id, cashHanded: 1000 }]
+  }),
+  /tercatat untuk distributor/
+);
+
+const unlockedSingle = await S.addPromoEntry({
+  shop: 'Toko Kunci Single', brand: 'Teh Pucuk',
+  collectionDate: '2026-12-03', cashAmount: 5000
+});
+await S.redeemPromoEntry(unlockedSingle.id, {
+  distributor: 'Distributor C', redemptionDate: '2026-12-05', cashHanded: 1000
+});
+entries = await S.listPromoEntries();
+assert.equal(entries.find(x => x.id === unlockedSingle.id).distributor, 'Distributor C');
+await assert.rejects(
+  S.redeemPromoEntry(unlockedSingle.id, {
+    distributor: 'Distributor D', redemptionDate: '2026-12-06', cashHanded: 1000
+  }),
+  /sudah tercatat untuk distributor/
+);
+
 console.log('Promo Claim data tests: PASS');
