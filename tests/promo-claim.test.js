@@ -176,6 +176,10 @@ entries = await S.listPromoEntries();
 const concurrentSaved = entries.find(x => x.id === concurrent.id);
 assert.equal(concurrentSaved.redeemedItems.find(x => x.name === 'Botol 600ml').quantity, 7);
 
+const unsafeIdBackup = structuredClone(await exportBackupPayload());
+unsafeIdBackup.data.promoEntries[0].id = 'bad\"><img src=x onerror=alert(1)>';
+assert.throws(() => validateBackupPayload(unsafeIdBackup), /ID promoEntries tidak valid/);
+
 const backup = await exportBackupPayload();
 assert.equal(validateBackupPayload(backup).promoEntries.length, (await S.listPromoEntries()).length);
 const damagedBackup = structuredClone(backup);
