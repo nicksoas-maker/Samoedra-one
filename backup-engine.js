@@ -17,8 +17,18 @@ for(const p of d.promoEntries){
 for(const r of d.promoRedemptions){
  if(typeof r.distributor!=='string'||!r.distributor.trim()||typeof r.redemptionDate!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(r.redemptionDate)||!Number.isFinite(Date.parse(r.redemptionDate+'T00:00:00Z'))||new Date(r.redemptionDate+'T00:00:00Z').toISOString().slice(0,10)!==r.redemptionDate)throw Error('Tanggal atau distributor riwayat promo di backup tidak valid');
  if(!Number.isSafeInteger(r.cashHanded)||r.cashHanded<0||!Number.isSafeInteger(r.cashReplacement)||r.cashReplacement<0)throw Error('Nominal riwayat promo di backup tidak valid');
+ const validateRewardList=(items,label)=>{
+  if(items!==undefined&&!Array.isArray(items))throw Error(label+' tidak valid');
+  for(const x of items||[])if(!x||typeof x.name!=='string'||!x.name.trim()||!Number.isSafeInteger(x.quantity)||x.quantity<=0)throw Error(label+' tidak valid');
+ };
+ validateRewardList(r.itemsHanded,'Barang hadiah yang diserahkan');
+ validateRewardList(r.replacementItems,'Barang pengganti riwayat promo');
  if(r.allocations!==undefined&&!Array.isArray(r.allocations))throw Error('Rincian alokasi penukaran promo tidak valid');
- for(const a of r.allocations||[])if(!ids.promoEntries.has(a.entryId)||!Number.isSafeInteger(a.cashHanded)||a.cashHanded<0||!Number.isSafeInteger(a.cashReplacement)||a.cashReplacement<0)throw Error('Asal atau nominal alokasi penukaran promo tidak valid');
+ for(const a of r.allocations||[]){
+  if(!ids.promoEntries.has(a.entryId)||!Number.isSafeInteger(a.cashHanded)||a.cashHanded<0||!Number.isSafeInteger(a.cashReplacement)||a.cashReplacement<0)throw Error('Asal atau nominal alokasi penukaran promo tidak valid');
+  validateRewardList(a.itemsHanded,'Barang yang diserahkan per toko');
+  validateRewardList(a.replacementItems,'Barang pengganti per toko');
+ }
  if(r.entryId!==undefined&&!ids.promoEntries.has(r.entryId))throw Error('Asal riwayat penukaran promo tidak ditemukan');
 }
 return d;}
