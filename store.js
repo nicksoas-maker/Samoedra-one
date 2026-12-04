@@ -16,7 +16,23 @@ export async function saveProfile(name){if(!name.trim())throw Error('Nama usaha 
 export async function importData(data){return db.replaceAllAtomic(data);}
 
 export async function listRecipients(){const row=(await db.all('meta')).find(x=>x.key==='reminderRecipients');return Array.isArray(row?.value)?row.value:[];}
-export async function addRecipient(name,phone){name=String(name||'').trim();phone=String(phone||'').trim();if(!name)throw Error('Nama penerima wajib diisi');if(!phone)throw Error('Nomor WhatsApp wajib diisi');const list=await listRecipients();list.push({id:id(),name,phone});await db.put('meta',{id:'reminderRecipients',key:'reminderRecipients',value:list});return list;}
+function normalizeRecipientPhone(raw){
+  let digits=String(raw||'').replace(/\\D/g,'');
+  if(digits.startsWith('0'))digits='62'+digits.slice(1);
+  else if(digits.startsWith('8'))digits='62'+digits;
+  if(digits.length<10||digits.length>15)throw Error('Nomor WhatsApp tidak valid. Periksa kembali kode negara dan jumlah digit.');
+  return digits;
+}
+export async function addRecipient(name,phone){
+  name=String(name||'').trim();
+  if(!name)throw Error('Nama penerima wajib diisi');
+  phone=normalizeRecipientPhone(phone);
+  const list=await listRecipients();
+  if(list.some(r=>normalizeRecipientPhone(r.phone)===phone))throw Error('Nomor WhatsApp sudah terdaftar');
+  list.push({id:id(),name,phone});
+  await db.put('meta',{id:'reminderRecipients',key:'reminderRecipients',value:list});
+  return list;
+}
 export async function removeRecipient(rid){const list=(await listRecipients()).filter(x=>x.id!==rid);await db.put('meta',{id:'reminderRecipients',key:'reminderRecipients',value:list});return list;}
 
 export async function getReminderConfig(){
