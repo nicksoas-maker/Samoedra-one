@@ -371,6 +371,20 @@ function field(label, name, type = 'text', required = true, extra = '') {
   return `<div class="field"><label>${label}</label><input name="${name}" type="${type}" ${required ? 'required' : ''} ${extra}></div>`;
 }
 
+function parseNameQuantityLines(raw,label='Daftar hadiah') {
+  const result=[];
+  for (const [index,line] of String(raw||'').split(/\r?\n/).entries()) {
+    const value=line.trim();
+    if(!value)continue;
+    const p=value.lastIndexOf('=');
+    if(p<=0)throw new Error(label+' baris '+(index+1)+' harus memakai format nama=jumlah');
+    const name=value.slice(0,p).trim(),quantity=Number(value.slice(p+1).trim());
+    if(!name||!Number.isSafeInteger(quantity)||quantity<=0)throw new Error(label+' baris '+(index+1)+' tidak valid');
+    result.push({name,quantity});
+  }
+  return result;
+}
+
 function selectField(label, name, options) {
   return `<div class="field"><label>${label}</label><select name="${name}" required>${options}</select></div>`;
 }
@@ -392,7 +406,7 @@ async function action(a) {
       f=>{
         const allocations=pending.map(x=>{
           const items=(x.items||[]).map((it,index)=>({name:it.name,quantity:Number(f.get('batch_item_'+x.id+'_'+index)||0)})).filter(y=>y.quantity>0);
-          const goods=String(f.get('batch_goods_'+x.id)||'').split(/\r?\n/).map(line=>{const p=line.lastIndexOf('=');return p>0?{name:line.slice(0,p).trim(),quantity:Number(line.slice(p+1).trim())}:null;}).filter(Boolean);
+          const goods=parseNameQuantityLines(f.get('batch_goods_'+x.id),'Barang pengganti dari '+x.shop);
           return {entryId:x.id,cashHanded:Number(f.get('batch_cash_'+x.id)||0),cashReplacement:Number(f.get('batch_replacement_'+x.id)||0),items,replacementItems:goods};
         });
         return S.redeemPromoBatch({distributor:f.get('distributor'),redemptionDate:f.get('redemptionDate'),allocations,notes:f.get('notes')});
@@ -402,7 +416,7 @@ async function action(a) {
   if (a === 'new-promo') {
     modalForm('Catat hadiah promo', '<div class="formgrid">'+field('Nama toko','shop')+field('Merek','brand')+field('Distributor tujuan (opsional)','distributor','text',false)+field('Tanggal diterima','collectionDate','date',true,'value="'+today()+'"')+field('Total hadiah uang (Rp)','cashAmount','number',false,'min="0" step="1" value="0"')+'<div class="field full"><label>Hadiah barang (satu jenis per baris: nama=jumlah)</label><textarea name="itemsText" rows="4" placeholder="Botol Aquviva 700ml=7&#10;Gelas=3"></textarea></div><div class="field full"><label>Catatan</label><textarea name="notes" rows="2"></textarea></div></div>',
       f => {
-        const items=String(f.get('itemsText')||'').split(/\r?\n/).map(line=>{const p=line.lastIndexOf('=');return p>0?{name:line.slice(0,p).trim(),quantity:Number(line.slice(p+1).trim())}:null;}).filter(Boolean);
+        const items=parseNameQuantityLines(f.get('itemsText'),'Hadiah barang');
         return S.addPromoEntry({shop:f.get('shop'),brand:f.get('brand'),distributor:f.get('distributor'),collectionDate:f.get('collectionDate'),cashAmount:f.get('cashAmount')||0,items,notes:f.get('notes')});
       });
   }
@@ -550,7 +564,7 @@ document.addEventListener('click', async (e) => {
     const leftItems=(entry.items||[]).map(it=>{const done=(entry.redeemedItems||[]).find(y=>y.name===it.name)?.quantity||0;return {name:it.name,left:it.quantity-done};}).filter(x=>x.left>0);
     const itemFields=leftItems.map(it=>field('Serahkan '+it.name+' (sisa '+it.left+')','item_'+it.name,'number',false,'min="0" max="'+it.left+'" value="0"')).join('');
     modalForm('Penukaran ke distributor','<div class="notice">Asal: <b>'+esc(entry.shop)+'</b> • '+esc(entry.brand)+'<br>Sisa uang: <b>'+fmt(entry.cashAmount-(entry.redeemedCash||0))+'</b></div><div class="formgrid" style="margin-top:12px">'+field('Distributor','distributor','text',true,'value="'+esc(entry.distributor||'')+'"')+field('Tanggal penukaran','redemptionDate','date',true,'value="'+today()+'"')+field('Uang yang diserahkan (Rp)','cashHanded','number',false,'min="0" max="'+(entry.cashAmount-(entry.redeemedCash||0))+'" value="0"')+field('Uang pengganti diterima (Rp)','cashReplacement','number',false,'min="0" value="0"')+itemFields+'<div class="field full"><label>Barang pengganti diterima (nama=jumlah, satu per baris)</label><textarea name="replacementItemsText" rows="3" placeholder="Botol Aquviva 700ml=7"></textarea></div>'+field('Catatan','notes','text',false)+'</div>',
-      f=>S.redeemPromoEntry(entry.id,{distributor:f.get('distributor'),redemptionDate:f.get('redemptionDate'),cashHanded:f.get('cashHanded')||0,cashReplacement:f.get('cashReplacement')||0,items:leftItems.map(it=>({name:it.name,quantity:Number(f.get('item_'+it.name)||0)})).filter(x=>x.quantity>0),replacementItems:String(f.get('replacementItemsText')||'').split(/\r?\n/).map(line=>{const p=line.lastIndexOf('=');return p>0?{name:line.slice(0,p).trim(),quantity:Number(line.slice(p+1).trim())}:null;}).filter(Boolean),notes:f.get('notes')}));
+      f=>S.redeemPromoEntry(entry.id,{distributor:f.get('distributor'),redemptionDate:f.get('redemptionDate'),cashHanded:f.get('cashHanded')||0,cashReplacement:f.get('cashReplacement')||0,items:leftItems.map(it=>({name:it.name,quantity:Number(f.get('item_'+it.name)||0)})).filter(x=>x.quantity>0),replacementItems:parseNameQuantityLines(f.get('replacementItemsText'),'Barang pengganti'),notes:f.get('notes')}));
     return;
   }
 
