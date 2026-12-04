@@ -133,8 +133,11 @@ export async function redeemPromoEntry(entryId,v){
  if(!cash&&!items.length)throw Error('Isi hadiah uang atau barang yang diserahkan');
  const redemptionDate=v.redemptionDate||today();if(!validPromoDate(redemptionDate))throw Error('Tanggal penukaran tidak valid');
  const replacementItems=[];for(const raw of (Array.isArray(v.replacementItems)?v.replacementItems:[])){const name=String(raw.name||'').trim(),quantity=Number(raw.quantity);if(!name||!Number.isSafeInteger(quantity)||quantity<=0)throw Error('Nama dan jumlah barang pengganti tidak valid');const old=replacementItems.find(x=>x.name===name);if(old)old.quantity+=quantity;else replacementItems.push({name,quantity});}
- const r={id:id(),entryId,shop:e.shop,brand:e.brand,distributor:String(v.distributor||e.distributor||''),redemptionDate,cashHanded:cash,cashReplacement:replacement,itemsHanded:items,replacementItems,notes:String(v.notes||''),createdAt:new Date().toISOString()};
- const next={...e,redeemedCash:(e.redeemedCash||0)+cash,redeemedItems:[...(e.redeemedItems||[])]};for(const x of items){const old=next.redeemedItems.find(y=>y.name===x.name);if(old)old.quantity+=x.quantity;else next.redeemedItems.push(x);}
+ const distributor=String(v.distributor||e.distributor||'').trim();
+ if(!distributor)throw Error('Nama distributor wajib diisi');
+ if(e.distributor&&e.distributor.toLowerCase()!==distributor.toLowerCase())throw Error('Hadiah dari '+e.shop+' sudah tercatat untuk distributor '+e.distributor);
+ const r={id:id(),entryId,shop:e.shop,brand:e.brand,distributor,redemptionDate,cashHanded:cash,cashReplacement:replacement,itemsHanded:items,replacementItems,notes:String(v.notes||''),createdAt:new Date().toISOString()};
+ const next={...e,distributor,redeemedCash:(e.redeemedCash||0)+cash,redeemedItems:[...(e.redeemedItems||[])]};for(const x of items){const old=next.redeemedItems.find(y=>y.name===x.name);if(old)old.quantity+=x.quantity;else next.redeemedItems.push(x);}
  await db.putManyAtomic([{store:'promoEntries',row:next},{store:'promoRedemptions',row:r}]);return r;
 }
 
@@ -192,7 +195,7 @@ export async function redeemPromoBatch(v) {
  const redemption={id:batchId,batchId,distributor,redemptionDate:date,shop:allocations.length===1?allocations[0].shop:allocations.length+' toko',brand:[...new Set(allocations.map(x=>x.brand))].join(', '),cashHanded:totalCash,cashReplacement:totalReplacement,itemsHanded:Object.entries(allItems).map(([name,quantity])=>({name,quantity})),replacementItems:Object.entries(allReplacement).map(([name,quantity])=>({name,quantity})),allocations,notes:String(v.notes||''),createdAt:new Date().toISOString()};
  const writes=[{store:'promoRedemptions',row:redemption}];
  for(const a of allocations){
-  const e=entries.find(x=>x.id===a.entryId),next={...e,redeemedCash:(e.redeemedCash||0)+a.cashHanded,redeemedItems:[...(e.redeemedItems||[]).map(x=>({...x}))]};
+  const e=entries.find(x=>x.id===a.entryId),next={...e,distributor,redeemedCash:(e.redeemedCash||0)+a.cashHanded,redeemedItems:[...(e.redeemedItems||[]).map(x=>({...x}))]};
   for(const x of a.itemsHanded){const old=next.redeemedItems.find(y=>y.name===x.name);if(old)old.quantity+=x.quantity;else next.redeemedItems.push({...x});}
   writes.push({store:'promoEntries',row:next});
  }
