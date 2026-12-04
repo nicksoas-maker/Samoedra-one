@@ -2,7 +2,7 @@ import * as S from './store.js';
 import { requestPersistentStorage, getStorageMode } from './storage-idb.js';
 import { exportBackupPayload, restoreBackupPayload } from './backup-engine.js';
 
-const APP_VERSION = 'V2.6';
+const APP_VERSION = 'V2.7';
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -15,6 +15,7 @@ const nav = [
   ['suppliers', '♙', 'Supplier'],
   ['invoices', '▤', 'Tagihan'],
   ['cashflow', '⇄', 'Kas'],
+  ['promo', '🎁', 'Promo'],
   ['reports', '▥', 'Laporan'],
   ['settings', '⚙', 'Pengaturan']
 ];
@@ -163,7 +164,21 @@ async function render() {
   const d = await data();
   let content = '';
 
-  if (page === 'dashboard') {
+
+  if (page === 'promo') {
+    const entries = await S.listPromoEntries();
+    const filtered = entries.filter(x => (x.shop+' '+x.brand).toLowerCase().includes(search.toLowerCase()));
+    const rows = filtered.sort((a,b)=>b.collectionDate.localeCompare(a.collectionDate)).map(x => {
+      const st=S.promoEntryStatus(x), cashLeft=x.cashAmount-(x.redeemedCash||0);
+      const items=(x.items||[]).map(it=>{const done=(x.redeemedItems||[]).find(y=>y.name===it.name)?.quantity||0;return esc(it.name)+' '+done+'/'+it.quantity;}).join('<br>');
+      const cls=st==='Sudah ditukar'?'paid':st==='Sebagian ditukar'?'partial':'overdue';
+      return '<tr><td><b>'+esc(x.shop)+'</b><div class="muted">'+esc(formatIndoDate(x.collectionDate))+'</div></td><td>'+esc(x.brand)+'</td><td>'+fmt(x.cashAmount)+'<div class="muted">Sisa '+fmt(cashLeft)+'</div></td><td>'+(items||'-')+'</td><td><span class="badge '+cls+'">'+st+'</span></td><td><button class="btn small" data-redeem-promo="'+x.id+'">Tukar</button></td></tr>';
+    });
+    const pending=entries.filter(x=>S.promoEntryStatus(x)==='Belum ditukar').length;
+    const partial=entries.filter(x=>S.promoEntryStatus(x)==='Sebagian ditukar').length;
+    const done=entries.filter(x=>S.promoEntryStatus(x)==='Sudah ditukar').length;
+    content='<div class="welcome"><div><h1>🎁 Promo Claim</h1><div class="muted">Lacak hadiah dari toko sampai distributor</div></div><button class="btn gold" data-action="new-promo">+ Catat hadiah</button></div><div class="grid">'+stat('Belum ditukar',pending,'Toko / catatan')+stat('Sebagian ditukar',partial,'Masih ada sisa')+stat('Sudah ditukar',done,'Riwayat tersimpan')+stat('Total catatan',entries.length,'Semua merek')+'</div><div class="section-head"><input class="search" id="search" placeholder="Cari toko atau merek..." value="'+esc(search)+'"></div>'+table(['Toko / Tanggal','Merek','Hadiah uang','Hadiah barang (ditukar/total)','Status','Aksi'],rows,'Belum ada hadiah promo yang dicatat.');
+  } else if (page === 'dashboard') {
     const unpaidInvoices = d.invoices.filter((i) => !isInvoicePaid(i));
     const outstanding = unpaidInvoices.reduce((a, i) => a + (Number(i.total) - Number(i.paidAmount)), 0);
     const overdueAmt = unpaidInvoices.filter((i) => daysUntilDue(i.dueDate) < 0).reduce((a, i) => a + (Number(i.total) - Number(i.paidAmount)), 0);
@@ -352,6 +367,15 @@ function selectField(label, name, options) {
 
 async function action(a) {
   const d = await data();
+
+  if (a === 'new-promo') {
+    modalForm('Catat hadiah promo', '<div class="formgrid">'+field('Nama toko','shop')+field('Merek','brand')+field('Distributor tujuan (opsional)','distributor','text',false)+field('Tanggal diterima','collectionDate','date',true,'value="'+today()+'"')+field('Total hadiah uang (Rp)','cashAmount','number',false,'min="0" step="1" value="0"')+'<div class="field full"><label>Hadiah barang (satu jenis per baris: nama=jumlah)</label><textarea name="itemsText" rows="4" placeholder="Botol Aquviva 700ml=7&#10;Gelas=3"></textarea></div><div class="field full"><label>Catatan</label><textarea name="notes" rows="2"></textarea></div></div>',
+      f => {
+        const items=String(f.get('itemsText')||'').split(/\r?\n/).map(line=>{const p=line.lastIndexOf('=');return p>0?{name:line.slice(0,p).trim(),quantity:Number(line.slice(p+1).trim())}:null;}).filter(Boolean);
+        return S.addPromoEntry({shop:f.get('shop'),brand:f.get('brand'),distributor:f.get('distributor'),collectionDate:f.get('collectionDate'),cashAmount:f.get('cashAmount')||0,items,notes:f.get('notes')});
+      });
+  }
+
   if (a === 'new-supplier') {
     modalForm(
       'Tambah supplier',
@@ -486,6 +510,18 @@ document.addEventListener('click', async (e) => {
   const aEl = findAttrTarget(e, 'data-action');
   const a = aEl?.dataset.action;
   if (a) return action(a);
+
+
+  const promoEl=findAttrTarget(e,'data-redeem-promo');
+  if(promoEl){
+    const entry=(await S.listPromoEntries()).find(x=>x.id===promoEl.getAttribute('data-redeem-promo'));
+    if(!entry)return toast('Catatan hadiah tidak ditemukan');
+    const leftItems=(entry.items||[]).map(it=>{const done=(entry.redeemedItems||[]).find(y=>y.name===it.name)?.quantity||0;return {name:it.name,left:it.quantity-done};}).filter(x=>x.left>0);
+    const itemFields=leftItems.map(it=>field('Serahkan '+it.name+' (sisa '+it.left+')','item_'+it.name,'number',false,'min="0" max="'+it.left+'" value="0"')).join('');
+    modalForm('Penukaran ke distributor','<div class="notice">Asal: <b>'+esc(entry.shop)+'</b> • '+esc(entry.brand)+'<br>Sisa uang: <b>'+fmt(entry.cashAmount-(entry.redeemedCash||0))+'</b></div><div class="formgrid" style="margin-top:12px">'+field('Distributor','distributor','text',true,'value="'+esc(entry.distributor||'')+'"')+field('Tanggal penukaran','redemptionDate','date',true,'value="'+today()+'"')+field('Uang yang diserahkan (Rp)','cashHanded','number',false,'min="0" max="'+(entry.cashAmount-(entry.redeemedCash||0))+'" value="0"')+field('Uang pengganti diterima (Rp)','cashReplacement','number',false,'min="0" value="0"')+itemFields+field('Catatan','notes','text',false)+'</div>',
+      f=>S.redeemPromoEntry(entry.id,{distributor:f.get('distributor'),redemptionDate:f.get('redemptionDate'),cashHanded:f.get('cashHanded')||0,cashReplacement:f.get('cashReplacement')||0,items:leftItems.map(it=>({name:it.name,quantity:Number(f.get('item_'+it.name)||0)})).filter(x=>x.quantity>0),notes:f.get('notes')}));
+    return;
+  }
 
   const payEl = findAttrTarget(e, 'data-pay');
   const pay = payEl?.dataset.pay;
