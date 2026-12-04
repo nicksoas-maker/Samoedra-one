@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { exportBackupPayload, validateBackupPayload } from '../backup-engine.js';
 
 class MemoryStorage {
   #data = new Map();
@@ -173,5 +174,11 @@ assert.equal(concurrentResults.filter(x => x.status === 'rejected').length, 1);
 entries = await S.listPromoEntries();
 const concurrentSaved = entries.find(x => x.id === concurrent.id);
 assert.equal(concurrentSaved.redeemedItems.find(x => x.name === 'Botol 600ml').quantity, 7);
+
+const backup = await exportBackupPayload();
+assert.equal(validateBackupPayload(backup).promoEntries.length, (await S.listPromoEntries()).length);
+const damagedBackup = structuredClone(backup);
+damagedBackup.data.promoEntries[0].redeemedItems = [{ name: 'Barang Palsu', quantity: 999 }];
+assert.throws(() => validateBackupPayload(damagedBackup), /melebihi hadiah asal/);
 
 console.log('Promo Claim data tests: PASS');
