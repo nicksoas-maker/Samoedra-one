@@ -181,4 +181,20 @@ const damagedBackup = structuredClone(backup);
 damagedBackup.data.promoEntries[0].redeemedItems = [{ name: 'Barang Palsu', quantity: 999 }];
 assert.throws(() => validateBackupPayload(damagedBackup), /melebihi hadiah asal/);
 
+
+
+// Backup V1 lama tanpa toko promo tetap dapat dipulihkan sebagai data promo kosong.
+const legacyBackup = structuredClone(backup);
+legacyBackup.schemaVersion = 1;
+delete legacyBackup.data.promoEntries;
+delete legacyBackup.data.promoRedemptions;
+const restoredLegacy = validateBackupPayload(legacyBackup);
+assert.deepEqual(restoredLegacy.promoEntries, []);
+assert.deepEqual(restoredLegacy.promoRedemptions, []);
+
+// Tanggal kalender yang mustahil harus ditolak saat memeriksa backup.
+const invalidDateBackup = structuredClone(backup);
+invalidDateBackup.data.promoEntries[0].collectionDate = '2026-02-31';
+assert.throws(() => validateBackupPayload(invalidDateBackup), /Tanggal hadiah promo/);
+
 console.log('Promo Claim data tests: PASS');
