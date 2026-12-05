@@ -420,4 +420,16 @@ const productCountBeforeInvalidImport = (await S.listPromoProducts()).length;
 await assert.rejects(transfer.importMasterCSV('jenis,nama,distributor\r\nproduk,Produk Gagal,Distributor Tidak Ada'), /belum terdaftar/);
 assert.equal((await S.listPromoProducts()).length, productCountBeforeInvalidImport, 'Impor tidak valid tidak boleh menulis sebagian data');
 
+const removableCustomer=await S.addPromoCustomer('Pelanggan Uji Hapus Aman');
+await S.removePromoCustomer(removableCustomer.id);
+assert.ok(!(await S.listPromoCustomers()).some(x=>x.id===removableCustomer.id));
+const protectedCustomer=await S.addPromoCustomer('Pelanggan Uji Terpakai');
+await S.addPromoEntry({shop:protectedCustomer.name,brand:'Produk Pelanggan Terpakai',distributor:'Supplier Pelanggan Terpakai',collectionDate:'2026-12-05',cashAmount:1000});
+await assert.rejects(S.removePromoCustomer(protectedCustomer.id),/riwayat hadiah promo/);
+const removableProduct=await S.addPromoProduct('Produk Uji Hapus Aman',savedDistributor.id);
+await S.removePromoProduct(removableProduct.id);
+assert.ok(!(await S.listPromoProducts()).some(x=>x.id===removableProduct.id));
+const protectedProduct=await S.addPromoProduct('Produk Uji Terpakai',savedDistributor.id);
+await S.addPromoEntry({shop:'Toko Produk Terpakai',brand:protectedProduct.name,productId:protectedProduct.id,distributorId:savedDistributor.id,distributor:savedDistributor.name,collectionDate:'2026-12-05',cashAmount:1000});
+await assert.rejects(S.removePromoProduct(protectedProduct.id),/riwayat Promo Claim/);
 console.log('Promo Claim data tests: PASS');
