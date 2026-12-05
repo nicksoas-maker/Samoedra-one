@@ -15,6 +15,7 @@ on:
       - 'sw.js'
       - 'wrangler.toml'
       - 'manifest.webmanifest'
+      - '.github/workflows/deploy-cloudflare.yml'
 
 jobs:
   deploy:
