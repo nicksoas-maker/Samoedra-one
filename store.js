@@ -220,6 +220,13 @@ async function createPurchaseReturnUnlocked(values){
 }
 export function createPurchaseReturn(values){return withSaleMutationLock(()=>createPurchaseReturnUnlocked(values));}
 export const listSupplierCreditApplications=()=>db.all('supplierCreditApplications');
+function creditAddedForReturn(ret,allReturns){
+ if(Number.isSafeInteger(ret.supplierCreditAdded))return ret.supplierCreditAdded;
+ const ordered=allReturns.filter(x=>x.invoiceId===ret.invoiceId).sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.createdAt).localeCompare(String(b.createdAt)));
+ let previous=0;
+ for(const row of ordered){const current=Number(row.supplierCredit||0),added=Math.max(0,current-previous);if(row.id===ret.id)return added;previous=Math.max(previous,current);}
+ return 0;
+}
 async function applySupplierCreditUnlocked(values){
  const target=(await listInvoices()).find(x=>x.id===values.invoiceId);if(!target)throw Error('Faktur tujuan tidak ditemukan');
  const date=values.date||today();if(!validIsoDate(date))throw Error('Tanggal penggunaan kredit tidak valid');
@@ -231,7 +238,7 @@ async function applySupplierCreditUnlocked(values){
  const allocations=[];let remaining=amount;
  for(const ret of credits){
   const used=applications.filter(x=>x.purchaseReturnId===ret.id).reduce((n,x)=>n+Number(x.amount||0),0);
-  const available=Math.max(0,Number(ret.supplierCreditAdded??ret.supplierCredit??0)-used);
+  const available=Math.max(0,creditAddedForReturn(ret,returns)-used);
   const take=Math.min(available,remaining);if(take>0){allocations.push({ret,amount:take});remaining-=take;}if(remaining===0)break;
  }
  if(remaining>0)throw Error('Saldo kredit supplier tidak mencukupi');
