@@ -536,3 +536,41 @@ body{letter-spacing:-.01em}
   .simple-hub-grid button{grid-template-columns:42px minmax(0,1fr);padding:11px}
   .simple-hub-grid button>span{width:42px;height:42px;font-size:23px}
 }
+
+/* V2.38 — deliberate mobile hierarchy: larger module tiles, icons and readable labels */
+@media(max-width:700px){
+  .s31-menu-grid{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:12px;
+  }
+  .s31-menu-card{
+    min-height:138px;
+    padding:15px 14px;
+    gap:10px;
+    border-radius:16px;
+  }
+  .s31-menu-icon{
+    width:62px;height:62px;border-radius:18px;
+  }
+  .s31-menu-icon svg{width:34px;height:34px;stroke-width:2.1}
+  .s31-menu-card>b{
+    font-size:14px;line-height:1.25;letter-spacing:-.025em;
+  }
+  .s31-menu-card>small{font-size:11px;line-height:1.35}
+  .s31-heading h2{font-size:17px;line-height:1.3}
+  .s31-heading small{font-size:9px;letter-spacing:.11em}
+  .s31-heading>span{font-size:11px}
+  .nav-icon{width:32px;height:29px}
+  .nav-icon svg{width:24px;height:24px;stroke-width:1.9}
+  .bottomnav>.navbtn .nav-label{font-size:10px;line-height:1.2;font-weight:650}
+  .bottomnav{min-height:70px;padding-top:7px}
+}
+@media(max-width:380px){
+  .s31-menu-grid{gap:9px}
+  .s31-menu-card{min-height:130px;padding:13px 11px}
+  .s31-menu-icon{width:58px;height:58px}
+  .s31-menu-icon svg{width:32px;height:32px}
+  .s31-menu-card>b{font-size:13px}
+  .s31-menu-card>small{font-size:10px}
+  .bottomnav>.navbtn .nav-label{font-size:9px}
+}
