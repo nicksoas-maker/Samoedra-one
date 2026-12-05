@@ -414,7 +414,7 @@ assert.equal(sameTransfer.added, 0, 'Impor ulang tidak boleh menggandakan master
 const semicolonImport = await transfer.importMasterCSV('type;name;distributor\r\nsupplier;Supplier Excel Lokal;');
 assert.equal(semicolonImport.suppliers, 1, 'CSV pemisah titik koma dari Excel harus didukung');
 const exportedMasterCSV = await transfer.exportMasterCSV();
-assert.ok(exportedMasterCSV.startsWith('\uFEFF"jenis","nama","distributor"'));
+assert.ok(exportedMasterCSV.startsWith('\uFEFF"jenis","nama","supplier"'));
 await assert.rejects(transfer.importMasterCSV('jenis,nama,distributor\r\nproduk,Produk Tanpa Distributor,Tidak Ada'), /belum terdaftar/);
 const productCountBeforeInvalidImport = (await S.listPromoProducts()).length;
 await assert.rejects(transfer.importMasterCSV('jenis,nama,distributor\r\nproduk,Produk Gagal,Distributor Tidak Ada'), /belum terdaftar/);
