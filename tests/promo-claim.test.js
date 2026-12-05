@@ -12,6 +12,20 @@ class MemoryStorage {
 globalThis.localStorage = new MemoryStorage();
 
 const S = await import('../store.js');
+const legacyDb = await import('../storage-idb.js');
+await legacyDb.put('promoDistributors',{id:'legacy-mayora-id',name:'Mayora',createdAt:'2026-01-01'});
+await legacyDb.put('promoProducts',{id:'legacy-pucuk-id',name:'Teh Pucuk',distributorId:'legacy-mayora-id',distributorName:'Mayora'});
+await legacyDb.put('promoEntries',{id:'legacy-entry-id',shop:'Toko Lama',brand:'Teh Pucuk',product:'Teh Pucuk',distributor:'Mayora',distributorId:'legacy-mayora-id',productId:'legacy-pucuk-id',collectionDate:'2026-12-01',cashAmount:1000,items:[],redeemedCash:0,redeemedItems:[]});
+await S.init();
+const migratedMayora = (await S.listSuppliers()).find(x => x.name === 'Mayora');
+assert.ok(migratedMayora,'Distributor lama dimigrasikan menjadi supplier utama');
+assert.equal((await S.listPromoDistributors()).find(x => x.name === 'Mayora').id,migratedMayora.id,'Supplier dan distributor harus memakai ID yang sama');
+assert.equal((await S.listPromoProducts()).find(x => x.id === 'legacy-pucuk-id').distributorId,migratedMayora.id,'Produk lama harus diarahkan ke master gabungan');
+assert.equal((await S.listPromoEntries()).find(x => x.id === 'legacy-entry-id').distributorId,migratedMayora.id,'Riwayat promo lama harus diarahkan ke master gabungan');
+const sharedCreated = await S.addSupplier('Wings Bersama');
+assert.equal((await S.listPromoDistributors()).find(x => x.id === sharedCreated.id).name,'Wings Bersama','Supplier baru otomatis tersedia sebagai distributor');
+await assert.rejects(S.addPromoDistributor('wings bersama'),/sudah terdaftar/,'Distributor tidak boleh didaftarkan ulang sebagai supplier berbeda');
+
 
 const masterCustomer = await S.addPromoCustomer('Toko Uji Database');
 assert.equal(masterCustomer.name, 'Toko Uji Database');
