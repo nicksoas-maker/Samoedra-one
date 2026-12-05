@@ -477,6 +477,15 @@ const unpaidSaleItem=(await S.listSaleItems()).find(x=>x.saleId===unpaidSale.id)
 const unpaidReturn=await S.createSalesReturn({saleId:unpaidSale.id,date:'2026-12-05',items:[{saleItemId:unpaidSaleItem.id,quantity:1}]});
 assert.equal(unpaidReturn.return.refundAmount,0,'Retur nota belum dibayar cukup mengurangi piutang tanpa arus kas keluar');
 assert.equal(unpaidReturn.sale.balance,0,'Retur harus mengurangi piutang pelanggan secara benar');
+const partlyPaidAfterReturn=await S.createSale({customerId:salesCustomer.id,date:'2026-12-05',paidAmount:0,items:[{productId:salesProduct.id,quantity:2}]});
+const partlyPaidItem=(await S.listSaleItems()).find(x=>x.saleId===partlyPaidAfterReturn.id);
+const partlyReturned=await S.createSalesReturn({saleId:partlyPaidAfterReturn.id,date:'2026-12-05',items:[{saleItemId:partlyPaidItem.id,quantity:1}]});
+assert.equal(partlyReturned.sale.balance,5000,'Retur sebagian harus menyisakan piutang bersih');
+await assert.rejects(S.addSalePayment(partlyPaidAfterReturn.id,6000,'2026-12-05','Melebihi piutang bersih'),/melebihi sisa piutang setelah retur/);
+const remainingPayment=await S.addSalePayment(partlyPaidAfterReturn.id,5000,'2026-12-05','Pelunasan sisa setelah retur');
+assert.equal((await S.listSales()).find(x=>x.id===partlyPaidAfterReturn.id).balance,0,'Pembayaran tepat sebesar sisa piutang harus melunasi nota');
+assert.equal((await S.listCashflows()).find(x=>x.referenceId===remainingPayment.id).amount,5000);
+
 assert.equal((await S.listCashflows()).filter(x=>x.referenceType==='sales_return'&&x.amount>0).length,1,'Retur tanpa pengembalian uang tidak membuat arus kas keluar');
 const duplicateReturnItem=(await S.listSaleItems()).find(x=>x.saleId===sale.id);
 await assert.rejects(S.createSalesReturn({saleId:sale.id,date:'2026-12-05',items:[{saleItemId:duplicateReturnItem.id,quantity:1},{saleItemId:duplicateReturnItem.id,quantity:1}]}),/Jumlah retur melebihi/,'Baris retur ganda tidak boleh melampaui jumlah nota');
