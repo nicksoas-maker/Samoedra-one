@@ -287,7 +287,7 @@ async function settleSupplierCreditUnlocked(values){
  const eligible=returns.filter(r=>r.invoiceId===source.id).sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.createdAt).localeCompare(String(b.createdAt)));
  const allocations=[];let remaining=amount;
  for(const ret of eligible){
-  const used=applications.filter(x=>x.purchaseReturnId===ret.id).reduce((n,x)=>n+Number(x.amount||0),0)+settlements.filter(x=>x.purchaseReturnId===ret.id).reduce((n,x)=>n+Number(x.amount||0),0);
+  const used=applications.filter(x=>x.purchaseReturnId===ret.id).reduce((n,x)=>n+Math.max(0,Number(x.amount||0)-Number(x.reversedAmount||0)),0)+settlements.filter(x=>x.purchaseReturnId===ret.id).reduce((n,x)=>n+Number(x.amount||0),0);
   const available=Math.max(0,creditAddedForReturn(ret,returns)-used),take=Math.min(available,remaining);
   if(take>0){allocations.push({ret,amount:take});remaining-=take;}if(remaining===0)break;
  }
