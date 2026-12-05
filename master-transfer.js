@@ -106,7 +106,7 @@ export async function importMasterCSV(text) {
       existing.pelanggan.add(k); staged.promoCustomers.push({ id:makeId(),name:r.name,phone:r.phone,address:r.address,notes:r.notes,createdAt:new Date().toISOString() });
     } else if (r.type === 'produk') {
       const distributor = existing.distributor.get(key(r.distributorName));
-      if (!distributor) throw new Error('Distributor "' + r.distributorName + '" untuk produk "' + r.name + '" belum terdaftar (baris ' + r.line + ').');
+      if (!distributor) throw new Error('Supplier "' + r.distributorName + '" untuk produk "' + r.name + '" belum terdaftar (baris ' + r.line + ').');
       const k = key(distributor.id) + '::' + key(r.name); if (existing.produk.has(k)) continue;
       existing.produk.add(k);
       if(!Number.isSafeInteger(r.stock)||r.stock<0||!Number.isSafeInteger(r.costPrice)||r.costPrice<0||!Number.isSafeInteger(r.sellPrice)||r.sellPrice<0)throw new Error('Stok atau harga produk tidak valid pada baris '+r.line+'.');
