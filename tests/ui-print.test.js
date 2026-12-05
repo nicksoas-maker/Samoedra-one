@@ -9,13 +9,12 @@ const [app, store, css, index, sw] = await Promise.all([
   readFile(new URL('../sw.js', import.meta.url), 'utf8')
 ]);
 
-assert.match(app, /const APP_VERSION = 'V2\.23';/);
+assert.match(app, /const APP_VERSION = 'V2\.24';/);
 assert.match(app, /data-action="print-page"/);
 assert.match(app, /page === 'masters'/);
 assert.match(app, /page === 'sales'/);
 assert.match(app, /page === 'purchases'/);
 assert.match(app, /Laporan usaha/);
-assert.match(app, /const APP_VERSION = 'V2.24';/);
 assert.match(app, /const creditAmt = Number\(invoice\.creditApplied \|\| 0\);/);
 assert.match(app, /Kredit Supplier:/);
 assert.match(app, /Laba kotor/);
@@ -44,7 +43,7 @@ assert.match(css, /\.bottomnav[^}]*overflow-x:auto/s);
 assert.match(app, /if \(a === 'print-page'\) \{ window\.print\(\); return; \}/);
 assert.match(css, /@media print\s*\{/);
 assert.match(css, /\.bottomnav[^}]*display:none/s);
-assert.match(index, /SAMOEDRA ONE V2\.23/);
+assert.match(index, /SAMOEDRA ONE V2\.24/);
 assert.match(index, /name="theme-color" content="#087fc1"/);
 assert.match(sw, /samoedra-one-flat-v37/);
 console.log('Print and mobile UI tests: PASS');
