@@ -436,7 +436,7 @@ async function render() {
       '<div class="section"><h2>Produk terlaris berdasarkan omzet</h2>'+table(['Produk','Jumlah terjual','Omzet'],productRows,'Belum ada data penjualan.')+'</div>'+
       '<div class="section"><h2>Daftar piutang pelanggan</h2>'+table(['Pelanggan','Nota terbuka','Transaksi tertua','Sisa piutang'],receivableRows,'Tidak ada piutang pelanggan.')+'</div>'+
       '<div class="section"><h2>Arus kas per kategori</h2>'+table(['Kategori','Kas masuk','Kas keluar'],cashCategoryRows,'Belum ada transaksi kas.')+'</div>'+
-      '<div class="section notice">Laba kotor adalah omzet dikurangi harga modal yang tercatat saat penjualan. Belum dikurangi biaya operasional, pajak, retur, atau penyesuaian lain. Laporan mengikuti transaksi yang sudah dimasukkan.</div>';
+      '<div class="section notice">Laba kotor sudah memperhitungkan retur penjualan dan dikurangi harga modal yang tercatat saat penjualan. Belum dikurangi biaya operasional, pajak, dan biaya lain yang belum dicatat. Laporan mengikuti transaksi yang sudah dimasukkan.</div>';
   } else if (page === 'settings') {
     const cfg = d.reminderCfg;
     content = `<div class="welcome"><div><h1>Pengaturan & Backup</h1><div class="muted">Kelola identitas usaha, penerima WhatsApp, server pengingat, dan backup</div></div></div>
