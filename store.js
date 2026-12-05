@@ -329,6 +329,7 @@ async function adjustStockUnlocked(values){
 export function adjustStock(values){return withSaleMutationLock(()=>adjustStockUnlocked(values));}
 let saleMutationQueue=Promise.resolve();
 function withSaleMutationLock(task){if(typeof navigator!=='undefined'&&navigator.locks&&typeof navigator.locks.request==='function')return navigator.locks.request('samoedra-one-sales-stock',{mode:'exclusive'},task);const result=saleMutationQueue.then(task,task);saleMutationQueue=result.catch(()=>{});return result;}
+export function runExclusiveMutation(task){return withSaleMutationLock(task);}
 async function createSaleUnlocked(values){
  const customer=(await listCustomers()).find(x=>x.id===values.customerId);if(!customer)throw Error('Pilih pelanggan');
  const date=values.date||today();if(!validIsoDate(date))throw Error('Tanggal penjualan tidak valid');
