@@ -9,8 +9,8 @@ const [app, store, css, index, sw] = await Promise.all([
   readFile(new URL('../sw.js', import.meta.url), 'utf8')
 ]);
 
-assert.match(app, /const APP_VERSION = 'V2.39';/);
-assert.match(app, /s31-compact-summary/);
+assert.match(app, /const APP_VERSION = 'V2.40';/);
+assert.match(app, /s31-color-summary/);
 assert.match(app, /s31-compact-menu-grid/);
 assert.match(app, /\['reminders'.*'Pengingat'\]/);
 assert.match(app, /page === 'reminders'/);
@@ -55,9 +55,9 @@ assert.match(css, /\.bottomnav[^}]*overflow-x:auto/s);
 assert.match(app, /if \(a === 'print-page'\) \{ window\.print\(\); return; \}/);
 assert.match(css, /@media print\s*\{/);
 assert.match(css, /\.bottomnav[^}]*display:none/s);
-assert.match(index, /SAMOEDRA ONE V2.39/);
+assert.match(index, /SAMOEDRA ONE V2.40/);
 assert.match(index, /name="theme-color" content="#075fe5"/);
-assert.match(sw, /samoedra-one-flat-v52/);
+assert.match(sw, /samoedra-one-flat-v53/);
 console.log('Print and mobile UI tests: PASS');
 
 assert.match(css, /s31-compact-menu-card/);
