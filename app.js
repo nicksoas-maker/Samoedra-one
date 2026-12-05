@@ -3,7 +3,7 @@ import { requestPersistentStorage, getStorageMode } from './storage-idb.js';
 import { exportBackupPayload, restoreBackupPayload } from './backup-engine.js';
 import { exportMasterCSV, importMasterCSV } from './master-transfer.js';
 
-const APP_VERSION = 'V2.22';
+const APP_VERSION = 'V2.23';
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -146,7 +146,7 @@ function status(i) {
   const dLeft = daysUntilDue(i.dueDate);
   if (dLeft < 0) return ['Terlambat', 'overdue'];
   if (dLeft === 0) return ['Jatuh tempo hari ini', 'overdue'];
-  if (Number(i.paidAmount || 0) > 0) return ['Sebagian', 'partial'];
+  if (Number(i.paidAmount || 0) > 0 || Number(i.creditApplied || 0) > 0) return ['Sebagian', 'partial'];
   return ['Belum bayar', ''];
 }
 
