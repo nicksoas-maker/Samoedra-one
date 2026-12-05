@@ -145,11 +145,11 @@ function status(i) {
 }
 
 async function data() {
-  const [suppliers, invoices, payments, cashflows, profile, reminderCfg, recipients, sales, customers, products, purchases] = await Promise.all([
+  const [suppliers, invoices, payments, cashflows, profile, reminderCfg, recipients, sales, customers, products, purchases, salesReturns] = await Promise.all([
     S.listSuppliers(), S.listInvoices(), S.listPayments(), S.listCashflows(), S.profile(),
-    S.getReminderConfig(), S.listRecipients(), S.listSales(), S.listCustomers(), S.listProducts(), S.listPurchases()
+    S.getReminderConfig(), S.listRecipients(), S.listSales(), S.listCustomers(), S.listProducts(), S.listPurchases(), S.listSalesReturns()
   ]);
-  return { suppliers, invoices, payments, cashflows, profile, reminderCfg, recipients, sales, customers, products, purchases };
+  return { suppliers, invoices, payments, cashflows, profile, reminderCfg, recipients, sales, customers, products, purchases, salesReturns };
 }
 
 function table(headers, rows, empty = 'Belum ada data.') {
@@ -322,12 +322,12 @@ async function render() {
     const todaySales=d.sales.filter(x=>x.date===today()).reduce((n,x)=>n+Number(x.total||0),0);
     const rows=d.sales.slice().sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt.localeCompare(a.createdAt)).filter(x=>(x.saleNumber+' '+x.customerName).toLocaleLowerCase('id-ID').includes(search.toLocaleLowerCase('id-ID'))).map(x=>{
       const count=saleItems.filter(i=>i.saleId===x.id).length, balance=Number(x.balance??(x.total-x.paidAmount));
-      return '<tr><td><b>'+esc(x.saleNumber)+'</b><div class="muted">'+esc(formatIndoDate(x.date))+' • '+count+' produk</div></td><td>'+esc(x.customerName)+'</td><td>'+fmt(x.total)+'</td><td>'+fmt(x.paidAmount)+'</td><td class="amount">'+fmt(balance)+'</td><td><span class="badge '+(balance<=0?'paid':x.paidAmount>0?'partial':'overdue')+'">'+(balance<=0?'Lunas':x.paidAmount>0?'Sebagian':'Belum bayar')+'</span></td><td>'+(balance>0?'<button class="btn small" data-pay-sale="'+esc(x.id)+'">Terima bayar</button>':'<span class="muted">Selesai</span>')+'</td></tr>';
+      return '<tr><td><b>'+esc(x.saleNumber)+'</b><div class="muted">'+esc(formatIndoDate(x.date))+' • '+count+' produk</div></td><td>'+esc(x.customerName)+'</td><td>'+fmt(x.total)+'</td><td>'+fmt(x.paidAmount)+'</td><td class="amount">'+fmt(balance)+'</td><td><span class="badge '+(balance<=0?'paid':x.paidAmount>0?'partial':'overdue')+'">'+(balance<=0?'Lunas':x.paidAmount>0?'Sebagian':'Belum bayar')+'</span></td><td>'+'<button class="btn small" data-return-sale="'+esc(x.id)+'">Retur</button> '+(balance>0?'<button class="btn small" data-pay-sale="'+esc(x.id)+'">Terima bayar</button>':'<span class="muted">Selesai</span>')+'</td></tr>';
     });
     content='<div class="welcome"><div><h1>Penjualan</h1><div class="muted">Transaksi pelanggan, stok otomatis, dan piutang penjualan.</div></div><button class="btn gold" data-action="new-sale">+ Penjualan</button></div>'+
       '<div class="grid">'+stat('Penjualan hari ini',fmt(todaySales),'Nilai transaksi hari ini')+stat('Total penjualan',fmt(totalSales),'Seluruh transaksi')+stat('Piutang pelanggan',fmt(receivables),'Sisa pembayaran pelanggan')+stat('Jumlah transaksi',d.sales.length,'Nota penjualan')+'</div>'+
       '<div class="section-head"><input class="search" id="search" placeholder="Cari nomor nota atau pelanggan..." value="'+esc(search)+'"></div>'+
-      table(['Nota / Tanggal','Pelanggan','Total','Dibayar','Sisa','Status','Aksi'],rows,'Belum ada penjualan. Catat transaksi pertama.')+'<div class="section notice">Stok berkurang otomatis setelah penjualan berhasil disimpan. Pembayaran masuk tercatat di arus kas. Nota dan laporan dapat dicetak melalui tombol Cetak / PDF.</div>';
+      table(['Nota / Tanggal','Pelanggan','Total','Dibayar','Sisa','Status','Aksi'],rows,'Belum ada penjualan. Catat transaksi pertama.')+'<div class="section"><h2>Riwayat retur penjualan</h2>'+table([\'No. Retur / Tanggal\',\'Nota\',\'Pelanggan\',\'Nilai retur\',\'Pengembalian uang\'],d.salesReturns.slice().sort((x,y)=>y.date.localeCompare(x.date)).map(r=>\'<tr><td><b>\'+esc(r.returnNumber)+\'</b><div class="muted">\'+esc(formatIndoDate(r.date))+\'</div></td><td>\'+esc(r.saleNumber)+\'</td><td>\'+esc(r.customerName)+\'</td><td>\'+fmt(r.total)+\'</td><td>\'+fmt(r.refundAmount)+\'</td></tr>\'),\'Belum ada retur penjualan.\')+'</div>'+'<div class="section notice">Stok berkurang otomatis setelah penjualan berhasil disimpan. Pembayaran masuk tercatat di arus kas. Nota dan laporan dapat dicetak melalui tombol Cetak / PDF.</div>';
   } else if (page === 'purchases') {
     const purchaseItems=await S.listPurchaseItems();
     const rows=d.purchases.slice().sort((x,y)=>y.date.localeCompare(x.date)).filter(x=>(x.purchaseNumber+' '+x.supplierName+' '+x.invoiceNumber).toLocaleLowerCase('id-ID').includes(search.toLocaleLowerCase('id-ID'))).map(x=>{const count=purchaseItems.filter(i=>i.purchaseId===x.id).length;return '<tr><td><b>'+esc(x.purchaseNumber)+'</b><div class="muted">'+esc(formatIndoDate(x.date))+' • '+count+' produk</div></td><td>'+esc(x.supplierName)+'</td><td>'+esc(x.invoiceNumber||'-')+'</td><td>'+fmt(x.total)+'</td><td><span class="badge partial">Stok masuk</span></td></tr>';});
@@ -627,6 +627,19 @@ async function action(a) {
     const suppliers=await S.listSuppliers();
     if(!suppliers.length){toast('Tambahkan supplier terlebih dahulu');page='suppliers';return render();}
     modalForm('Tambah produk','<div class="formgrid">'+selectField('Supplier','supplierId',suppliers.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join(''))+field('Nama produk','name','text',true,'maxlength="100" placeholder="Contoh: Le Minerale 600 ml"')+field('Kode produk / SKU','sku','text',false,'maxlength="50"')+selectField('Satuan','unit','<option value="botol">Botol</option><option value="dus">Dus / Karton</option><option value="pak">Pak</option><option value="cup">Cup</option><option value="pcs">Pcs</option>')+field('Stok awal','stock','number',true,'min="0" step="1" value="0"')+field('Harga modal per satuan (Rp)','costPrice','number',true,'min="0" step="1" value="0"')+field('Harga jual per satuan (Rp)','sellPrice','number',true,'min="0" step="1" value="0"')+'</div>',f=>S.addProduct({name:f.get('name'),supplierId:f.get('supplierId'),sku:f.get('sku'),unit:f.get('unit'),stock:f.get('stock'),costPrice:f.get('costPrice'),sellPrice:f.get('sellPrice')}));
+  }
+  if (a === 'return-sale') {
+    const saleId=button.dataset.returnSale;
+    const sale=(await S.listSales()).find(x=>x.id===saleId);
+    if(!sale){toast('Nota penjualan tidak ditemukan');return;}
+    const items=await S.listSaleItems(),returns=await S.listSalesReturns(),returnItems=await S.listSalesReturnItems();
+    const original=items.filter(x=>x.saleId===sale.id);
+    const used=returnItems.filter(x=>returns.some(r=>r.id===x.returnId&&r.saleId===sale.id));
+    const rows=original.map((item,index)=>{const returned=used.filter(x=>x.saleItemId===item.id).reduce((n,x)=>n+Number(x.quantity||0),0),remaining=item.quantity-returned;if(remaining<=0)return '';return '<div class="sale-line"><div class="muted">'+esc(item.productName)+' • tersisa '+remaining+' '+esc(item.unit||'pcs')+' • '+fmt(item.unitPrice)+'/unit</div>'+field('Jumlah retur','return_qty_'+index,'number',false,'min="0" max="'+remaining+'" step="1" value="0"')+'<input type="hidden" name="return_item_'+index+'" value="'+esc(item.id)+'"></div>';}).join('');
+    if(!rows){toast('Semua barang pada nota ini sudah diretur');return;}
+    const totalReturned=Number(sale.returnedAmount||0),balance=Number(sale.balance??(sale.total-sale.paidAmount-totalReturned+Number(sale.refundedAmount||0)));
+    const form='<div class="notice">Nota '+esc(sale.saleNumber)+' • '+esc(sale.customerName)+'<br>Sisa piutang saat ini: '+fmt(balance)+'. Nilai retur otomatis mengurangi piutang terlebih dahulu; kelebihan dapat dikembalikan sebagai uang.</div><div class="section">'+rows+'</div><div class="formgrid">'+field('Tanggal retur','date','date',true,'value="'+today()+'"')+field('Uang dikembalikan (Rp)','refundAmount','number',true,'min="0" step="1" value="0"')+'</div><div class="field"><label>Alasan / catatan</label><input name="notes" maxlength="180"></div>';
+    modalForm('Retur penjualan',form,f=>{const chosen=original.map((item,index)=>({saleItemId:item.id,quantity:Number(f.get('return_qty_'+index)||0)})).filter(x=>x.quantity>0);if(!chosen.length)throw Error('Isi jumlah minimal satu barang retur');return S.createSalesReturn({saleId,date:f.get('date'),refundAmount:f.get('refundAmount'),notes:f.get('notes'),items:chosen});});
   }
   if (a === 'new-sale') {
     const customers=await S.listCustomers(),products=await S.listProducts();
