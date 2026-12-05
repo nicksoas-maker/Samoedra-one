@@ -13,6 +13,31 @@ globalThis.localStorage = new MemoryStorage();
 
 const S = await import('../store.js');
 
+const paymentSupplier = await S.addSupplier('Supplier Uji Atomic');
+const paymentInvoice = await S.addInvoice({
+  supplierId: paymentSupplier.id,
+  invoiceNumber: 'INV-ATOMIC-001',
+  issueDate: '2026-12-05',
+  dueDate: '2026-12-10',
+  total: 100000
+});
+const paymentBefore = {
+  invoice: (await S.listInvoices()).find(x => x.id === paymentInvoice.id),
+  payments: (await S.listPayments()).length,
+  cashflows: (await S.listCashflows()).length
+};
+globalThis.localStorage.failKey = 'samoedra_one_v2_fallback_cashflows';
+await assert.rejects(S.addPayment(paymentInvoice.id, 25000, '2026-12-05', 'uji transaksi atomik'), /gagal disimpan|penukaran gagal/i);
+const paymentAfter = {
+  invoice: (await S.listInvoices()).find(x => x.id === paymentInvoice.id),
+  payments: (await S.listPayments()).length,
+  cashflows: (await S.listCashflows()).length
+};
+assert.equal(paymentAfter.invoice.paidAmount, paymentBefore.invoice.paidAmount, 'Saldo faktur tidak boleh berubah jika transaksi gagal');
+assert.equal(paymentAfter.payments, paymentBefore.payments, 'Riwayat pembayaran tidak boleh tertinggal sebagian');
+assert.equal(paymentAfter.cashflows, paymentBefore.cashflows, 'Arus kas tidak boleh tertinggal sebagian');
+
+
 await assert.rejects(
   S.addPromoEntry({ shop: 'Toko Salah', brand: 'Aquviva', collectionDate: '2026-02-31', cashAmount: 1000 }),
   /Tanggal penerimaan/
