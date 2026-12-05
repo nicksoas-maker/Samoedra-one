@@ -361,3 +361,56 @@ body{background:#f3f7fb;color:var(--s31-ink)}
 }
 @media(min-width:701px){.s31-menu-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.s31-section{max-width:850px}.s31-panel,.s31-menu-section,.s31-recent{max-width:850px}}
 @media(max-width:360px){.s31-brand-name{font-size:12px}.s31-online{font-size:7px}.s31-menu-card>b{font-size:10px}.s31-feature-metric strong{font-size:22px}}
+
+
+/* V2.32 COLOR IDENTITY — vivid electric ocean blue, cyan and jewel-tone metrics */
+body{background:#eef5ff;color:#092b57}
+.topbar{background:linear-gradient(105deg,#063baf 0%,#075fe5 55%,#087fda 100%);color:#fff;box-shadow:0 5px 18px #003a9a38}
+.brand{color:#fff}.brand small,.topbar-meta{color:#d8edff}.topbar-print{background:#ffffff1c;border-color:#ffffff4d;color:#fff}
+.s31-hero{background:linear-gradient(125deg,#061a80 0%,#073bc1 38%,#087fe8 72%,#08b7e3 100%);box-shadow:0 14px 30px #0639b34d}
+.s31-hero:before{border-color:#7eeaff66;box-shadow:0 0 0 22px #55d9ff1c,0 0 0 50px #ffffff12}
+.s31-hero:after{border-color:#fff7;box-shadow:0 0 0 20px #ffffff12}
+.s31-logo{background:linear-gradient(145deg,#24f0e5,#00a5ff 55%,#0756dc);box-shadow:0 0 22px #33dfff70}
+.s31-brand-name b{color:#ffe34d}
+.s31-online{background:#ffffff16;border-color:#ffffff55}
+.s31-online i{background:#a5ff4d;box-shadow:0 0 9px #a5ff4d}
+.s31-welcome>span{color:#8ff5ff}
+.s31-welcome h1{color:#fff;text-shadow:0 2px 12px #001d6b66}
+.s31-welcome p{color:#e4f7ff}
+.s31-hero-actions button:first-child{background:linear-gradient(110deg,#fff,#dff9ff);color:#0649b8;box-shadow:0 4px 15px #001b6b55}
+.s31-hero-actions button:last-child{background:linear-gradient(110deg,#00a8eb66,#ffffff20);border-color:#8deaff}
+.s31-heading h2{color:#0a3268}
+.s31-heading small{color:#087cc5}
+.s31-feature-metric{background:linear-gradient(115deg,#0067e9 0%,#008de9 50%,#05b9db 100%);box-shadow:0 9px 23px #0078df42;border:1px solid #52d8ff}
+.s31-feature-metric strong{color:#fff;text-shadow:0 2px 10px #003d9a66}
+.s31-feature-metric small{color:#e2faff}.s31-feature-metric span{color:#fff2a0}
+.s31-feature-icon{background:linear-gradient(145deg,#ffffff35,#ffffff12);color:#fff;border:1px solid #ffffff55}
+.s31-metric-grid{gap:10px}
+.s31-metric{border:0;color:#fff;box-shadow:0 7px 16px #103d7425;transition:transform .15s ease,box-shadow .15s ease}
+.s31-metric:active,.s31-menu-card:active{transform:scale(.98)}
+.s31-metric small,.s31-metric b,.s31-metric em{color:#fff}
+.s31-metric i{background:#ffffff26!important;color:#fff!important}
+.s31-blue{background:linear-gradient(140deg,#0878f9,#0645c8)}
+.s31-green{background:linear-gradient(140deg,#14c98b,#07895e)}
+.s31-violet{background:linear-gradient(140deg,#9361f5,#5632c8)}
+.s31-orange{background:linear-gradient(140deg,#ffb321,#ef6d0b)}
+.s31-panel,.s31-recent{background:#fff;border:1px solid #d8e8fa;box-shadow:0 6px 20px #174c8b12}
+.s31-chart-total{color:#0752a6}
+.s31-text-link{color:#087ee0}
+.s31-chart-labels{color:#557b9f}
+.s31-menu-card{border:1px solid #d9e7f7;box-shadow:0 5px 15px #174c8b12;background:linear-gradient(145deg,#fff 0%,#f4f9ff 100%)}
+.s31-menu-card:nth-child(4n+1) .s31-menu-icon{background:linear-gradient(145deg,#d9f4ff,#8bdcff);color:#006dd6}
+.s31-menu-card:nth-child(4n+2) .s31-menu-icon{background:linear-gradient(145deg,#d7fff0,#75e7bd);color:#00875c}
+.s31-menu-card:nth-child(4n+3) .s31-menu-icon{background:linear-gradient(145deg,#f0e4ff,#c5a0ff);color:#6532c9}
+.s31-menu-card:nth-child(4n) .s31-menu-icon{background:linear-gradient(145deg,#fff0c9,#ffc45d);color:#bd6900}
+.s31-menu-card>b{color:#103b70}.s31-menu-card>small{color:#6486a7}
+.s31-alert{background:linear-gradient(100deg,#fff4d9,#fffaf0);border-color:#ffd27c;color:#9b5a00}
+.bottomnav{background:linear-gradient(100deg,#061b63,#073da5 65%,#075fc5);border-top:1px solid #1b70d5;box-shadow:0 -7px 22px #062d8060}
+.navbtn{color:#c8e5ff}.nav-icon{color:#c8e5ff}
+.navbtn.active{color:#fff;background:transparent}.navbtn.active .nav-icon{background:linear-gradient(145deg,#25e1ef,#087df2);color:#fff;box-shadow:0 0 14px #1abfff75}
+.simple-hub-grid button{background:linear-gradient(145deg,#fff,#eff7ff);border-color:#d4e7fb;box-shadow:0 5px 14px #174c8b14}
+@media(max-width:700px){
+ .s31-metric-grid{gap:8px}
+ .s31-metric{box-shadow:0 5px 12px #073e8a30}
+ .s31-menu-card{background:linear-gradient(145deg,#fff,#f0f7ff)}
+}
