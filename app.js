@@ -3,7 +3,7 @@ import { requestPersistentStorage, getStorageMode } from './storage-idb.js';
 import { exportBackupPayload, restoreBackupPayload } from './backup-engine.js';
 import { exportMasterCSV, importMasterCSV } from './master-transfer.js';
 
-const APP_VERSION = 'V2.18';
+const APP_VERSION = 'V2.19';
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -16,6 +16,7 @@ const nav = [
   ['suppliers', '♙', 'Supplier'],
   ['masters', '▦', 'Data'],
   ['sales', '▣', 'Jual'],
+  ['purchases', '▧', 'Beli'],
   ['invoices', '▤', 'Tagihan'],
   ['cashflow', '⇄', 'Kas'],
   ['promo', '🎁', 'Promo'],
@@ -143,11 +144,11 @@ function status(i) {
 }
 
 async function data() {
-  const [suppliers, invoices, payments, cashflows, profile, reminderCfg, recipients, sales, customers, products] = await Promise.all([
+  const [suppliers, invoices, payments, cashflows, profile, reminderCfg, recipients, sales, customers, products, purchases] = await Promise.all([
     S.listSuppliers(), S.listInvoices(), S.listPayments(), S.listCashflows(), S.profile(),
-    S.getReminderConfig(), S.listRecipients(), S.listSales(), S.listCustomers(), S.listProducts()
+    S.getReminderConfig(), S.listRecipients(), S.listSales(), S.listCustomers(), S.listProducts(), S.listPurchases()
   ]);
-  return { suppliers, invoices, payments, cashflows, profile, reminderCfg, recipients, sales, customers, products };
+  return { suppliers, invoices, payments, cashflows, profile, reminderCfg, recipients, sales, customers, products, purchases };
 }
 
 function table(headers, rows, empty = 'Belum ada data.') {
@@ -326,6 +327,14 @@ async function render() {
       '<div class="grid">'+stat('Penjualan hari ini',fmt(todaySales),'Nilai transaksi hari ini')+stat('Total penjualan',fmt(totalSales),'Seluruh transaksi')+stat('Piutang pelanggan',fmt(receivables),'Sisa pembayaran pelanggan')+stat('Jumlah transaksi',d.sales.length,'Nota penjualan')+'</div>'+
       '<div class="section-head"><input class="search" id="search" placeholder="Cari nomor nota atau pelanggan..." value="'+esc(search)+'"></div>'+
       table(['Nota / Tanggal','Pelanggan','Total','Dibayar','Sisa','Status','Aksi'],rows,'Belum ada penjualan. Catat transaksi pertama.')+'<div class="section notice">Stok berkurang otomatis setelah penjualan berhasil disimpan. Pembayaran masuk tercatat di arus kas. Nota dan laporan dapat dicetak melalui tombol Cetak / PDF.</div>';
+  } else if (page === 'purchases') {
+    const purchaseItems=await S.listPurchaseItems();
+    const rows=d.purchases.slice().sort((x,y)=>y.date.localeCompare(x.date)).filter(x=>(x.purchaseNumber+' '+x.supplierName+' '+x.invoiceNumber).toLocaleLowerCase('id-ID').includes(search.toLocaleLowerCase('id-ID'))).map(x=>{const count=purchaseItems.filter(i=>i.purchaseId===x.id).length;return '<tr><td><b>'+esc(x.purchaseNumber)+'</b><div class="muted">'+esc(formatIndoDate(x.date))+' • '+count+' produk</div></td><td>'+esc(x.supplierName)+'</td><td>'+esc(x.invoiceNumber||'-')+'</td><td>'+fmt(x.total)+'</td><td><span class="badge partial">Stok masuk</span></td></tr>';});
+    const total=d.purchases.reduce((n,x)=>n+Number(x.total||0),0);
+    content='<div class="welcome"><div><h1>Pembelian</h1><div class="muted">Penerimaan barang dari supplier, stok dan tagihan tercatat terhubung.</div></div><button class="btn gold" data-action="new-purchase">+ Pembelian</button></div>'+
+      '<div class="grid">'+stat('Total pembelian',fmt(total),'Akumulasi pembelian tercatat')+stat('Transaksi pembelian',d.purchases.length,'Bukti penerimaan barang')+stat('Supplier aktif',d.suppliers.length,'Database supplier')+'</div>'+
+      '<div class="section-head"><input class="search" id="search" placeholder="Cari nomor pembelian, supplier, faktur..." value="'+esc(search)+'"></div>'+
+      table(['No. Pembelian / Tanggal','Supplier','No. Faktur','Total','Status'],rows,'Belum ada pembelian. Catat penerimaan barang pertama.')+'<div class="section notice">Stok produk bertambah otomatis. Harga modal produk diperbarui menggunakan rata-rata tertimbang. Tagihan supplier dibuat otomatis dan dapat dibayar melalui menu Tagihan.</div>';
   } else if (page === 'suppliers') {
     const rows = d.suppliers
       .filter((x) => x.name.toLowerCase().includes(search.toLowerCase()))
@@ -582,6 +591,16 @@ async function action(a) {
     const form='<div class="formgrid">'+selectField('Pelanggan','customerId',customers.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join(''))+field('Tanggal penjualan','date','date',true,'value="'+today()+'"')+'</div><div class="section"><b>Barang yang dijual</b><div id="saleRows" data-next-index="1">'+row(0)+'</div><button class="btn light small" type="button" data-add-sale-item>+ Tambah produk</button></div><div class="formgrid section">'+field('Pembayaran diterima sekarang (Rp)','paidAmount','number',true,'min="0" step="1" value="0"')+'<div class="field"><label>Catatan</label><input name="notes" maxlength="250"></div></div><div class="notice">Harga jual dan modal diambil dari database produk. Stok akan berkurang otomatis setelah transaksi berhasil disimpan.</div>';
     modalForm('Transaksi penjualan',form,f=>{const rows=[...$('#entryForm').querySelectorAll('[data-sale-row]')];const items=rows.map(x=>{const i=x.dataset.saleRow;return {productId:f.get('sale_product_'+i),quantity:Number(f.get('sale_qty_'+i))};});return S.createSale({customerId:f.get('customerId'),date:f.get('date'),paidAmount:f.get('paidAmount'),notes:f.get('notes'),items});});
   }
+  if (a === 'new-purchase') {
+    const suppliers=await S.listSuppliers(),products=await S.listProducts();
+    if(!suppliers.length){toast('Tambahkan supplier terlebih dahulu');page='suppliers';return render();}
+    if(!products.length){toast('Tambahkan produk terlebih dahulu');page='masters';return render();}
+    const supplierOptions=suppliers.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');
+    const productOptions=products.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+' ('+esc(x.distributorName||'Supplier')+')</option>').join('');
+    const row=i=>'<div class="sale-line" data-purchase-row="'+i+'"><div class="formgrid">'+selectField('Produk','purchase_product_'+i,productOptions)+field('Jumlah masuk','purchase_qty_'+i,'number',true,'min="1" step="1" value="1"')+field('Harga modal per satuan (Rp)','purchase_cost_'+i,'number',true,'min="0" step="1" value="0"')+'</div></div>';
+    const form='<div class="formgrid">'+selectField('Supplier','supplierId',supplierOptions)+field('Tanggal pembelian','date','date',true,'value="'+today()+'"')+field('Nomor faktur supplier','invoiceNumber','text',false,'maxlength="80"')+field('Jatuh tempo tagihan','dueDate','date',true,'value="'+today()+'"')+'</div><div class="section"><b>Barang diterima</b><div id="purchaseRows" data-next-index="1">'+row(0)+'</div><button class="btn light small" type="button" data-add-purchase-item>+ Tambah produk</button></div><div class="field section"><label>Catatan</label><input name="notes" maxlength="250"></div><div class="notice">Pastikan supplier pada produk sesuai dengan supplier pembelian. Stok dan tagihan akan dicatat bersamaan.</div>';
+    modalForm('Penerimaan pembelian',form,f=>{const rows=[...$('#entryForm').querySelectorAll('[data-purchase-row]')];const items=rows.map(x=>{const i=x.dataset.purchaseRow;return {productId:f.get('purchase_product_'+i),quantity:Number(f.get('purchase_qty_'+i)),unitCost:Number(f.get('purchase_cost_'+i))};});return S.createPurchase({supplierId:f.get('supplierId'),date:f.get('date'),dueDate:f.get('dueDate'),invoiceNumber:f.get('invoiceNumber'),notes:f.get('notes'),items});});
+  }
   if (a === 'new-supplier') {
     modalForm(
       'Tambah supplier',
@@ -724,6 +743,8 @@ document.addEventListener('click', async (e) => {
     toast(syncMessage);
     return;
   }
+  const addPurchaseItemEl=findAttrTarget(e,'data-add-purchase-item');
+  if(addPurchaseItemEl){const wrap=$('#purchaseRows');if(wrap){const products=await S.listProducts();const options=products.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+' ('+esc(x.distributorName||'Supplier')+')</option>').join('');const index=Number(wrap.dataset.nextIndex||1);const html='<div class="sale-line" data-purchase-row="'+index+'"><div class="formgrid">'+selectField('Produk','purchase_product_'+index,options)+field('Jumlah masuk','purchase_qty_'+index,'number',true,'min="1" step="1" value="1"')+field('Harga modal per satuan (Rp)','purchase_cost_'+index,'number',true,'min="0" step="1" value="0"')+'</div></div>';wrap.insertAdjacentHTML('beforeend',html);wrap.dataset.nextIndex=String(index+1);}return;}
   const addSaleItemEl=findAttrTarget(e,'data-add-sale-item');
   if(addSaleItemEl){
     const wrap=$('#saleRows');
