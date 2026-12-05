@@ -15,6 +15,7 @@ const nav = [
   ['dashboard', '⌂', 'Beranda'],
   ['suppliers', '♙', 'Supplier'],
   ['masters', '▦', 'Data'],
+  ['sales', '▣', 'Jual'],
   ['invoices', '▤', 'Tagihan'],
   ['cashflow', '⇄', 'Kas'],
   ['promo', '🎁', 'Promo'],
@@ -142,16 +143,11 @@ function status(i) {
 }
 
 async function data() {
-  const [suppliers, invoices, payments, cashflows, profile, reminderCfg, recipients] = await Promise.all([
-    S.listSuppliers(),
-    S.listInvoices(),
-    S.listPayments(),
-    S.listCashflows(),
-    S.profile(),
-    S.getReminderConfig(),
-    S.listRecipients()
+  const [suppliers, invoices, payments, cashflows, profile, reminderCfg, recipients, sales, customers, products] = await Promise.all([
+    S.listSuppliers(), S.listInvoices(), S.listPayments(), S.listCashflows(), S.profile(),
+    S.getReminderConfig(), S.listRecipients(), S.listSales(), S.listCustomers(), S.listProducts()
   ]);
-  return { suppliers, invoices, payments, cashflows, profile, reminderCfg, recipients };
+  return { suppliers, invoices, payments, cashflows, profile, reminderCfg, recipients, sales, customers, products };
 }
 
 function table(headers, rows, empty = 'Belum ada data.') {
@@ -317,6 +313,19 @@ async function render() {
       '<div class="section card"><div class="section-head"><h2>Produk</h2><button class="btn gold small" data-action="new-master-product">+ Produk</button></div>'+
       '<div class="muted" style="margin-bottom:10px">Setiap produk terhubung dengan satu supplier. Data supplier dikelola pada menu Supplier.</div>'+table(['Nama produk','Supplier','Aksi'],productRows,'Belum ada produk. Tambahkan produk dan hubungkan ke supplier.')+'</div>'+
       '<div class="section notice">Master data ini digunakan bersama fitur Promo Claim yang sudah ada. Modul penjualan dan stok umum akan dibangun pada tahap berikutnya; belum tersedia pada tahap ini.</div>';
+  } else if (page === 'sales') {
+    const saleItems=await S.listSaleItems();
+    const totalSales=d.sales.reduce((n,x)=>n+Number(x.total||0),0);
+    const receivables=d.sales.reduce((n,x)=>n+Math.max(0,Number(x.balance??(x.total-x.paidAmount))||0),0);
+    const todaySales=d.sales.filter(x=>x.date===today()).reduce((n,x)=>n+Number(x.total||0),0);
+    const rows=d.sales.slice().sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt.localeCompare(a.createdAt)).filter(x=>(x.saleNumber+' '+x.customerName).toLocaleLowerCase('id-ID').includes(search.toLocaleLowerCase('id-ID'))).map(x=>{
+      const count=saleItems.filter(i=>i.saleId===x.id).length, balance=Number(x.balance??(x.total-x.paidAmount));
+      return '<tr><td><b>'+esc(x.saleNumber)+'</b><div class="muted">'+esc(formatIndoDate(x.date))+' • '+count+' produk</div></td><td>'+esc(x.customerName)+'</td><td>'+fmt(x.total)+'</td><td>'+fmt(x.paidAmount)+'</td><td class="amount">'+fmt(balance)+'</td><td><span class="badge '+(balance<=0?'paid':x.paidAmount>0?'partial':'overdue')+'">'+(balance<=0?'Lunas':x.paidAmount>0?'Sebagian':'Belum bayar')+'</span></td><td>'+(balance>0?'<button class="btn small" data-pay-sale="'+esc(x.id)+'">Terima bayar</button>':'<span class="muted">Selesai</span>')+'</td></tr>';
+    });
+    content='<div class="welcome"><div><h1>Penjualan</h1><div class="muted">Transaksi pelanggan, stok otomatis, dan piutang penjualan.</div></div><button class="btn gold" data-action="new-sale">+ Penjualan</button></div>'+
+      '<div class="grid">'+stat('Penjualan hari ini',fmt(todaySales),'Nilai transaksi hari ini')+stat('Total penjualan',fmt(totalSales),'Seluruh transaksi')+stat('Piutang pelanggan',fmt(receivables),'Sisa pembayaran pelanggan')+stat('Jumlah transaksi',d.sales.length,'Nota penjualan')+'</div>'+
+      '<div class="section-head"><input class="search" id="search" placeholder="Cari nomor nota atau pelanggan..." value="'+esc(search)+'"></div>'+
+      table(['Nota / Tanggal','Pelanggan','Total','Dibayar','Sisa','Status','Aksi'],rows,'Belum ada penjualan. Catat transaksi pertama.')+'<div class="section notice">Stok berkurang otomatis setelah penjualan berhasil disimpan. Pembayaran masuk tercatat di arus kas. Nota dan laporan dapat dicetak melalui tombol Cetak / PDF.</div>';
   } else if (page === 'suppliers') {
     const rows = d.suppliers
       .filter((x) => x.name.toLowerCase().includes(search.toLowerCase()))
@@ -556,12 +565,22 @@ async function action(a) {
   }
 
   if (a === 'new-master-customer') {
-    modalForm('Tambah pelanggan',field('Nama pelanggan / toko','name','text',true,'maxlength="120" placeholder="Contoh: Toko Sumber Rejeki"'),f=>S.addPromoCustomer(f.get('name')));
+    modalForm('Tambah pelanggan','<div class="formgrid">'+field('Nama pelanggan / toko','name','text',true,'maxlength="120" placeholder="Contoh: Toko Sumber Rejeki"')+field('Nomor HP','phone','tel',false,'placeholder="08..."')+field('Alamat','address','text',false,'maxlength="180"')+field('Catatan','notes','text',false)+'</div>',f=>S.addCustomer(f.get('name'),f.get('phone'),f.get('address'),f.get('notes')));
   }
   if (a === 'new-master-product') {
     const suppliers=await S.listSuppliers();
     if(!suppliers.length){toast('Tambahkan supplier terlebih dahulu');page='suppliers';return render();}
-    modalForm('Tambah produk','<div class="formgrid">'+selectField('Supplier','supplierId',suppliers.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join(''))+field('Nama produk','name','text',true,'maxlength="100" placeholder="Contoh: Le Minerale 600 ml"')+'</div>',f=>S.addPromoProduct(f.get('name'),f.get('supplierId')));
+    modalForm('Tambah produk','<div class="formgrid">'+selectField('Supplier','supplierId',suppliers.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join(''))+field('Nama produk','name','text',true,'maxlength="100" placeholder="Contoh: Le Minerale 600 ml"')+field('Kode produk / SKU','sku','text',false,'maxlength="50"')+selectField('Satuan','unit','<option value="botol">Botol</option><option value="dus">Dus / Karton</option><option value="pak">Pak</option><option value="cup">Cup</option><option value="pcs">Pcs</option>')+field('Stok awal','stock','number',true,'min="0" step="1" value="0"')+field('Harga modal per satuan (Rp)','costPrice','number',true,'min="0" step="1" value="0"')+field('Harga jual per satuan (Rp)','sellPrice','number',true,'min="0" step="1" value="0"')+'</div>',f=>S.addProduct({name:f.get('name'),supplierId:f.get('supplierId'),sku:f.get('sku'),unit:f.get('unit'),stock:f.get('stock'),costPrice:f.get('costPrice'),sellPrice:f.get('sellPrice')}));
+  }
+  if (a === 'new-sale') {
+    const customers=await S.listCustomers(),products=await S.listProducts();
+    const available=products.filter(x=>Number(x.stock||0)>0&&Number(x.sellPrice||0)>0);
+    if(!customers.length){toast('Tambahkan pelanggan terlebih dahulu');page='masters';return render();}
+    if(!available.length){toast('Tambahkan produk dengan stok dan harga jual terlebih dahulu');page='masters';return render();}
+    const opts=available.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+' — stok '+Number(x.stock||0)+' '+esc(x.unit||'pcs')+' — '+fmt(x.sellPrice)+'</option>').join('');
+    const row=(i)=>'<div class="sale-line" data-sale-row="'+i+'"><div class="formgrid">'+selectField('Produk','sale_product_'+i,opts)+field('Jumlah','sale_qty_'+i,'number',true,'min="1" step="1" value="1"')+'</div></div>';
+    const form='<div class="formgrid">'+selectField('Pelanggan','customerId',customers.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join(''))+field('Tanggal penjualan','date','date',true,'value="'+today()+'"')+'</div><div class="section"><b>Barang yang dijual</b><div id="saleRows" data-next-index="1">'+row(0)+'</div><button class="btn light small" type="button" data-add-sale-item>+ Tambah produk</button></div><div class="formgrid section">'+field('Pembayaran diterima sekarang (Rp)','paidAmount','number',true,'min="0" step="1" value="0"')+'<div class="field"><label>Catatan</label><input name="notes" maxlength="250"></div></div><div class="notice">Harga jual dan modal diambil dari database produk. Stok akan berkurang otomatis setelah transaksi berhasil disimpan.</div>';
+    modalForm('Transaksi penjualan',form,f=>{const rows=[...$('#entryForm').querySelectorAll('[data-sale-row]')];const items=rows.map(x=>{const i=x.dataset.saleRow;return {productId:f.get('sale_product_'+i),quantity:Number(f.get('sale_qty_'+i))};});return S.createSale({customerId:f.get('customerId'),date:f.get('date'),paidAmount:f.get('paidAmount'),notes:f.get('notes'),items});});
   }
   if (a === 'new-supplier') {
     modalForm(
@@ -705,6 +724,12 @@ document.addEventListener('click', async (e) => {
     toast(syncMessage);
     return;
   }
+  const addSaleItemEl=findAttrTarget(e,'data-add-sale-item');
+  if(addSaleItemEl){
+    const wrap=$('#saleRows');
+    if(wrap){const products=(await S.listProducts()).filter(x=>Number(x.stock||0)>0&&Number(x.sellPrice||0)>0);const options=products.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+' — stok '+Number(x.stock||0)+' '+esc(x.unit||'pcs')+' — '+fmt(x.sellPrice)+'</option>').join('');const index=Number(wrap.dataset.nextIndex||1);const html='<div class="sale-line" data-sale-row="'+index+'"><div class="formgrid">'+selectField('Produk','sale_product_'+index,options)+field('Jumlah','sale_qty_'+index,'number',true,'min="1" step="1" value="1"')+'</div></div>';wrap.insertAdjacentHTML('beforeend',html);wrap.dataset.nextIndex=String(index+1);}
+    return;
+  }
   const addPromoGoodsEl=findAttrTarget(e,'data-add-promo-goods');
   if(addPromoGoodsEl){
     const wrap=$('#promoGoodsRows');
@@ -760,6 +785,14 @@ document.addEventListener('click', async (e) => {
     );
   }
 
+  const paySaleEl=findAttrTarget(e,'data-pay-sale');
+  if(paySaleEl){
+    const sale=(await S.listSales()).find(x=>x.id===paySaleEl.getAttribute('data-pay-sale'));
+    if(!sale)return toast('Penjualan tidak ditemukan');
+    const remaining=Number(sale.balance??(sale.total-sale.paidAmount));
+    modalForm('Terima pembayaran pelanggan','<div class="notice">Nota: <b>'+esc(sale.saleNumber)+'</b><br>Sisa piutang: <b>'+fmt(remaining)+'</b></div><div class="formgrid" style="margin-top:12px">'+field('Nominal diterima (Rp)','amount','number',true,'min="1" max="'+remaining+'"')+field('Tanggal pembayaran','date','date',true,'value="'+today()+'"')+field('Catatan','note','text',false)+'</div>',f=>S.addSalePayment(sale.id,f.get('amount'),f.get('date'),f.get('note')));
+    return;
+  }
   const dsEl = findAttrTarget(e, 'data-del-supplier');
   const ds = dsEl?.dataset.delSupplier;
   if (ds) {
