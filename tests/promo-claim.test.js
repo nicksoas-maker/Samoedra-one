@@ -595,6 +595,7 @@ assert.equal(csvProduct.stock,25);
 assert.equal(csvProduct.costPrice,2500);
 assert.equal(csvProduct.sellPrice,4000);
 assert.equal(csvProduct.sku,'SKU-CSV-600');
+assert.ok((await S.listStockMovements()).some(x=>x.productId===csvProduct.id&&x.type==='adjustment'&&x.quantity===25&&x.note==='Stok awal dari impor Excel/CSV'),'Impor stok awal harus tercatat dalam riwayat mutasi stok');
 const csvCustomer=(await S.listCustomers()).find(x=>x.name==='Toko CSV Uji');
 assert.equal(csvCustomer.phone,'081299998888');
 assert.equal(csvCustomer.address,'Jalan CSV');
