@@ -440,10 +440,12 @@ export const listPromoEntries=()=>db.all('promoEntries');
 export const listPromoRedemptions=()=>db.all('promoRedemptions');
 export const listPromoCustomers=()=>db.all('promoCustomers');
 export const listCustomers=()=>listPromoCustomers();
-export async function addCustomer(name,phone='',address='',notes=''){
- name=String(name||'').trim();if(!name)throw Error('Nama pelanggan wajib diisi');if(name.length>120)throw Error('Nama pelanggan maksimal 120 karakter');
- const rows=await listCustomers();if(rows.some(x=>String(x.name||'').trim().toLocaleLowerCase('id-ID')===name.toLocaleLowerCase('id-ID')))throw Error('Pelanggan sudah terdaftar');
- const row={id:id(),name,phone:String(phone||'').trim(),address:String(address||'').trim(),notes:String(notes||'').trim(),createdAt:new Date().toISOString()};await db.put('promoCustomers',row);return row;
+export function addCustomer(name,phone='',address='',notes=''){
+ return withSaleMutationLock(async()=>{
+  name=String(name||'').trim();if(!name)throw Error('Nama pelanggan wajib diisi');if(name.length>120)throw Error('Nama pelanggan maksimal 120 karakter');
+  const rows=await listCustomers();if(rows.some(x=>String(x.name||'').trim().toLocaleLowerCase('id-ID')===name.toLocaleLowerCase('id-ID')))throw Error('Pelanggan sudah terdaftar');
+  const row={id:id(),name,phone:String(phone||'').trim(),address:String(address||'').trim(),notes:String(notes||'').trim(),createdAt:new Date().toISOString()};await db.put('promoCustomers',row);return row;
+ });
 }
 export async function updateCustomer(customerId,values){
  const old=(await listCustomers()).find(x=>x.id===customerId);if(!old)throw Error('Pelanggan tidak ditemukan');
@@ -451,14 +453,16 @@ export async function updateCustomer(customerId,values){
  if((await listCustomers()).some(x=>x.id!==customerId&&String(x.name||'').trim().toLocaleLowerCase('id-ID')===name.toLocaleLowerCase('id-ID')))throw Error('Nama pelanggan sudah digunakan');
  const row={...old,name,phone:String(values.phone||'').trim(),address:String(values.address||'').trim(),notes:String(values.notes||'').trim()};await db.put('promoCustomers',row);return row;
 }
-export async function addPromoCustomer(name){
- const clean=String(name||'').trim();
- if(!clean)throw Error('Nama pelanggan wajib diisi');
- if(clean.length>120)throw Error('Nama pelanggan maksimal 120 karakter');
- const old=(await listPromoCustomers()).find(x=>String(x.name||'').trim().toLocaleLowerCase('id-ID')===clean.toLocaleLowerCase('id-ID'));
- if(old)throw Error('Pelanggan sudah terdaftar');
- const row={id:id(),name:clean,createdAt:new Date().toISOString()};
- await db.put('promoCustomers',row);return row;
+export function addPromoCustomer(name){
+ return withSaleMutationLock(async()=>{
+  const clean=String(name||'').trim();
+  if(!clean)throw Error('Nama pelanggan wajib diisi');
+  if(clean.length>120)throw Error('Nama pelanggan maksimal 120 karakter');
+  const old=(await listPromoCustomers()).find(x=>String(x.name||'').trim().toLocaleLowerCase('id-ID')===clean.toLocaleLowerCase('id-ID'));
+  if(old)throw Error('Pelanggan sudah terdaftar');
+  const row={id:id(),name:clean,createdAt:new Date().toISOString()};
+  await db.put('promoCustomers',row);return row;
+ });
 }
 export const listPromoBrands=()=>db.all('promoBrands');
 // Satu master untuk pemasok faktur dan distributor promo. Store lama hanya untuk migrasi/backup.
@@ -515,15 +519,17 @@ export async function adjustProductStock(productId,quantityDelta,note='Penyesuai
  const row={...product,stock:next,updatedAt:new Date().toISOString()};
  await db.putManyAtomic([{store:'promoProducts',row},{store:'stockMovements',row:{id:id(),productId,type:'adjustment',quantity:delta,date:today(),note:String(note||'Penyesuaian stok').trim(),createdAt:new Date().toISOString()}}]);return row;
 }
-export async function addPromoProduct(name,distributorId){
- const clean=String(name||'').trim();
- if(!clean)throw Error('Nama produk wajib diisi');
- const distributor=(await listPromoDistributors()).find(x=>x.id===distributorId);
- if(!distributor)throw Error('Pilih supplier produk');
- const old=(await listPromoProducts()).find(x=>x.distributorId===distributorId&&x.name.toLowerCase()===clean.toLowerCase());
- if(old)throw Error('Produk sudah terdaftar pada distributor ini');
- const row={id:id(),name:clean,distributorId,distributorName:distributor.name,createdAt:new Date().toISOString()};
- await db.put('promoProducts',row);return row;
+export function addPromoProduct(name,distributorId){
+ return withSaleMutationLock(async()=>{
+  const clean=String(name||'').trim();
+  if(!clean)throw Error('Nama produk wajib diisi');
+  const distributor=(await listPromoDistributors()).find(x=>x.id===distributorId);
+  if(!distributor)throw Error('Pilih supplier produk');
+  const old=(await listPromoProducts()).find(x=>x.distributorId===distributorId&&x.name.toLowerCase()===clean.toLowerCase());
+  if(old)throw Error('Produk sudah terdaftar pada supplier ini');
+  const row={id:id(),name:clean,distributorId,distributorName:distributor.name,createdAt:new Date().toISOString()};
+  await db.put('promoProducts',row);return row;
+ });
 }
 async function ensurePromoProduct(name,distributorId){
  const clean=String(name||'').trim();if(!clean)return null;
