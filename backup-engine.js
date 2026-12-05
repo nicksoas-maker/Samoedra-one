@@ -1,17 +1,17 @@
 import * as db from './storage-idb.js';
 const STORES=['meta','suppliers','invoices','invoicePayments','cashflows','promoEntries','promoRedemptions','promoCustomers','promoBrands'];
-export async function exportBackupPayload(){const data=await db.snapshot();return {appName:'SAMOEDRA ONE',version:2,schemaVersion:3,exportedAt:new Date().toISOString(),businessName:data.meta.find(x=>x.key==='businessName')?.value||'BERKAH SAMOEDRA ALAM',data};}
+export async function exportBackupPayload(){const data=await db.snapshot();return {appName:'SAMOEDRA ONE',version:3,schemaVersion:3,exportedAt:new Date().toISOString(),businessName:data.meta.find(x=>x.key==='businessName')?.value||'BERKAH SAMOEDRA ALAM',data};}
 export function validateBackupPayload(raw){if(!raw||raw.appName!=='SAMOEDRA ONE'||![1,2,3].includes(raw.schemaVersion)||!raw.data)throw Error('File backup bukan SAMOEDRA ONE yang kompatibel');const d={};for(const s of STORES){d[s]=Array.isArray(raw.data[s])?raw.data[s]:((raw.schemaVersion<3&&(s==='promoCustomers'||s==='promoBrands'))||(raw.schemaVersion===1&&(s==='promoEntries'||s==='promoRedemptions'))?[]:null);if(!Array.isArray(d[s]))throw Error(`Data ${s} tidak valid`);}const ids={};for(const s of STORES){ids[s]=new Set();for(const x of d[s]){if(!x||typeof x.id!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(x.id)||ids[s].has(x.id))throw Error(`ID ${s} tidak valid atau ganda`);ids[s].add(x.id);}}for(const i of d.invoices){if(!ids.suppliers.has(i.supplierId)||!Number.isSafeInteger(i.total)||i.total<=0||!Number.isSafeInteger(i.paidAmount)||i.paidAmount<0||i.paidAmount>i.total)throw Error('Data faktur tidak konsisten');}for(const p of d.invoicePayments){if(!ids.invoices.has(p.invoiceId)||!Number.isSafeInteger(p.amount)||p.amount<=0)throw Error('Riwayat pembayaran tidak valid');}for(const c of d.cashflows){if(!Number.isSafeInteger(c.amount)||c.amount<=0)throw Error('Arus kas tidak valid');}
 for(const p of d.promoEntries){
  if(typeof p.shop!=='string'||!p.shop.trim()||typeof p.brand!=='string'||!p.brand.trim())throw Error('Asal toko atau merek hadiah promo tidak valid');
  if(typeof p.collectionDate!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(p.collectionDate)||!Number.isFinite(Date.parse(p.collectionDate+'T00:00:00Z'))||new Date(p.collectionDate+'T00:00:00Z').toISOString().slice(0,10)!==p.collectionDate)throw Error('Tanggal hadiah promo di backup tidak valid');
- if(!Number.isSafeInteger(p.cashAmount)||p.cashAmount<0||!Number.isSafeInteger(p.redeemedCash||0)||(p.redeemedCash||0)<0||(p.redeemedCash||0)>p.cashAmount)throw Error('Nominal hadiah promo di backup tidak valid');
+ if((p.customerStatus!==undefined&&!['Belum Tukar','Sudah Tukar'].includes(p.customerStatus))||!Number.isSafeInteger(p.cashAmount)||p.cashAmount<0||!Number.isSafeInteger(p.redeemedCash||0)||(p.redeemedCash||0)<0||(p.redeemedCash||0)>p.cashAmount)throw Error('Nominal hadiah promo di backup tidak valid');
  for(const key of ['items','redeemedItems']){
   if(p[key]!==undefined&&!Array.isArray(p[key]))throw Error('Daftar barang promo di backup tidak valid');
   for(const x of p[key]||[])if(!x||typeof x.name!=='string'||!x.name.trim()||(x.unit!==undefined&&(typeof x.unit!=='string'||!x.unit.trim()))||!Number.isSafeInteger(x.quantity)||x.quantity<=0)throw Error('Jumlah barang promo di backup tidak valid');
  }
- const totals=new Map();for(const x of p.items||[])totals.set(x.name,(totals.get(x.name)||0)+x.quantity);
- const done=new Map();for(const x of p.redeemedItems||[])done.set(x.name,(done.get(x.name)||0)+x.quantity);
+ const totals=new Map();for(const x of p.items||[]){const k=String(x.name).toLowerCase()+'::'+String(x.unit||'pcs').toLowerCase();totals.set(k,(totals.get(k)||0)+x.quantity);}
+ const done=new Map();for(const x of p.redeemedItems||[]){const k=String(x.name).toLowerCase()+'::'+String(x.unit||'pcs').toLowerCase();done.set(k,(done.get(k)||0)+x.quantity);}
  for(const [name,q] of done)if(q>(totals.get(name)||0))throw Error('Jumlah barang yang sudah ditukar melebihi hadiah asal: '+name);
 }
 for(const r of d.promoRedemptions){
