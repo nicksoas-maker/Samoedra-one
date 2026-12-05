@@ -227,7 +227,8 @@ async function runScheduledReminders(env) {
       inv.invoiceNumber || '-',
       formatIndoDate(inv.dueDate),
       formatRupiah(total),
-      formatRupiah(paid),
+      // Pertahankan kontrak template Meta 7 parameter: penyelesaian mencakup pembayaran tunai + kredit supplier.
+      formatRupiah(paid + creditApplied),
       formatRupiah(remaining),
       statusLabel
     ];
