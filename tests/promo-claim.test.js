@@ -538,6 +538,7 @@ await assert.rejects(S.createPurchaseReturn({purchaseId:purchaseResult.purchase.
 const targetInvoice=await S.addInvoice({supplierId:savedDistributor.id,invoiceNumber:'TAGIHAN-TUJUAN-KREDIT-UJI',issueDate:'2026-12-05',dueDate:'2026-12-12',total:7000,notes:'Uji pemakaian kredit supplier'});
 const creditApplication=await S.applySupplierCredit({invoiceId:targetInvoice.id,amount:2000,date:'2026-12-05',note:'Potong tagihan berikutnya'});
 assert.equal(creditApplication.invoice.creditApplied,2000);
+await assert.rejects(S.removeInvoice(targetInvoice.id),/riwayat kredit supplier/,'Faktur yang menerima alokasi kredit tidak boleh dihapus');
 assert.equal((await S.listInvoices()).find(x=>x.id===purchaseResult.invoice.id).supplierCredit,500,'Saldo kredit asal berkurang setelah dialokasikan');
 assert.equal((await S.listInvoices()).find(x=>x.id===targetInvoice.id).creditApplied,2000);
 assert.equal((await S.listSupplierCreditApplications()).reduce((n,x)=>n+x.amount,0),2000);
