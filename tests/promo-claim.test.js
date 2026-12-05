@@ -271,4 +271,13 @@ const allProducts = await S.listPromoProducts();
 assert.ok(allDistributors.length >= 16, 'Master distributor tidak dibatasi dua entri');
 assert.ok(allProducts.length >= 16, 'Master produk tidak dibatasi dua entri');
 
+// Jika IndexedDB tersedia tetapi gagal dibuka, aplikasi tidak boleh diam-diam
+// berpindah ke localStorage kosong karena itu membuat data lama tampak hilang.
+const previousIndexedDB = globalThis.indexedDB;
+globalThis.indexedDB = { open() { throw new Error('Simulated IndexedDB open failure'); } };
+const guardedDb = await import('../storage-idb.js?fail-closed-test');
+await assert.rejects(guardedDb.all('meta'), /tidak dapat dibuka/);
+if (previousIndexedDB === undefined) delete globalThis.indexedDB;
+else globalThis.indexedDB = previousIndexedDB;
+
 console.log('Promo Claim data tests: PASS');
