@@ -400,9 +400,9 @@ const transferCSV = [
   'produk,"Minuman, Rasa ""Madu""","Distributor Impor"'
 ].join('\r\n');
 const transferResult = await transfer.importMasterCSV(transferCSV);
-assert.equal(transferResult.suppliers, 1);
+assert.equal(transferResult.suppliers, 2, 'Supplier dan distributor disimpan sebagai satu master gabungan');
 assert.equal(transferResult.customers, 1);
-assert.equal(transferResult.distributors, 1);
+assert.equal(transferResult.distributors, 2, 'Jumlah distributor mencerminkan master gabungan');
 assert.equal(transferResult.products, 1);
 const importedSupplier = (await S.listSuppliers()).find(x => x.name === 'Supplier Impor, Baru');
 assert.ok(importedSupplier);
