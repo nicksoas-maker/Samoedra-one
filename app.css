@@ -61,3 +61,54 @@
 .bottomnav{background:#062e73;border-top:1px solid #ffffff20;box-shadow:0 -8px 25px #04265b25}.navbtn{color:#c8e5ff}.navbtn span{font-size:18px}.navbtn.active{background:linear-gradient(135deg,#0c8fff,#12bfe2);color:#fff;box-shadow:0 4px 14px #00a8ed50}
 @media(max-width:760px){.wrap{padding:13px 12px 102px}.dash-hero{padding:19px 16px;border-radius:20px}.dash-brand-mark{width:48px;height:48px;flex-basis:48px;font-size:30px;border-radius:16px}.dash-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.dash-stat{min-height:104px;padding:13px}.dash-stat strong{font-size:17px}.dash-lower{grid-template-columns:1fr;gap:10px}.dash-chart{height:164px}.dash-bar-track{height:104px}.dash-shortcuts{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}.dash-shortcuts button{min-height:74px;font-size:9px}.dash-recent-card .table-wrap{overflow-x:auto}.dash-feature-strip{align-items:flex-start;flex-direction:column}.dash-feature-strip button{width:100%}}
 @media(max-width:380px){.dash-hero{padding:17px 13px}.dash-brand-mark{width:42px;height:42px;flex-basis:42px;font-size:26px}.dash-stats{gap:7px}.dash-stat{padding:11px}.dash-stat strong{font-size:15px}.dash-shortcuts{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}.dash-shortcuts button{font-size:8px;min-height:68px}.topbar-meta{display:none}}
+
+
+/* V2.27 — mobile navigation and calm Ocean Blue dashboard */
+@media(max-width:760px){
+  .topbar{padding:10px 13px;min-height:58px;gap:8px}
+  .brand{font-size:16px;letter-spacing:.35px}
+  .brand small{font-size:9px;letter-spacing:.8px}
+  .topbar-tools{gap:6px}
+  .topbar-meta{display:none}
+  .topbar-print{padding:8px 10px;font-size:12px}
+  .wrap{padding:12px 12px 104px}
+  .dash-hero{padding:17px 15px;margin-bottom:17px;border-radius:18px;gap:12px}
+  .dash-brand-mark{width:43px;height:43px;flex-basis:43px;border-radius:14px;font-size:26px}
+  .dash-eyebrow{font-size:8px;letter-spacing:1.5px}
+  .dash-hero h1{font-size:21px;margin:4px 0}
+  .dash-hero p{font-size:11px;line-height:1.4}
+  .dash-hero-actions{gap:7px}
+  .dash-hero-actions .btn{padding:9px 11px;font-size:11px}
+  .dash-section-title{margin:16px 0 9px}
+  .dash-stat{min-height:96px;padding:12px;border-radius:15px}
+  .dash-stat strong{font-size:16px;margin:8px 0 5px}
+  .dash-stat span,.dash-stat small{font-size:9px}
+  .dash-shortcuts button{background:linear-gradient(145deg,#fff,#edf6ff)!important;border-color:#d9e9fb;color:#124b83}
+  .dash-shortcuts button span{color:#087fc1}
+  .bottomnav{justify-content:flex-start;overflow-x:auto;overflow-y:hidden;gap:4px;padding:7px 8px calc(7px + env(safe-area-inset-bottom));scrollbar-width:none;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+  .bottomnav::-webkit-scrollbar{display:none}
+  .navbtn{flex:0 0 62px;width:62px;min-width:62px;max-width:none;min-height:54px;padding:6px 3px;gap:3px;font-size:9px;line-height:1.15;white-space:nowrap}
+  .navbtn span{font-size:18px;line-height:1.1}
+  .navbtn.active{border-radius:12px}
+}
+@media(max-width:420px){
+  .brand small{display:none}
+  .topbar-print span{display:none}
+  .topbar-print{width:36px;height:36px;padding:0;display:grid;place-items:center}
+  .dash-hero{padding:15px 13px}
+  .dash-hero h1{font-size:19px}
+  .dash-stat{min-height:91px;padding:10px}
+  .dash-stat strong{font-size:15px}
+  .navbtn{flex-basis:59px;width:59px;min-width:59px}
+}
+@media(min-width:761px){
+  .bottomnav{justify-content:center;overflow-x:auto}
+  .navbtn{flex:0 0 78px;max-width:100px}
+}
+/* Keep dashboard indicators within one Ocean Blue family; reserve vivid colors for status. */
+.dash-stat-green{background:linear-gradient(145deg,#0b91d1,#0864bd)}
+.dash-stat-orange{background:linear-gradient(145deg,#087fc1,#0752a5)}
+.dash-stat-purple{background:linear-gradient(145deg,#176fc4,#06458f)}
+.dash-stat-cyan{background:linear-gradient(145deg,#11a9d2,#0872b9)}
+.dash-stat-rose{background:linear-gradient(145deg,#0b70b8,#06458f)}
+.shortcut-green,.shortcut-orange,.shortcut-pink,.shortcut-teal,.shortcut-gold,.shortcut-violet,.shortcut-slate{background:linear-gradient(145deg,#fff,#edf6ff)!important}
