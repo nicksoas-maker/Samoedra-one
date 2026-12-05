@@ -1,4 +1,4 @@
-name = "samoedra-one-reminder-worker"
+name = "samoedra-one"
 main = "worker.js"
 compatibility_date = "2025-05-01"
 
@@ -10,10 +10,11 @@ crons = ["0 1 * * *"]
 binding = "REMINDER_KV"
 id = "2d1b53604b46462997e28b4bac176bfe"
 
-# PERINGATAN: namespace preview terpisah belum disediakan.
-# Jangan deploy atau uji sinkronisasi pada lingkungan preview dengan binding ini.
-# Sebelum preview dipakai, buat KV namespace khusus dan isi preview_id berbeda
-# dari id produksi pada binding REMINDER_KV.
+# Preview menggunakan namespace KV terpisah, bukan KV produksi.
+[previews]
+[[previews.kv_namespaces]]
+binding = "REMINDER_KV"
+id = "bd73b04179354b6bae66766b2ce8961c"
 
 # Rahasia / kredensial API WhatsApp Cloud API (Meta) disimpan lewat `wrangler secret put`:
 # - WHATSAPP_TOKEN

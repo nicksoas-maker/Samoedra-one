@@ -1,6 +1,12 @@
 import * as db from './storage-idb.js';
+import { runExclusiveMutation } from './store.js';
 
 const makeId = () => globalThis.crypto?.randomUUID?.() || (Date.now().toString(36) + Math.random().toString(36).slice(2));
+const localDate = () => {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone:'Asia/Jakarta', year:'numeric', month:'2-digit', day:'2-digit' }).formatToParts(new Date());
+  const get = type => parts.find(x => x.type === type)?.value || '';
+  return get('year') + '-' + get('month') + '-' + get('day');
+};
 const clean = value => String(value ?? '').trim();
 const key = value => clean(value).toLocaleLowerCase('id-ID');
 
@@ -37,7 +43,7 @@ function parseCSV(text) {
   if (row.some(x => clean(x))) rows.push(row);
   if (!rows.length) throw new Error('File CSV kosong.');
   const headers = rows.shift().map(x => key(x).replace(/^\uFEFF/, ''));
-  const aliases = { type: 'jenis', name: 'nama' };
+  const aliases = { type: 'jenis', name: 'nama', phone: 'no_hp', address: 'alamat', notes: 'catatan', sku: 'kode_produk', unit: 'satuan', stock: 'stok', cost: 'harga_modal', sell: 'harga_jual' };
   for (let i = 0; i < headers.length; i++) headers[i] = aliases[headers[i]] || headers[i];
   const required = ['jenis', 'nama'];
   if (!required.every(x => headers.includes(x)) || (!headers.includes('supplier') && !headers.includes('distributor'))) throw new Error('Kolom wajib: jenis,nama,supplier. Unduh template dari SAMOEDRA ONE.');
@@ -56,18 +62,18 @@ function csvCell(value) {
 
 export async function exportMasterCSV() {
   const data = await db.snapshot();
-  const rows = [['jenis', 'nama', 'supplier']];
-  for (const x of data.suppliers) rows.push(['supplier', x.name, '']);
-  for (const x of data.promoCustomers) rows.push(['pelanggan', x.name, '']);
-  
+  const rows = [['jenis','nama','supplier','no_hp','alamat','catatan','kode_produk','satuan','stok','harga_modal','harga_jual']];
+  for (const x of data.suppliers) rows.push(['supplier',x.name,'',x.phone||'','',x.notes||'','','','','','']);
+  for (const x of data.promoCustomers) rows.push(['pelanggan',x.name,'',x.phone||'',x.address||'',x.notes||'','','','','','']);
   for (const x of data.promoProducts) {
-    const distributor = data.suppliers.find(d => d.id === x.distributorId) || data.promoDistributors.find(d => d.id === x.distributorId);
-    rows.push(['produk', x.name, distributor?.name || x.distributorName || '']);
+    const supplier = data.suppliers.find(d => d.id === x.distributorId) || data.promoDistributors.find(d => d.id === x.distributorId);
+    rows.push(['produk',x.name,supplier?.name||x.distributorName||'','','','',x.sku||'',x.unit||'pcs',x.stock??0,x.costPrice??0,x.sellPrice??0]);
   }
   return '\uFEFF' + rows.map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }
 
-export async function importMasterCSV(text) {
+export function importMasterCSV(text) {
+  return runExclusiveMutation(async () => {
   const rows = parseCSV(text);
   const data = await db.snapshot();
   const existing = {
@@ -76,21 +82,21 @@ export async function importMasterCSV(text) {
     distributor: new Map([...data.suppliers, ...data.promoDistributors].map(x => [key(x.name), x])),
     produk: new Set(data.promoProducts.map(x => key(x.distributorId) + '::' + key(x.name)))
   };
-  const staged = { suppliers: [], promoCustomers: [], promoProducts: [] };
+  const staged = { suppliers: [], promoCustomers: [], promoProducts: [], stockMovements: [] };
   const normalized = rows.map(r => {
     const type = key(r.jenis).replace('customer', 'pelanggan').replace('product', 'produk');
     if (!['supplier', 'distributor', 'pelanggan', 'produk'].includes(type)) throw new Error('Jenis pada baris ' + r._line + ' tidak dikenal: ' + r.jenis);
     const name = clean(r.nama), distributorName = clean(r.supplier || r.distributor);
     if (!name) throw new Error('Nama pada baris ' + r._line + ' wajib diisi.');
     if (type === 'produk' && !distributorName) throw new Error('Kolom supplier wajib untuk produk pada baris ' + r._line + '.');
-    return { type, name, distributorName, line: r._line };
+    return { type, name, distributorName, phone:clean(r.no_hp), address:clean(r.alamat), notes:clean(r.catatan), sku:clean(r.kode_produk), unit:clean(r.satuan)||'pcs', stock:clean(r.stok)===''?0:Number(r.stok), costPrice:clean(r.harga_modal)===''?0:Number(r.harga_modal), sellPrice:clean(r.harga_jual)===''?0:Number(r.harga_jual), line:r._line };
   });
 
   // Supplier dan distributor adalah satu master; baris lama keduanya digabungkan.
   for (const r of normalized.filter(x => x.type === 'distributor' || x.type === 'supplier')) {
     const k = key(r.name);
     if (existing.distributor.has(k)) continue;
-    const item = { id: makeId(), name: r.name, phone: '', notes: '', createdAt: new Date().toISOString() };
+    const item = { id: makeId(), name: r.name, phone:r.phone, notes:r.notes, createdAt: new Date().toISOString() };
     existing.distributor.set(k, item);
     existing.supplier.add(k);
     staged.suppliers.push(item);
@@ -99,24 +105,29 @@ export async function importMasterCSV(text) {
     if (r.type === 'distributor' || r.type === 'supplier') continue;
     if (r.type === 'pelanggan') {
       const k = key(r.name); if (existing.pelanggan.has(k)) continue;
-      existing.pelanggan.add(k); staged.promoCustomers.push({ id: makeId(), name: r.name, createdAt: new Date().toISOString() });
+      existing.pelanggan.add(k); staged.promoCustomers.push({ id:makeId(),name:r.name,phone:r.phone,address:r.address,notes:r.notes,createdAt:new Date().toISOString() });
     } else if (r.type === 'produk') {
       const distributor = existing.distributor.get(key(r.distributorName));
-      if (!distributor) throw new Error('Distributor "' + r.distributorName + '" untuk produk "' + r.name + '" belum terdaftar (baris ' + r.line + ').');
+      if (!distributor) throw new Error('Supplier "' + r.distributorName + '" untuk produk "' + r.name + '" belum terdaftar (baris ' + r.line + ').');
       const k = key(distributor.id) + '::' + key(r.name); if (existing.produk.has(k)) continue;
       existing.produk.add(k);
-      staged.promoProducts.push({ id: makeId(), name: r.name, distributorId: distributor.id, distributorName: distributor.name, createdAt: new Date().toISOString() });
+      if(!Number.isSafeInteger(r.stock)||r.stock<0||!Number.isSafeInteger(r.costPrice)||r.costPrice<0||!Number.isSafeInteger(r.sellPrice)||r.sellPrice<0)throw new Error('Stok atau harga produk tidak valid pada baris '+r.line+'.');
+      const productId=makeId();
+      staged.promoProducts.push({id:productId,name:r.name,distributorId:distributor.id,distributorName:distributor.name,sku:r.sku,unit:r.unit,stock:r.stock,costPrice:r.costPrice,sellPrice:r.sellPrice,createdAt:new Date().toISOString()});
+      if(r.stock>0)staged.stockMovements.push({id:makeId(),productId,type:'adjustment',quantity:r.stock,date:localDate(),note:'Stok awal dari impor Excel/CSV',createdAt:new Date().toISOString()});
     }
   }
   const records = [];
   for (const [store, items] of Object.entries(staged)) for (const row of items) records.push({ store, row });
   if (records.length) await db.putManyAtomic(records);
+  const masterAdded=staged.suppliers.length+staged.promoCustomers.length+staged.promoProducts.length;
   return {
-    added: Object.values(staged).reduce((n, list) => n + list.length, 0),
+    added: masterAdded,
     suppliers: staged.suppliers.length,
     customers: staged.promoCustomers.length,
     distributors: staged.suppliers.length,
     products: staged.promoProducts.length,
-    skipped: normalized.length - Object.values(staged).reduce((n, list) => n + list.length, 0)
+    skipped: normalized.length - masterAdded
   };
+  });
 }

@@ -62,18 +62,20 @@ export async function init(){
  }
 }
 export const listSuppliers=()=>db.all('suppliers');export const listInvoices=()=>db.all('invoices');export const listPayments=()=>db.all('invoicePayments');export const listCashflows=()=>db.all('cashflows');
-export async function addSupplier(name,phone='',notes=''){
- name=String(name||'').trim();if(!name)throw Error('Nama distributor / supplier wajib diisi');
- if(name.length>120)throw Error('Nama maksimal 120 karakter');
- const old=(await listSuppliers()).find(s=>String(s.name||'').trim().toLocaleLowerCase('id-ID')===name.toLocaleLowerCase('id-ID'));
- if(old)throw Error('Distributor / supplier sudah terdaftar');
- const row={id:id(),name,phone:String(phone||'').trim(),notes:String(notes||'').trim(),createdAt:new Date().toISOString()};
- await db.put('suppliers',row);return row;
+export function addSupplier(name,phone='',notes=''){
+ return withSaleMutationLock(async()=>{
+  name=String(name||'').trim();if(!name)throw Error('Nama supplier wajib diisi');
+  if(name.length>120)throw Error('Nama maksimal 120 karakter');
+  const old=(await listSuppliers()).find(s=>String(s.name||'').trim().toLocaleLowerCase('id-ID')===name.toLocaleLowerCase('id-ID'));
+  if(old)throw Error('Supplier sudah terdaftar');
+  const row={id:id(),name,phone:String(phone||'').trim(),notes:String(notes||'').trim(),createdAt:new Date().toISOString()};
+  await db.put('suppliers',row);return row;
+ });
 }
-export async function addInvoice(v){const suppliers=await listSuppliers();if(!suppliers.some(s=>s.id===v.supplierId))throw Error('Pilih supplier');if(!validIsoDate(v.issueDate)||!validIsoDate(v.dueDate))throw Error('Tanggal faktur atau jatuh tempo tidak valid');if(v.dueDate<v.issueDate)throw Error('Tanggal jatuh tempo tidak boleh sebelum tanggal faktur');const rawNum=(v.invoiceNumber||'').trim();const number=rawNum||`TAG-${Date.now().toString(36).toUpperCase()}`;if(rawNum&&(await listInvoices()).some(x=>x.supplierId===v.supplierId&&x.invoiceNumber.toLowerCase()===number.toLowerCase()))throw Error('Nomor faktur sudah ada untuk supplier ini');const total=Number(v.total);if(!Number.isSafeInteger(total)||total<=0||total>100000000000)throw Error('Nominal faktur tidak valid');const row={id:id(),supplierId:v.supplierId,invoiceNumber:number,issueDate:v.issueDate,dueDate:v.dueDate,total,paidAmount:0,status:'unpaid',notes:v.notes||'',createdAt:new Date().toISOString()};await db.put('invoices',row);return row;}
+export function addInvoice(v){return withSaleMutationLock(async()=>{const suppliers=await listSuppliers();if(!suppliers.some(s=>s.id===v.supplierId))throw Error('Pilih supplier');if(!validIsoDate(v.issueDate)||!validIsoDate(v.dueDate))throw Error('Tanggal faktur atau jatuh tempo tidak valid');if(v.dueDate<v.issueDate)throw Error('Tanggal jatuh tempo tidak boleh sebelum tanggal faktur');const rawNum=String(v.invoiceNumber||'').trim();const number=rawNum||`TAG-${Date.now().toString(36).toUpperCase()}`;if(rawNum&&(await listInvoices()).some(x=>x.supplierId===v.supplierId&&String(x.invoiceNumber||'').toLowerCase()===number.toLowerCase()))throw Error('Nomor faktur sudah ada untuk supplier ini');const total=Number(v.total);if(!Number.isSafeInteger(total)||total<=0||total>100000000000)throw Error('Nominal faktur tidak valid');const row={id:id(),supplierId:v.supplierId,invoiceNumber:number,issueDate:v.issueDate,dueDate:v.dueDate,total,paidAmount:0,status:'unpaid',notes:String(v.notes||'').trim(),createdAt:new Date().toISOString()};await db.put('invoices',row);return row;});}
 async function addPaymentUnlocked(invoiceId,amount,date=today(),note=''){
  const n=Number(amount);
- if(!Number.isSafeInteger(n)||n<=0)throw Error('Nominal pembayaran tidak valid');
+ if(!Number.isSafeInteger(n)||n<=0)throw Error('Nominal pembayaran tidak valid');if(!validIsoDate(date))throw Error('Tanggal pembayaran tidak valid');
  const p={id:id(),invoiceId,amount:n,paymentDate:date,note,createdAt:new Date().toISOString(),voided:false};
  const c={id:id(),type:'expense',category:'Pembayaran supplier',description:'Pembayaran faktur',amount:n,date,referenceType:'invoice_payment',referenceId:p.id};
  p.cashflowId=c.id;
@@ -81,9 +83,9 @@ async function addPaymentUnlocked(invoiceId,amount,date=today(),note=''){
  if(!database){
   const inv=(await listInvoices()).find(x=>x.id===invoiceId);
   if(!inv)throw Error('Faktur tidak ditemukan');
-  if(n>inv.total-inv.paidAmount)throw Error('Pembayaran melebihi sisa tagihan');
+  if(n>inv.total-Number(inv.returnedAmount||0)-inv.paidAmount-Number(inv.creditApplied||0))throw Error('Pembayaran melebihi sisa tagihan setelah retur');
   c.description=`Pembayaran ${inv.invoiceNumber}`;
-  const next={...inv,paidAmount:inv.paidAmount+n,status:inv.paidAmount+n>=inv.total?'paid':'partial'};
+  const next={...inv,paidAmount:inv.paidAmount+n,status:inv.paidAmount+n+Number(inv.creditApplied||0)>=inv.total-Number(inv.returnedAmount||0)?'paid':'partial'};
   await db.putManyAtomic([{store:'invoices',row:next},{store:'invoicePayments',row:p},{store:'cashflows',row:c}]);
   return p;
  }
@@ -94,10 +96,10 @@ async function addPaymentUnlocked(invoiceId,amount,date=today(),note=''){
    request.onsuccess=()=>{
     const inv=request.result;
     if(!inv){try{tx.abort();}catch(_){}reject(Error('Faktur tidak ditemukan'));return;}
-    if(n>inv.total-inv.paidAmount){try{tx.abort();}catch(_){}reject(Error('Pembayaran melebihi sisa tagihan'));return;}
+    if(n>inv.total-Number(inv.returnedAmount||0)-inv.paidAmount-Number(inv.creditApplied||0)){try{tx.abort();}catch(_){}reject(Error('Pembayaran melebihi sisa tagihan setelah retur'));return;}
     c.description=`Pembayaran ${inv.invoiceNumber}`;
     const paid=inv.paidAmount+n;
-    tx.objectStore('invoices').put({...inv,paidAmount:paid,status:paid>=inv.total?'paid':'partial'});
+    tx.objectStore('invoices').put({...inv,paidAmount:paid,status:paid+Number(inv.creditApplied||0)>=inv.total-Number(inv.returnedAmount||0)?'paid':'partial'});
     tx.objectStore('invoicePayments').put(p);
     tx.objectStore('cashflows').put(c);
    };
@@ -108,24 +110,30 @@ async function addPaymentUnlocked(invoiceId,amount,date=today(),note=''){
   }catch(err){reject(err);}
  });
 }
-let paymentMutationQueue=Promise.resolve();
 function withPaymentMutationLock(task){
- if(typeof navigator!=='undefined'&&navigator.locks&&typeof navigator.locks.request==='function')
-  return navigator.locks.request('samoedra-one-invoice-payment',{mode:'exclusive'},task);
- const result=paymentMutationQueue.then(task,task);
- paymentMutationQueue=result.catch(()=>{});
- return result;
+ return withSaleMutationLock(task);
 }
 export function addPayment(invoiceId,amount,date=today(),note=''){
  return withPaymentMutationLock(()=>addPaymentUnlocked(invoiceId,amount,date,note));
 }
-export async function addCashflow(type,category,description,amount,date){const n=Number(amount);if(!Number.isSafeInteger(n)||n<=0)throw Error('Nominal tidak valid');const row={id:id(),type,category,description,amount:n,date,referenceType:'manual',referenceId:null};await db.put('cashflows',row);return row;}
-export async function removeSupplier(sid){
- if((await listInvoices()).some(i=>i.supplierId===sid))throw Error('Distributor / supplier memiliki faktur dan tidak dapat dihapus');
- if((await listPromoProducts()).some(p=>p.distributorId===sid)||(await listPromoEntries()).some(e=>e.distributorId===sid))throw Error('Distributor / supplier masih terhubung dengan produk atau riwayat Promo Claim dan tidak dapat dihapus');
- await db.remove('suppliers',sid);
+export async function addCashflow(type,category,description,amount,date=today()){const n=Number(amount),kind=String(type||'');if(!['income','expense'].includes(kind))throw Error('Jenis arus kas tidak valid');if(!validIsoDate(date))throw Error('Tanggal arus kas tidak valid');if(!String(category||'').trim())throw Error('Kategori arus kas wajib diisi');if(!String(description||'').trim())throw Error('Keterangan arus kas wajib diisi');if(!Number.isSafeInteger(n)||n<=0)throw Error('Nominal tidak valid');const row={id:id(),type:kind,category:String(category).trim(),description:String(description).trim(),amount:n,date,referenceType:'manual',referenceId:null};await db.put('cashflows',row);return row;}
+export function removeSupplier(sid){
+ return withSaleMutationLock(async()=>{
+  if((await listInvoices()).some(i=>i.supplierId===sid))throw Error('Supplier masih memiliki faktur dan tidak dapat dihapus');
+  const [products,entries,redemptions]=await Promise.all([listPromoProducts(),listPromoEntries(),listPromoRedemptions()]);
+  if(products.some(p=>p.distributorId===sid)||entries.some(e=>e.distributorId===sid)||redemptions.some(r=>r.distributorId===sid))throw Error('Supplier masih terhubung dengan produk atau riwayat Promo Claim dan tidak dapat dihapus');
+  await db.remove('suppliers',sid);
+ });
 }
-export async function removeInvoice(iid){if((await listPayments()).some(p=>p.invoiceId===iid))throw Error('Faktur memiliki riwayat pembayaran, termasuk yang dibatalkan, sehingga tidak dapat dihapus agar jejak transaksi tetap utuh');await db.remove('invoices',iid);}
+export function removeInvoice(iid){
+ return withSaleMutationLock(async()=>{
+  const [payments,purchases,returns,applications,settlements]=await Promise.all([listPayments(),listPurchases(),listPurchaseReturns(),listSupplierCreditApplications(),listSupplierCreditSettlements()]);
+  if(payments.some(p=>p.invoiceId===iid))throw Error('Faktur memiliki riwayat pembayaran, termasuk yang dibatalkan, sehingga tidak dapat dihapus agar jejak transaksi tetap utuh');
+  if(purchases.some(p=>p.invoiceId===iid)||returns.some(r=>r.invoiceId===iid))throw Error('Faktur sudah terhubung dengan transaksi pembelian atau retur dan tidak dapat dihapus');
+  if(applications.some(a=>a.targetInvoiceId===iid)||settlements.some(x=>x.invoiceId===iid))throw Error('Faktur memiliki riwayat kredit supplier dan tidak dapat dihapus');
+  await db.remove('invoices',iid);
+ });
+}
 export async function profile(){return (await db.all('meta')).find(x=>x.key==='businessName')?.value||'BERKAH SAMOEDRA ALAM';}
 export async function saveProfile(name){if(!name.trim())throw Error('Nama usaha wajib diisi');await db.put('meta',{id:'profile',key:'businessName',value:name.trim()});}
 export async function importData(data){return db.replaceAllAtomic(data);}
@@ -160,6 +168,241 @@ export async function getReminderConfig(){
   }, row?.value||{});
 }
 
+export const listPurchases=()=>db.all('purchases');
+export const listPurchaseItems=()=>db.all('purchaseItems');
+async function createPurchaseUnlocked(values){
+ const supplier=(await listSuppliers()).find(x=>x.id===values.supplierId);if(!supplier)throw Error('Pilih supplier');
+ const date=values.date||today(),dueDate=values.dueDate||date;if(!validIsoDate(date)||!validIsoDate(dueDate)||dueDate<date)throw Error('Tanggal pembelian atau jatuh tempo tidak valid');
+ if(!Array.isArray(values.items)||!values.items.length)throw Error('Tambahkan minimal satu produk');
+ const products=await listProducts(),items=[],writes=[],seen=new Map();let total=0;
+ for(const raw of values.items){const product=products.find(x=>x.id===raw.productId&&x.distributorId===supplier.id);if(!product)throw Error('Produk tidak terdaftar pada supplier yang dipilih');const quantity=Number(raw.quantity),unitCost=Number(raw.unitCost);if(!Number.isSafeInteger(quantity)||quantity<=0)throw Error('Jumlah pembelian harus bilangan bulat lebih dari nol');if(!Number.isSafeInteger(unitCost)||unitCost<0)throw Error('Harga modal tidak valid');const lineTotal=quantity*unitCost;if(!Number.isSafeInteger(lineTotal))throw Error('Nilai pembelian terlalu besar');total+=lineTotal;seen.set(product.id,(seen.get(product.id)||0)+quantity);items.push({id:id(),productId:product.id,productName:product.name,quantity,unit:product.unit||'pcs',unitCost,lineTotal});}
+ if(!Number.isSafeInteger(total)||total<=0)throw Error('Total pembelian harus lebih dari nol');
+ const invoiceNumber=String(values.invoiceNumber||'').trim();if(invoiceNumber&&(await listInvoices()).some(x=>x.supplierId===supplier.id&&String(x.invoiceNumber||'').toLowerCase()===invoiceNumber.toLowerCase()))throw Error('Nomor faktur sudah terdaftar pada supplier ini');
+ const purchaseId=id(),purchaseNumber='PO-'+date.replace(/-/g,'')+'-'+purchaseId.slice(0,6).toUpperCase(),invoiceId=id();
+ const purchase={id:purchaseId,purchaseNumber,supplierId:supplier.id,supplierName:supplier.name,date,dueDate,total,invoiceNumber,invoiceId,notes:String(values.notes||'').trim(),createdAt:new Date().toISOString()};
+ const invoice={id:invoiceId,supplierId:supplier.id,invoiceNumber:invoiceNumber||purchaseNumber,issueDate:date,dueDate,total,paidAmount:0,status:'unpaid',notes:'Pembelian '+purchaseNumber+(values.notes?' • '+String(values.notes).trim():''),purchaseId,createdAt:new Date().toISOString()};
+ writes.push({store:'purchases',row:purchase},{store:'invoices',row:invoice});
+ for(const item of items)writes.push({store:'purchaseItems',row:{...item,purchaseId}});
+ for(const [productId,quantity] of seen){const product=products.find(x=>x.id===productId),oldStock=Number(product.stock||0),oldCost=Number(product.costPrice||0),addedCost=items.filter(x=>x.productId===productId).reduce((n,x)=>n+x.lineTotal,0),newStock=oldStock+quantity,weightedCost=newStock>0?Math.round((oldStock*oldCost+addedCost)/newStock):oldCost;if(!Number.isSafeInteger(newStock)||!Number.isSafeInteger(weightedCost))throw Error('Perhitungan stok atau modal tidak valid');writes.push({store:'promoProducts',row:{...product,stock:newStock,costPrice:weightedCost,updatedAt:new Date().toISOString()}});writes.push({store:'stockMovements',row:{id:id(),productId,type:'purchase',quantity,date,note:'Pembelian '+purchaseNumber,referenceId:purchaseId,createdAt:new Date().toISOString()}});}
+ await db.putManyAtomic(writes);return {purchase,invoice};
+}
+export function createPurchase(values){return withSaleMutationLock(()=>createPurchaseUnlocked(values));}
+export const listPurchaseReturns=()=>db.all('purchaseReturns');
+export const listPurchaseReturnItems=()=>db.all('purchaseReturnItems');
+async function createPurchaseReturnUnlocked(values){
+ const purchase=(await listPurchases()).find(x=>x.id===values.purchaseId);if(!purchase)throw Error('Transaksi pembelian tidak ditemukan');
+ const date=values.date||today();if(!validIsoDate(date)||date<purchase.date)throw Error('Tanggal retur pembelian tidak valid');
+ if(!Array.isArray(values.items)||!values.items.length)throw Error('Pilih minimal satu barang yang dikembalikan');
+ const [allItems,allReturns,allReturnItems,products,invoices,applications]=await Promise.all([listPurchaseItems(),listPurchaseReturns(),listPurchaseReturnItems(),listProducts(),listInvoices(),listSupplierCreditApplications()]);
+ const original=allItems.filter(x=>x.purchaseId===purchase.id);if(!original.length)throw Error('Rincian pembelian tidak ditemukan');
+ const already=allReturnItems.filter(x=>allReturns.some(r=>r.id===x.returnId&&r.purchaseId===purchase.id));
+ const requested=[],stockWrites=[],movementWrites=[],requestedByItem=new Map(),stockDeducted=new Map();let returnTotal=0;
+ for(const raw of values.items){
+  const item=original.find(x=>x.id===raw.purchaseItemId);if(!item)throw Error('Barang retur tidak cocok dengan transaksi pembelian');
+  const returned=already.filter(x=>x.purchaseItemId===item.id).reduce((n,x)=>n+Number(x.quantity||0),0),prior=requestedByItem.get(item.id)||0,quantity=Number(raw.quantity);
+  if(!Number.isSafeInteger(quantity)||quantity<=0||quantity+prior>Number(item.quantity)-returned)throw Error('Jumlah retur melebihi sisa barang yang dibeli');
+  const lineTotal=quantity*Number(item.unitCost||0);if(!Number.isSafeInteger(lineTotal)||lineTotal<0)throw Error('Nilai retur tidak valid');
+  requestedByItem.set(item.id,prior+quantity);returnTotal+=lineTotal;
+  requested.push({id:id(),purchaseItemId:item.id,productId:item.productId,productName:item.productName,quantity,unit:item.unit||'pcs',unitCost:item.unitCost,lineTotal});
+  const product=products.find(p=>p.id===item.productId);if(!product)throw Error('Produk retur tidak ditemukan di master produk');
+  const alreadyDeducted=stockDeducted.get(product.id)||0,next=Number(product.stock||0)-alreadyDeducted-quantity;if(!Number.isSafeInteger(next)||next<0)throw Error('Stok tidak cukup untuk mengembalikan barang ini');
+  stockDeducted.set(product.id,alreadyDeducted+quantity);
+  const existing=stockWrites.find(w=>w.row.id===product.id);
+  if(existing)existing.row.stock=next;else stockWrites.push({store:'promoProducts',row:{...product,stock:next,updatedAt:new Date().toISOString()}});
+  movementWrites.push({store:'stockMovements',row:{id:id(),productId:item.productId,type:'purchase_return',quantity:-quantity,date,note:'Retur pembelian '+purchase.purchaseNumber,referenceId:purchase.id,createdAt:new Date().toISOString()}});
+ }
+ if(!Number.isSafeInteger(returnTotal)||returnTotal<0||returnTotal>Number(purchase.total)-Number(purchase.returnedAmount||0))throw Error('Nilai retur melebihi sisa nilai pembelian');
+ const invoice=invoices.find(x=>x.id===purchase.invoiceId);if(!invoice)throw Error('Tagihan supplier dari pembelian tidak ditemukan');
+ const oldReturned=Number(purchase.returnedAmount||0),newReturned=oldReturned+returnTotal;
+ const invoiceReturned=Number(invoice.returnedAmount||0)+returnTotal;
+ if(invoiceReturned>Number(invoice.total))throw Error('Nilai retur melebihi nilai faktur supplier');
+ const oldCreditApplied=Number(invoice.creditApplied||0);
+ const oldGrossCredit=Math.max(0,Number(invoice.paidAmount||0)+oldCreditApplied-(Number(invoice.total)-Number(invoice.returnedAmount||0)));
+ let creditToReverse=Math.min(returnTotal,oldCreditApplied);
+ const applicationWrites=[],sourceInvoiceUpdates=new Map();
+ for(const application of applications.filter(x=>x.targetInvoiceId===invoice.id).sort((x,y)=>String(y.date).localeCompare(String(x.date))||String(y.createdAt).localeCompare(String(x.createdAt)))){
+  const available=Math.max(0,Number(application.amount||0)-Number(application.reversedAmount||0)),take=Math.min(available,creditToReverse);
+  if(take<=0)continue;
+  applicationWrites.push({store:'supplierCreditApplications',row:{...application,reversedAmount:Number(application.reversedAmount||0)+take,updatedAt:new Date().toISOString()}});
+  const source=invoices.find(x=>x.id===application.sourceInvoiceId)||invoices.find(x=>x.id===allReturns.find(r=>r.id===application.purchaseReturnId)?.invoiceId);
+  if(!source)throw Error('Faktur asal kredit untuk pembalikan retur tidak ditemukan');
+  const updated=sourceInvoiceUpdates.get(source.id)||{...source};
+  updated.supplierCredit=Number(updated.supplierCredit||0)+take;
+  sourceInvoiceUpdates.set(source.id,updated);
+  creditToReverse-=take;
+  if(creditToReverse===0)break;
+ }
+ if(creditToReverse>0)throw Error('Riwayat kredit supplier tidak cukup untuk membalik pembayaran faktur ini');
+ const creditApplied=oldCreditApplied-Math.min(returnTotal,oldCreditApplied);
+ const grossCredit=Math.max(0,Number(invoice.paidAmount||0)+creditApplied-(Number(invoice.total)-invoiceReturned));
+ const supplierCreditAdded=Math.max(0,grossCredit-oldGrossCredit);
+ let supplierCredit=Math.max(0,Number(invoice.supplierCredit||0)+supplierCreditAdded);
+ const nextPurchase={...purchase,returnedAmount:newReturned,updatedAt:new Date().toISOString()};
+ const nextInvoice={...invoice,returnedAmount:invoiceReturned,creditApplied,supplierCredit,status:Number(invoice.paidAmount||0)+creditApplied>=Number(invoice.total)-invoiceReturned?'paid':Number(invoice.paidAmount||0)>0||creditApplied>0?'partial':'unpaid',updatedAt:new Date().toISOString()};
+ const sourceUpdate=sourceInvoiceUpdates.get(invoice.id);
+ if(sourceUpdate){supplierCredit=Number(sourceUpdate.supplierCredit||0)+supplierCreditAdded;nextInvoice.supplierCredit=supplierCredit;sourceInvoiceUpdates.delete(invoice.id);}
+ const returnId=id(),returnNumber='RB-'+date.replace(/-/g,'')+'-'+returnId.slice(0,6).toUpperCase();
+ const ret={id:returnId,returnNumber,purchaseId:purchase.id,purchaseNumber:purchase.purchaseNumber,supplierId:purchase.supplierId,supplierName:purchase.supplierName,invoiceId:invoice.id,date,total:returnTotal,notes:String(values.notes||'').trim(),supplierCredit:grossCredit,supplierCreditAdded,createdAt:new Date().toISOString()};
+ await db.putManyAtomic([{store:'purchases',row:nextPurchase},{store:'invoices',row:nextInvoice},{store:'purchaseReturns',row:ret},...applicationWrites,...[...sourceInvoiceUpdates.values()].map(row=>({store:'invoices',row})),...requested.map(row=>({store:'purchaseReturnItems',row:{...row,returnId}})),...stockWrites,...movementWrites]);
+ return {return:ret,purchase:nextPurchase,invoice:nextInvoice,items:requested};
+}
+export function createPurchaseReturn(values){return withSaleMutationLock(()=>createPurchaseReturnUnlocked(values));}
+export const listSupplierCreditApplications=()=>db.all('supplierCreditApplications');
+function creditAddedForReturn(ret,allReturns){
+ if(Number.isSafeInteger(ret.supplierCreditAdded))return ret.supplierCreditAdded;
+ const ordered=allReturns.filter(x=>x.invoiceId===ret.invoiceId).sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.createdAt).localeCompare(String(b.createdAt)));
+ let previous=0;
+ for(const row of ordered){const current=Number(row.supplierCredit||0),added=Math.max(0,current-previous);if(row.id===ret.id)return added;previous=Math.max(previous,current);}
+ return 0;
+}
+async function applySupplierCreditUnlocked(values){
+ const target=(await listInvoices()).find(x=>x.id===values.invoiceId);if(!target)throw Error('Faktur tujuan tidak ditemukan');
+ const date=values.date||today();if(!validIsoDate(date))throw Error('Tanggal penggunaan kredit tidak valid');
+ const amount=Number(values.amount);if(!Number.isSafeInteger(amount)||amount<=0)throw Error('Nominal kredit tidak valid');
+ const [returns,applications,settlements,invoices]=await Promise.all([listPurchaseReturns(),listSupplierCreditApplications(),listSupplierCreditSettlements(),listInvoices()]);
+ const open=Number(target.total)-Number(target.returnedAmount||0)-Number(target.paidAmount||0)-Number(target.creditApplied||0);
+ if(amount>open)throw Error('Penggunaan kredit melebihi sisa tagihan tujuan');
+ const credits=returns.filter(r=>r.supplierId===target.supplierId).sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.createdAt).localeCompare(String(b.createdAt)));
+ const allocations=[];let remaining=amount;
+ for(const ret of credits){
+  const used=applications.filter(x=>x.purchaseReturnId===ret.id).reduce((n,x)=>n+Math.max(0,Number(x.amount||0)-Number(x.reversedAmount||0)),0)+settlements.filter(x=>x.purchaseReturnId===ret.id).reduce((n,x)=>n+Number(x.amount||0),0);
+  const available=Math.max(0,creditAddedForReturn(ret,returns)-used);
+  const take=Math.min(available,remaining);if(take>0){allocations.push({ret,amount:take});remaining-=take;}if(remaining===0)break;
+ }
+ if(remaining>0)throw Error('Saldo kredit supplier tidak mencukupi');
+ const writes=[],sourceUpdates=new Map();
+ for(const allocation of allocations){
+  const source=invoices.find(x=>x.id===allocation.ret.invoiceId);if(!source)throw Error('Faktur asal kredit supplier tidak ditemukan');
+  const current=sourceUpdates.get(source.id)||{...source};
+  current.supplierCredit=Math.max(0,Number(current.supplierCredit||0)-allocation.amount);
+  sourceUpdates.set(source.id,current);
+  writes.push({store:'supplierCreditApplications',row:{id:id(),purchaseReturnId:allocation.ret.id,targetInvoiceId:target.id,supplierId:target.supplierId,amount:allocation.amount,date,note:String(values.note||'').trim(),createdAt:new Date().toISOString()}});
+ }
+ const nextTarget={...target,creditApplied:Number(target.creditApplied||0)+amount,status:Number(target.paidAmount||0)+Number(target.creditApplied||0)+amount>=Number(target.total)-Number(target.returnedAmount||0)?'paid':'partial',updatedAt:new Date().toISOString()};
+ writes.push({store:'invoices',row:nextTarget});
+ for(const row of sourceUpdates.values())writes.push({store:'invoices',row});
+ await db.putManyAtomic(writes);
+ return {invoice:nextTarget,applications:writes.filter(x=>x.store==='supplierCreditApplications').map(x=>x.row)};
+}
+export function applySupplierCredit(values){return withPaymentMutationLock(()=>applySupplierCreditUnlocked(values));}
+export const listSupplierCreditSettlements=()=>db.all('supplierCreditSettlements');
+async function settleSupplierCreditUnlocked(values){
+ const source=(await listInvoices()).find(x=>x.id===values.invoiceId);if(!source)throw Error('Faktur asal kredit tidak ditemukan');
+ const date=values.date||today();if(!validIsoDate(date))throw Error('Tanggal pengembalian uang supplier tidak valid');
+ const amount=Number(values.amount);if(!Number.isSafeInteger(amount)||amount<=0)throw Error('Nominal pengembalian uang tidak valid');
+ const [returns,applications,settlements,invoices]=await Promise.all([listPurchaseReturns(),listSupplierCreditApplications(),listSupplierCreditSettlements(),listInvoices()]);
+ const eligible=returns.filter(r=>r.invoiceId===source.id).sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.createdAt).localeCompare(String(b.createdAt)));
+ const allocations=[];let remaining=amount;
+ for(const ret of eligible){
+  const used=applications.filter(x=>x.purchaseReturnId===ret.id).reduce((n,x)=>n+Math.max(0,Number(x.amount||0)-Number(x.reversedAmount||0)),0)+settlements.filter(x=>x.purchaseReturnId===ret.id).reduce((n,x)=>n+Number(x.amount||0),0);
+  const available=Math.max(0,creditAddedForReturn(ret,returns)-used),take=Math.min(available,remaining);
+  if(take>0){allocations.push({ret,amount:take});remaining-=take;}if(remaining===0)break;
+ }
+ if(remaining>0||amount>Number(source.supplierCredit||0))throw Error('Nominal melebihi saldo kredit supplier yang tersedia');
+ const writes=[],created=[];
+ for(const allocation of allocations){
+  const settlementId=id(),cashflowId=id();
+  const settlement={id:settlementId,purchaseReturnId:allocation.ret.id,invoiceId:source.id,supplierId:source.supplierId,amount:allocation.amount,date,cashflowId,note:String(values.note||'').trim(),createdAt:new Date().toISOString()};
+  const cashflow={id:cashflowId,type:'income',category:'Pengembalian uang supplier',description:'Pengembalian kredit supplier '+source.invoiceNumber,amount:allocation.amount,date,referenceType:'supplier_credit_settlement',referenceId:settlementId};
+  writes.push({store:'supplierCreditSettlements',row:settlement},{store:'cashflows',row:cashflow});created.push(settlement);
+ }
+ const nextSource={...source,supplierCredit:Number(source.supplierCredit||0)-amount,updatedAt:new Date().toISOString()};
+ writes.push({store:'invoices',row:nextSource});
+ await db.putManyAtomic(writes);
+ return {invoice:nextSource,settlements:created};
+}
+export function settleSupplierCredit(values){return withPaymentMutationLock(()=>settleSupplierCreditUnlocked(values));}
+export const listSales=()=>db.all('sales');
+export const listSaleItems=()=>db.all('saleItems');
+export const listSalePayments=()=>db.all('salePayments');
+export const listStockMovements=()=>db.all('stockMovements');
+async function adjustStockUnlocked(values){
+ const product=(await listProducts()).find(x=>x.id===values.productId);if(!product)throw Error('Produk tidak ditemukan');
+ const quantity=Number(values.quantity);if(!Number.isSafeInteger(quantity)||quantity===0)throw Error('Jumlah penyesuaian harus bilangan bulat dan tidak boleh nol');
+ const date=values.date||today();if(!validIsoDate(date))throw Error('Tanggal penyesuaian tidak valid');
+ const current=Number(product.stock||0),next=current+quantity;if(!Number.isSafeInteger(next)||next<0)throw Error('Stok akhir tidak boleh kurang dari nol');
+ const note=String(values.note||'').trim();if(!note)throw Error('Alasan penyesuaian wajib diisi');
+ const movement={id:id(),productId:product.id,type:'adjustment',quantity,date,note,createdAt:new Date().toISOString()};
+ await db.putManyAtomic([{store:'promoProducts',row:{...product,stock:next,updatedAt:new Date().toISOString()}},{store:'stockMovements',row:movement}]);
+ return {product:{...product,stock:next},movement};
+}
+export function adjustStock(values){return withSaleMutationLock(()=>adjustStockUnlocked(values));}
+let saleMutationQueue=Promise.resolve();
+function withSaleMutationLock(task){if(typeof navigator!=='undefined'&&navigator.locks&&typeof navigator.locks.request==='function')return navigator.locks.request('samoedra-one-sales-stock',{mode:'exclusive'},task);const result=saleMutationQueue.then(task,task);saleMutationQueue=result.catch(()=>{});return result;}
+export function runExclusiveMutation(task){return withSaleMutationLock(task);}
+async function createSaleUnlocked(values){
+ const customer=(await listCustomers()).find(x=>x.id===values.customerId);if(!customer)throw Error('Pilih pelanggan');
+ const date=values.date||today();if(!validIsoDate(date))throw Error('Tanggal penjualan tidak valid');
+ if(!Array.isArray(values.items)||!values.items.length)throw Error('Tambahkan minimal satu produk');
+ const products=await listProducts(),items=[],writes=[],seen=new Map();let total=0,costTotal=0;
+ for(const raw of values.items){
+  const product=products.find(x=>x.id===raw.productId);if(!product)throw Error('Produk tidak ditemukan');
+  const quantity=Number(raw.quantity);if(!Number.isSafeInteger(quantity)||quantity<=0)throw Error('Jumlah produk harus bilangan bulat lebih dari nol');
+  const current=seen.get(product.id)||0;seen.set(product.id,current+quantity);
+  const unitPrice=raw.unitPrice===undefined?Number(product.sellPrice||0):Number(raw.unitPrice);if(!Number.isSafeInteger(unitPrice)||unitPrice<0)throw Error('Harga jual tidak valid');
+  const costPrice=Number(product.costPrice||0),lineTotal=quantity*unitPrice,lineCost=quantity*costPrice;if(!Number.isSafeInteger(lineTotal)||!Number.isSafeInteger(lineCost))throw Error('Nilai transaksi terlalu besar');
+  total+=lineTotal;costTotal+=lineCost;items.push({id:id(),productId:product.id,productName:product.name,supplierId:product.distributorId,supplierName:product.distributorName||'',quantity,unit:product.unit||'pcs',unitPrice,costPrice,lineTotal,lineCost});
+ }
+ for(const [productId,quantity] of seen){const product=products.find(x=>x.id===productId),stock=Number(product.stock||0);if(quantity>stock)throw Error('Stok '+product.name+' tidak cukup. Tersedia '+stock+' '+(product.unit||'pcs'));writes.push({store:'promoProducts',row:{...product,stock:stock-quantity,updatedAt:new Date().toISOString()}});}
+ if(!Number.isSafeInteger(total)||total<=0)throw Error('Total penjualan harus lebih dari nol');
+ const paidAmount=Number(values.paidAmount??total);if(!Number.isSafeInteger(paidAmount)||paidAmount<0||paidAmount>total)throw Error('Nominal pembayaran tidak valid atau melebihi total');
+ const saleId=id(),saleNumber='SO-'+date.replace(/-/g,'')+'-'+saleId.slice(0,6).toUpperCase();
+ const sale={id:saleId,saleNumber,customerId:customer.id,customerName:customer.name,date,total,costTotal,profit:total-costTotal,paidAmount,balance:total-paidAmount,status:paidAmount>=total?'paid':paidAmount>0?'partial':'unpaid',notes:String(values.notes||'').trim(),createdAt:new Date().toISOString()};
+ writes.push({store:'sales',row:sale});for(const item of items)writes.push({store:'saleItems',row:{...item,saleId}});
+ for(const [productId,quantity] of seen)writes.push({store:'stockMovements',row:{id:id(),productId,type:'sale',quantity:-quantity,date,note:'Penjualan '+saleNumber,referenceId:saleId,createdAt:new Date().toISOString()}});
+ if(paidAmount>0){const payment={id:id(),saleId,amount:paidAmount,paymentDate:date,note:'Pembayaran saat penjualan',createdAt:new Date().toISOString()};writes.push({store:'salePayments',row:payment});writes.push({store:'cashflows',row:{id:id(),type:'income',category:'Penjualan',description:'Penjualan '+saleNumber+' - '+customer.name,amount:paidAmount,date,referenceType:'sale_payment',referenceId:payment.id}});}
+ await db.putManyAtomic(writes);return sale;
+}
+export function createSale(values){return withSaleMutationLock(()=>createSaleUnlocked(values));}
+async function addSalePaymentUnlocked(saleId,amount,date=today(),note=''){
+ const n=Number(amount);if(!Number.isSafeInteger(n)||n<=0)throw Error('Nominal pembayaran tidak valid');if(!validIsoDate(date))throw Error('Tanggal pembayaran tidak valid');
+ const sale=(await listSales()).find(x=>x.id===saleId);if(!sale)throw Error('Penjualan tidak ditemukan');const returned=Number(sale.returnedAmount||0),refunded=Number(sale.refundedAmount||0),balance=Number(sale.balance??(Number(sale.total)-returned-Number(sale.paidAmount||0)+refunded));if(n>balance)throw Error('Pembayaran melebihi sisa piutang setelah retur');
+ const payment={id:id(),saleId,amount:n,paymentDate:date,note:String(note||'').trim(),createdAt:new Date().toISOString()},paid=Number(sale.paidAmount)+n,newBalance=Number(sale.total)-returned-paid+refunded;
+ await db.putManyAtomic([{store:'sales',row:{...sale,paidAmount:paid,balance:newBalance,status:newBalance<=0?'paid':'partial',updatedAt:new Date().toISOString()}},{store:'salePayments',row:payment},{store:'cashflows',row:{id:id(),type:'income',category:'Pelunasan penjualan',description:'Pembayaran '+sale.saleNumber,amount:n,date,referenceType:'sale_payment',referenceId:payment.id}}]);return payment;
+}
+export function addSalePayment(saleId,amount,date=today(),note=''){return withSaleMutationLock(()=>addSalePaymentUnlocked(saleId,amount,date,note));}
+export const listSalesReturns=()=>db.all('salesReturns');
+export const listSalesReturnItems=()=>db.all('salesReturnItems');
+async function createSalesReturnUnlocked(values){
+ const sale=(await listSales()).find(x=>x.id===values.saleId);if(!sale)throw Error('Nota penjualan tidak ditemukan');
+ const date=values.date||today();if(!validIsoDate(date))throw Error('Tanggal retur tidak valid');
+ if(!Array.isArray(values.items)||!values.items.length)throw Error('Pilih minimal satu barang yang diretur');
+ const [allItems,allReturns,allReturnItems,products]=await Promise.all([listSaleItems(),listSalesReturns(),listSalesReturnItems(),listProducts()]);
+ const original=allItems.filter(x=>x.saleId===sale.id);
+ if(!original.length)throw Error('Rincian nota tidak ditemukan');
+ const already=allReturnItems.filter(x=>allReturns.some(r=>r.id===x.returnId&&r.saleId===sale.id));
+ const requested=[],stockWrites=[],movementWrites=[],requestedByItem=new Map();let returnTotal=0,returnCost=0;
+ for(const raw of values.items){
+  const item=original.find(x=>x.id===raw.saleItemId);if(!item)throw Error('Barang retur tidak cocok dengan nota');
+  const returned=already.filter(x=>x.saleItemId===item.id).reduce((n,x)=>n+Number(x.quantity||0),0);
+  const remaining=Number(item.quantity)-returned,quantity=Number(raw.quantity),alreadyRequested=requestedByItem.get(item.id)||0;
+  if(!Number.isSafeInteger(quantity)||quantity<=0||quantity+alreadyRequested>remaining)throw Error('Jumlah retur melebihi sisa barang yang boleh diretur');
+  const lineTotal=quantity*Number(item.unitPrice||0),lineCost=quantity*Number(item.costPrice||0);
+  if(!Number.isSafeInteger(lineTotal)||!Number.isSafeInteger(lineCost))throw Error('Nilai retur terlalu besar');
+  requestedByItem.set(item.id,alreadyRequested+quantity);returnTotal+=lineTotal;returnCost+=lineCost;
+  requested.push({id:id(),saleItemId:item.id,productId:item.productId,productName:item.productName,quantity,unit:item.unit||'pcs',unitPrice:item.unitPrice,costPrice:item.costPrice,lineTotal,lineCost});
+  const product=products.find(p=>p.id===item.productId);if(!product)throw Error('Produk retur tidak ditemukan di master produk');
+  const next=Number(product.stock||0)+quantity;if(!Number.isSafeInteger(next))throw Error('Stok setelah retur tidak valid');
+  const existing=stockWrites.find(w=>w.row.id===product.id);
+  if(existing)existing.row.stock+=quantity;else stockWrites.push({store:'promoProducts',row:{...product,stock:next,updatedAt:new Date().toISOString()}});
+  movementWrites.push({store:'stockMovements',row:{id:id(),productId:item.productId,type:'return',quantity,date,note:'Retur penjualan '+sale.saleNumber,referenceId:sale.id,createdAt:new Date().toISOString()}});
+ }
+ const oldReturned=Number(sale.returnedAmount||0),oldRefunded=Number(sale.refundedAmount||0),oldBalance=Number(sale.balance??(Number(sale.total)-Number(sale.paidAmount||0)-oldReturned+oldRefunded));
+ const availableValue=Number(sale.total)-oldReturned;if(returnTotal>availableValue)throw Error('Nilai retur melebihi nilai nota yang tersisa');
+ const minRefund=Math.max(0,returnTotal-oldBalance),maxRefund=Math.min(returnTotal,Number(sale.paidAmount||0)-oldRefunded);
+ const refundAmount=Number(values.refundAmount??minRefund);
+ if(!Number.isSafeInteger(refundAmount)||refundAmount<minRefund||refundAmount>maxRefund)throw Error('Nominal pengembalian uang harus antara '+minRefund+' dan '+Math.max(minRefund,maxRefund));
+ const newReturned=oldReturned+returnTotal,newRefunded=oldRefunded+refundAmount;
+ const newBalance=Number(sale.total)-newReturned-Number(sale.paidAmount||0)+newRefunded;
+ const newReturnedCost=Number(sale.returnedCostTotal||0)+returnCost;
+ const nextSale={...sale,returnedAmount:newReturned,refundedAmount:newRefunded,returnedCostTotal:newReturnedCost,balance:newBalance,profit:Number(sale.total)-newReturned-(Number(sale.costTotal||0)-newReturnedCost),status:newBalance<=0?'paid':Number(sale.paidAmount||0)>newRefunded?'partial':'unpaid',updatedAt:new Date().toISOString()};
+ const returnId=id(),returnNumber='RT-'+date.replace(/-/g,'')+'-'+returnId.slice(0,6).toUpperCase();
+ const ret={id:returnId,returnNumber,saleId:sale.id,saleNumber:sale.saleNumber,customerId:sale.customerId,customerName:sale.customerName,date,total:returnTotal,refundAmount,creditApplied:returnTotal-refundAmount,notes:String(values.notes||'').trim(),createdAt:new Date().toISOString()};
+ const writes=[{store:'sales',row:nextSale},{store:'salesReturns',row:ret},...requested.map(row=>({store:'salesReturnItems',row:{...row,returnId}})),...stockWrites,...movementWrites];
+ if(refundAmount>0)writes.push({store:'cashflows',row:{id:id(),type:'expense',category:'Retur penjualan',description:'Pengembalian dana '+returnNumber+' - '+sale.customerName,amount:refundAmount,date,referenceType:'sales_return',referenceId:returnId}});
+ await db.putManyAtomic(writes);return {return:ret,sale:nextSale,items:requested};
+}
+export function createSalesReturn(values){return withSaleMutationLock(()=>createSalesReturnUnlocked(values));}
 export async function saveReminderConfig(cfg){
   const cur=await getReminderConfig();
   const next={
@@ -202,19 +445,58 @@ export async function syncInvoicesToWorker(){
 export const listPromoEntries=()=>db.all('promoEntries');
 export const listPromoRedemptions=()=>db.all('promoRedemptions');
 export const listPromoCustomers=()=>db.all('promoCustomers');
-export async function addPromoCustomer(name){
- const clean=String(name||'').trim();
- if(!clean)throw Error('Nama pelanggan wajib diisi');
- if(clean.length>120)throw Error('Nama pelanggan maksimal 120 karakter');
- const old=(await listPromoCustomers()).find(x=>String(x.name||'').trim().toLocaleLowerCase('id-ID')===clean.toLocaleLowerCase('id-ID'));
- if(old)throw Error('Pelanggan sudah terdaftar');
- const row={id:id(),name:clean,createdAt:new Date().toISOString()};
- await db.put('promoCustomers',row);return row;
+export const listCustomers=()=>listPromoCustomers();
+export function addCustomer(name,phone='',address='',notes=''){
+ return withSaleMutationLock(async()=>{
+  name=String(name||'').trim();if(!name)throw Error('Nama pelanggan wajib diisi');if(name.length>120)throw Error('Nama pelanggan maksimal 120 karakter');
+  const rows=await listCustomers();if(rows.some(x=>String(x.name||'').trim().toLocaleLowerCase('id-ID')===name.toLocaleLowerCase('id-ID')))throw Error('Pelanggan sudah terdaftar');
+  const row={id:id(),name,phone:String(phone||'').trim(),address:String(address||'').trim(),notes:String(notes||'').trim(),createdAt:new Date().toISOString()};await db.put('promoCustomers',row);return row;
+ });
+}
+export function updateCustomer(customerId,values){
+ return withSaleMutationLock(async()=>{
+  const old=(await listCustomers()).find(x=>x.id===customerId);if(!old)throw Error('Pelanggan tidak ditemukan');
+  const name=String(values.name||'').trim();if(!name)throw Error('Nama pelanggan wajib diisi');
+  if((await listCustomers()).some(x=>x.id!==customerId&&String(x.name||'').trim().toLocaleLowerCase('id-ID')===name.toLocaleLowerCase('id-ID')))throw Error('Nama pelanggan sudah digunakan');
+  const row={...old,name,phone:String(values.phone||'').trim(),address:String(values.address||'').trim(),notes:String(values.notes||'').trim()};await db.put('promoCustomers',row);return row;
+ });
+}
+export function addPromoCustomer(name){
+ return withSaleMutationLock(async()=>{
+  const clean=String(name||'').trim();
+  if(!clean)throw Error('Nama pelanggan wajib diisi');
+  if(clean.length>120)throw Error('Nama pelanggan maksimal 120 karakter');
+  const old=(await listPromoCustomers()).find(x=>String(x.name||'').trim().toLocaleLowerCase('id-ID')===clean.toLocaleLowerCase('id-ID'));
+  if(old)throw Error('Pelanggan sudah terdaftar');
+  const row={id:id(),name:clean,createdAt:new Date().toISOString()};
+  await db.put('promoCustomers',row);return row;
+ });
 }
 export const listPromoBrands=()=>db.all('promoBrands');
 // Satu master untuk pemasok faktur dan distributor promo. Store lama hanya untuk migrasi/backup.
 export const listPromoDistributors=()=>listSuppliers();
 export const listPromoProducts=()=>db.all('promoProducts');
+export function removePromoCustomer(customerId){
+ return withSaleMutationLock(async()=>{
+  const customer=(await listPromoCustomers()).find(x=>x.id===customerId);
+  if(!customer)throw Error('Pelanggan tidak ditemukan');
+  const used=(await listPromoEntries()).some(x=>String(x.shop||'').trim().toLocaleLowerCase('id-ID')===String(customer.name||'').trim().toLocaleLowerCase('id-ID'))||(await listSales()).some(x=>x.customerId===customerId);
+  if(used)throw Error('Pelanggan masih memiliki riwayat transaksi atau hadiah promo dan tidak dapat dihapus');
+  await db.remove('promoCustomers',customerId);
+ });
+}
+export function removePromoProduct(productId){
+ return withSaleMutationLock(async()=>{
+  const product=(await listPromoProducts()).find(x=>x.id===productId);
+  if(!product)throw Error('Produk tidak ditemukan');
+  const used=(await listPromoEntries()).some(x=>x.productId===productId||(String(x.product||x.brand||'').trim().toLocaleLowerCase('id-ID')===String(product.name||'').trim().toLocaleLowerCase('id-ID')&&String(x.distributorId||'')===String(product.distributorId||'')));
+  const [saleItems,purchaseItems,salesReturnItems,purchaseReturnItems,stockMovements]=await Promise.all([listSaleItems(),listPurchaseItems(),listSalesReturnItems(),listPurchaseReturnItems(),listStockMovements()]);
+  const usedInTransactions=[...saleItems,...purchaseItems,...salesReturnItems,...purchaseReturnItems].some(x=>x.productId===productId);
+  const hasStockHistory=stockMovements.some(x=>x.productId===productId);
+  if(used||usedInTransactions||hasStockHistory||Number(product.stock||0)>0)throw Error('Produk masih memiliki stok atau riwayat transaksi/mutasi dan tidak dapat dihapus');
+  await db.remove('promoProducts',productId);
+ });
+}
 export async function addPromoDistributor(name){return addSupplier(name);}
 async function ensurePromoDistributor(name){
  const clean=String(name||'').trim();if(!clean)return null;
@@ -222,15 +504,50 @@ async function ensurePromoDistributor(name){
  if(old)return old;
  return addSupplier(clean);
 }
-export async function addPromoProduct(name,distributorId){
- const clean=String(name||'').trim();
- if(!clean)throw Error('Nama produk wajib diisi');
- const distributor=(await listPromoDistributors()).find(x=>x.id===distributorId);
- if(!distributor)throw Error('Pilih distributor produk');
- const old=(await listPromoProducts()).find(x=>x.distributorId===distributorId&&x.name.toLowerCase()===clean.toLowerCase());
- if(old)throw Error('Produk sudah terdaftar pada distributor ini');
- const row={id:id(),name:clean,distributorId,distributorName:distributor.name,createdAt:new Date().toISOString()};
- await db.put('promoProducts',row);return row;
+export const listProducts=()=>listPromoProducts();
+function validNonNegativeMoney(value,label){const n=Number(value);if(!Number.isSafeInteger(n)||n<0||n>100000000000)throw Error(label+' tidak valid');return n;}
+export function addProduct(values){
+ return withSaleMutationLock(async()=>{
+  const name=String(values.name||'').trim(),supplierId=String(values.supplierId||'');if(!name)throw Error('Nama produk wajib diisi');
+  const supplier=(await listSuppliers()).find(x=>x.id===supplierId);if(!supplier)throw Error('Pilih supplier produk');
+  if((await listProducts()).some(x=>x.distributorId===supplierId&&String(x.name||'').trim().toLocaleLowerCase('id-ID')===name.toLocaleLowerCase('id-ID')))throw Error('Produk sudah terdaftar pada supplier ini');
+  const unit=String(values.unit||'pcs').trim();if(!unit||unit.length>30)throw Error('Satuan produk tidak valid');
+  const stock=Number(values.stock??0);if(!Number.isSafeInteger(stock)||stock<0)throw Error('Stok awal harus berupa bilangan bulat nol atau lebih');
+  const costPrice=validNonNegativeMoney(values.costPrice??0,'Harga modal'),sellPrice=validNonNegativeMoney(values.sellPrice??0,'Harga jual');
+  const row={id:id(),name,distributorId:supplier.id,distributorName:supplier.name,sku:String(values.sku||'').trim(),unit,stock,costPrice,sellPrice,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
+  const writes=[{store:'promoProducts',row}];if(stock>0)writes.push({store:'stockMovements',row:{id:id(),productId:row.id,type:'adjustment',quantity:stock,date:today(),note:'Stok awal',createdAt:new Date().toISOString()}});
+  await db.putManyAtomic(writes);return row;
+ });
+}
+export function updateProduct(productId,values){
+ return withSaleMutationLock(async()=>{
+  const old=(await listProducts()).find(x=>x.id===productId);if(!old)throw Error('Produk tidak ditemukan');
+  const name=String(values.name||'').trim();if(!name)throw Error('Nama produk wajib diisi');
+  const supplierId=String(values.supplierId||old.distributorId||''),supplier=(await listSuppliers()).find(x=>x.id===supplierId);if(!supplier)throw Error('Pilih supplier produk');
+  const duplicate=(await listProducts()).some(x=>x.id!==productId&&x.distributorId===supplierId&&String(x.name||'').trim().toLocaleLowerCase('id-ID')===name.toLocaleLowerCase('id-ID'));if(duplicate)throw Error('Produk sudah terdaftar pada supplier ini');
+  const unit=String(values.unit||old.unit||'pcs').trim();if(!unit||unit.length>30)throw Error('Satuan produk tidak valid');
+  const stock=Number(old.stock??0),costPrice=validNonNegativeMoney(values.costPrice??old.costPrice??0,'Harga modal'),sellPrice=validNonNegativeMoney(values.sellPrice??old.sellPrice??0,'Harga jual');
+  const row={...old,name,distributorId:supplierId,distributorName:supplier.name,sku:String(values.sku??old.sku??'').trim(),unit,costPrice,sellPrice,stock,updatedAt:new Date().toISOString()};await db.put('promoProducts',row);return row;
+ });
+}
+export async function adjustProductStock(productId,quantityDelta,note='Penyesuaian stok'){
+ const delta=Number(quantityDelta);if(!Number.isSafeInteger(delta)||delta===0)throw Error('Perubahan stok harus bilangan bulat bukan nol');
+ const product=(await listProducts()).find(x=>x.id===productId);if(!product)throw Error('Produk tidak ditemukan');
+ const next=Number(product.stock||0)+delta;if(next<0)throw Error('Stok tidak mencukupi');
+ const row={...product,stock:next,updatedAt:new Date().toISOString()};
+ await db.putManyAtomic([{store:'promoProducts',row},{store:'stockMovements',row:{id:id(),productId,type:'adjustment',quantity:delta,date:today(),note:String(note||'Penyesuaian stok').trim(),createdAt:new Date().toISOString()}}]);return row;
+}
+export function addPromoProduct(name,distributorId){
+ return withSaleMutationLock(async()=>{
+  const clean=String(name||'').trim();
+  if(!clean)throw Error('Nama produk wajib diisi');
+  const distributor=(await listPromoDistributors()).find(x=>x.id===distributorId);
+  if(!distributor)throw Error('Pilih supplier produk');
+  const old=(await listPromoProducts()).find(x=>x.distributorId===distributorId&&x.name.toLowerCase()===clean.toLowerCase());
+  if(old)throw Error('Produk sudah terdaftar pada supplier ini');
+  const row={id:id(),name:clean,distributorId,distributorName:distributor.name,createdAt:new Date().toISOString()};
+  await db.put('promoProducts',row);return row;
+ });
 }
 async function ensurePromoProduct(name,distributorId){
  const clean=String(name||'').trim();if(!clean)return null;
@@ -273,7 +590,7 @@ export async function addPromoEntry(v){
  let distributor=String(v.distributor||'').trim(),distributorId=String(v.distributorId||'');
  if(!shop||!brand)throw Error('Nama toko dan produk wajib diisi');
  let distributorRow=distributorId?(await listPromoDistributors()).find(x=>x.id===distributorId):null;
- if(distributorId&&!distributorRow)throw Error('Distributor tidak ditemukan');
+ if(distributorId&&!distributorRow)throw Error('Supplier tidak ditemukan');
  if(distributorRow)distributor=distributorRow.name;
  if(distributor&&!distributorRow)distributorRow=await ensurePromoDistributor(distributor);
  let productRow=v.productId?(await listPromoProducts()).find(x=>x.id===v.productId):null;

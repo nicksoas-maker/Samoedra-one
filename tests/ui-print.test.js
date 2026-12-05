@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const [app, store, css, index, sw] = await Promise.all([
+  readFile(new URL('../app.js', import.meta.url), 'utf8'),
+  readFile(new URL('../store.js', import.meta.url), 'utf8'),
+  readFile(new URL('../app.css', import.meta.url), 'utf8'),
+  readFile(new URL('../index.html', import.meta.url), 'utf8'),
+  readFile(new URL('../sw.js', import.meta.url), 'utf8')
+]);
+
+assert.match(app, /const APP_VERSION = 'V2\.25';/);
+assert.ok(app.includes("if (!/\\.csv$/i.test(file.name))"), 'CSV import accepts .csv filenames');
+assert.match(app, /data-action="print-page"/);
+assert.match(app, /page === 'masters'/);
+assert.match(app, /page === 'sales'/);
+assert.match(app, /page === 'purchases'/);
+assert.match(app, /Laporan usaha/);
+assert.match(app, /const creditAmt = Number\(invoice\.creditApplied \|\| 0\);/);
+assert.match(app, /Kredit Supplier:/);
+assert.match(app, /Laba kotor/);
+assert.match(app, /sudah memperhitungkan retur penjualan/);
+assert.match(app, /Akumulasi pembelian per supplier/);
+assert.match(app, /data-action="new-purchase"/);
+assert.match(app, /data-action="return-purchase"/);
+assert.match(app, /data-action="apply-supplier-credit"/);
+assert.match(app, /data-action="settle-supplier-credit"/);
+assert.match(store, /Pembayaran melebihi sisa piutang setelah retur/);
+assert.match(app, /S\.settleSupplierCredit\(/);
+assert.match(app, /Number\(x\.reversedAmount\|\|0\)/);
+assert.match(app, /S\.applySupplierCredit\(/);
+assert.match(app, /S\.createPurchaseReturn\(/);
+assert.match(app, /Riwayat retur pembelian/);
+assert.match(app, /Kredit supplier/);
+assert.match(app, /data-add-purchase-item/);
+assert.match(app, /data-action="new-sale"/);
+assert.match(app, /data-add-sale-item/);
+assert.match(app, /data-pay-sale/);
+assert.match(app, /data-action="new-master-customer"/);
+assert.match(app, /data-action="new-master-product"/);
+assert.match(app, /data-edit-customer=/);
+assert.match(app, /data-edit-product=/);
+assert.match(app, /S\.updateCustomer\(/);
+assert.match(app, /S\.updateProduct\(/);
+assert.match(app, /data-del-customer/);
+assert.match(app, /data-del-product/);
+assert.match(css, /\.bottomnav[^}]*overflow-x:auto/s);
+assert.match(app, /if \(a === 'print-page'\) \{ window\.print\(\); return; \}/);
+assert.match(css, /@media print\s*\{/);
+assert.match(css, /\.bottomnav[^}]*display:none/s);
+assert.match(index, /SAMOEDRA ONE V2\.25/);
+assert.match(index, /name="theme-color" content="#087fc1"/);
+assert.match(sw, /samoedra-one-flat-v38/);
+console.log('Print and mobile UI tests: PASS');
