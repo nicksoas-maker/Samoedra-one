@@ -36,6 +36,22 @@ await S.setPromoCustomerStatus(masterCheck.id, 'Sudah Tukar');
 assert.equal(S.promoCustomerStatus((await S.listPromoEntries()).find(x => x.id === masterCheck.id)), 'Sudah Tukar');
 assert.equal(S.promoEntryStatus((await S.listPromoEntries()).find(x => x.id === masterCheck.id)), 'Belum ditukar');
 
+const unitSplit = await S.addPromoEntry({
+  shop: 'Toko Satuan Uji', brand: 'Aquviva', distributor: 'Distributor Satuan',
+  collectionDate: '2026-12-03', cashAmount: 0,
+  items: [{ name: 'Aquviva', quantity: 5, unit: 'botol' }, { name: 'Aquviva', quantity: 2, unit: 'karton' }]
+});
+await S.redeemPromoBatch({
+  distributor: 'Distributor Satuan', redemptionDate: '2026-12-04',
+  allocations: [{ entryId: unitSplit.id, cashHanded: 0, items: [{ name: 'Aquviva', quantity: 5, unit: 'botol' }] }]
+});
+assert.equal(S.promoEntryStatus((await S.listPromoEntries()).find(x => x.id === unitSplit.id)), 'Sebagian ditukar');
+await S.redeemPromoBatch({
+  distributor: 'Distributor Satuan', redemptionDate: '2026-12-05',
+  allocations: [{ entryId: unitSplit.id, cashHanded: 0, items: [{ name: 'Aquviva', quantity: 2, unit: 'karton' }] }]
+});
+assert.equal(S.promoEntryStatus((await S.listPromoEntries()).find(x => x.id === unitSplit.id)), 'Sudah ditukar');
+
 const maju = await S.addPromoEntry({
   shop: 'Toko Maju', brand: 'Le Minerale', distributor: 'Distributor A',
   collectionDate: '2026-12-02', cashAmount: 10000,
