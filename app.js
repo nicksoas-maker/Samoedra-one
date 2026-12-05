@@ -3,7 +3,7 @@ import { requestPersistentStorage, getStorageMode } from './storage-idb.js';
 import { exportBackupPayload, restoreBackupPayload } from './backup-engine.js';
 import { exportMasterCSV, importMasterCSV } from './master-transfer.js';
 
-const APP_VERSION = 'V2.30';
+const APP_VERSION = 'V2.31';
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -281,18 +281,30 @@ async function render() {
     const reminders=dueInvoices(d.invoices);
     const recent=[...d.sales.map(x=>({number:x.saleNumber||'Penjualan',name:x.customerName||'Pelanggan umum',date:x.date,total:Number(x.total||0)-Number(x.returnedAmount||0),kind:'Penjualan'})),...d.purchases.map(x=>({number:x.purchaseNumber||'Pembelian',name:x.supplierName||'Supplier',date:x.date,total:Number(x.total||0),kind:'Pembelian'}))].sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))).slice(0,5);
     const recentRows=recent.map(x=>'<tr><td><b>'+esc(x.number)+'</b><div class="muted">'+esc(x.kind)+' · '+esc(formatIndoDate(x.date))+'</div></td><td>'+esc(x.name)+'</td><td class="amount">'+fmt(x.total)+'</td></tr>');
-    content='<section class="dash-clean-hero"><div><div class="dash-eyebrow">SAMOEDRA ONE</div><h1>Selamat datang, Bos.</h1><p>'+esc(d.profile)+' · Kendali bisnis dalam satu tempat.</p></div><div class="dash-clean-actions"><button class="btn" data-action="new-sale">＋ Penjualan</button><button class="btn dash-secondary" data-action="new-purchase">＋ Pembelian</button></div></section>'+
-      '<div class="dash-clean-heading"><div><h2>Ringkasan</h2><span>'+esc(formatIndoDate(todayKey))+'</span></div><span class="dash-live"><i></i> Data perangkat</span></div>'+
-      '<div class="dash-clean-stats">'+
-      '<div class="dash-clean-stat"><span>Penjualan hari ini</span><strong>'+fmt(todaySales)+'</strong><small>Bulan ini '+fmt(monthSales)+'</small></div>'+
-      '<div class="dash-clean-stat"><span>Piutang pelanggan</span><strong>'+fmt(receivables)+'</strong><small>Sisa pembayaran</small></div>'+
-      '<div class="dash-clean-stat"><span>Utang supplier</span><strong>'+fmt(supplierDebt)+'</strong><small>Tagihan belum lunas</small></div>'+
-      '<div class="dash-clean-stat"><span>Total stok</span><strong>'+stockUnits.toLocaleString("id-ID")+'</strong><small>'+d.products.length+' produk terdaftar</small></div></div>'+
-      (reminders.length?'<button class="dash-clean-alert" data-page="invoices">🔔 '+reminders.length+' tagihan perlu diperhatikan <span>Periksa →</span></button>':'')+
-      '<section class="dash-clean-panel"><div class="dash-clean-heading"><div><h2>Akses cepat</h2><span>Fitur yang sering digunakan</span></div></div><div class="dash-clean-links"><button data-page="masters"><span>♙</span>Pelanggan & produk</button><button data-page="suppliers"><span>♧</span>Supplier</button><button data-page="stock"><span>▦</span>Persediaan</button><button data-page="cashflow"><span>↗</span>Keuangan</button><button data-page="reports"><span>▤</span>Laporan</button><button data-page="settings"><span>⚙</span>Pengaturan</button></div></section>'+
-      '<section class="dash-clean-panel dash-clean-recent"><div class="dash-clean-heading"><div><h2>Aktivitas terbaru</h2><span>Transaksi terakhir</span></div><button class="text-link" data-page="sales">Lihat semua →</button></div>'+table(['Transaksi','Pelanggan / Supplier','Total'],recentRows,'Belum ada aktivitas transaksi.')+'</section>'+
-      '<div class="dash-clean-footer"><span>SAMOEDRA ONE · TOTAL BUSINESS CONTROL</span><button data-action="backup">Backup data</button></div>';
-  } else if (page === 'masters') {
+    const days=Array.from({length:7},(_,i)=>{const dt=new Date(Date.now()-(6-i)*86400000);return dt.toISOString().slice(0,10);});
+    const daily=days.map(day=>d.sales.filter(x=>x.date===day).reduce((n,x)=>n+Number(x.total||0)-Number(x.returnedAmount||0),0));
+    const maxDaily=Math.max(1,...daily),coords=daily.map((v,i)=>({x:18+i*74,y:98-v/maxDaily*66}));
+    const points=coords.map(p=>p.x+','+p.y).join(' '),area='18,98 '+points+' 462,98';
+    const labels=days.map(day=>new Intl.DateTimeFormat('id-ID',{weekday:'short',timeZone:'UTC'}).format(new Date(day+'T12:00:00Z')));
+    const ico=(p)=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+p+'</svg>';
+    const icons={
+      customer:ico('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20v-1.5A4.5 4.5 0 0 1 7 14h4a4.5 4.5 0 0 1 4.5 4.5V20M17 4.8a3.5 3.5 0 0 1 0 6.4M18 14.5a4 4 0 0 1 3.5 4V20"/>'),
+      supplier:ico('<path d="M3 20h18M5 20V8l7-4 7 4v12M9 20v-6h6v6M8 10h.01M16 10h.01"/>'),
+      stock:ico('<path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="M3 8v9l9 5 9-5V8M12 13v9"/>'),
+      sales:ico('<path d="M3 4h2l2.2 11.2a2 2 0 0 0 2 1.6h8.9a2 2 0 0 0 1.9-1.5L22 8H6"/><circle cx="10" cy="20" r="1.3"/><circle cx="18" cy="20" r="1.3"/>'),
+      purchase:ico('<rect x="3" y="6" width="18" height="14" rx="2"/><path d="M8 6V4h8v2M12 10v6m-3-3h6"/>'),
+      cash:ico('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h.01M17 15h.01M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"/>'),
+      report:ico('<path d="M4 19V5M4 19h17"/><path d="m7 15 4-4 3 2 6-7"/>'),
+      settings:ico('<circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.6.9l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.6-.9l-1.7.7-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.9l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.6-.9l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.6.9l1.7-.7 1.4 2.4-1.4 1.1a7 7 0 0 1 0 1.9Z"/>')
+    };
+    const menu=[['masters','Pelanggan','customer'],['suppliers','Supplier','supplier'],['stock','Persediaan','stock'],['sales','Penjualan','sales'],['purchases','Pembelian','purchase'],['cashflow','Keuangan','cash'],['reports','Laporan','report'],['settings','Pengaturan','settings']];
+    content='<section class="s31-hero"><div class="s31-brand-row"><div class="s31-logo">S<span>O</span></div><div><div class="s31-eyebrow">SMART BUSINESS PLATFORM</div><div class="s31-brand-name">SAMOEDRA <b>ONE</b></div></div><span class="s31-online"><i></i> '+esc(getStorageMode())+'</span></div><div class="s31-welcome"><span>BUSINESS OVERVIEW</span><h1>Selamat datang, Bos.</h1><p>Satu platform untuk kendali seluruh bisnis.</p><div class="s31-hero-actions"><button data-action="new-sale">＋ Penjualan</button><button data-action="new-purchase">＋ Pembelian</button></div></div><div class="s31-wave"></div></section>'+
+      '<section class="s31-section"><div class="s31-heading"><div><small>RINGKASAN USAHA</small><h2>Performa bisnis</h2></div><span>'+esc(formatIndoDate(todayKey))+'</span></div><div class="s31-feature-metric"><div><small>Penjualan hari ini</small><strong>'+fmt(todaySales)+'</strong><span>Bulan ini '+fmt(monthSales)+'</span></div><div class="s31-feature-icon">'+icons.report+'</div></div><div class="s31-metric-grid"><button class="s31-metric s31-blue" data-page="sales"><i>'+icons.sales+'</i><small>Penjualan</small><b>'+fmt(todaySales)+'</b></button><button class="s31-metric s31-green" data-page="invoices"><i>'+icons.cash+'</i><small>Piutang pelanggan</small><b>'+fmt(receivables)+'</b></button><button class="s31-metric s31-violet" data-page="invoices"><i>'+icons.supplier+'</i><small>Utang supplier</small><b>'+fmt(supplierDebt)+'</b></button><button class="s31-metric s31-orange" data-page="stock"><i>'+icons.stock+'</i><small>Stok tersedia</small><b>'+stockUnits.toLocaleString("id-ID")+' <em>unit</em></b></button></div></section>'+
+      '<section class="s31-panel"><div class="s31-heading"><div><small>ANALISIS PENJUALAN</small><h2>Tren 7 hari</h2></div><button class="s31-text-link" data-page="reports">Detail →</button></div><div class="s31-chart-total">'+fmt(daily.reduce((a,b)=>a+b,0))+' <span>Total penjualan</span></div><svg class="s31-chart" viewBox="0 0 480 126" role="img" aria-label="Grafik penjualan tujuh hari"><defs><linearGradient id="s31fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#17a9d3" stop-opacity=".27"/><stop offset="1" stop-color="#17a9d3" stop-opacity="0"/></linearGradient></defs><path d="M18 98H462M18 65H462M18 32H462" stroke="#e6eef4" stroke-dasharray="3 5"/><polygon points="'+area+'" fill="url(#s31fill)"/><polyline points="'+points+'" fill="none" stroke="#0786bd" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>'+coords.map(p=>'<circle cx="'+p.x+'" cy="'+p.y+'" r="4" fill="#fff" stroke="#0786bd" stroke-width="2.5"/>').join('')+'</svg><div class="s31-chart-labels">'+labels.map(x=>'<span>'+esc(x)+'</span>').join('')+'</div></section>'+
+      (reminders.length?'<button class="s31-alert" data-page="invoices"><b>!</b><span><strong>'+reminders.length+' tagihan perlu diperhatikan</strong><small>Periksa tagihan supplier</small></span><i>›</i></button>':'')+
+      '<section class="s31-menu-section"><div class="s31-heading"><div><small>KENDALI OPERASIONAL</small><h2>Menu utama</h2></div><span>08 MODUL</span></div><div class="s31-menu-grid">'+menu.map(([id,label,key])=>'<button class="s31-menu-card" data-page="'+id+'"><span class="s31-menu-icon s31-i-'+key+'">'+icons[key]+'</span><b>'+label+'</b><small>Buka modul <i>→</i></small></button>').join('')+'</div></section>'+
+      '<section class="s31-recent"><div class="s31-heading"><div><small>UPDATE TERBARU</small><h2>Aktivitas transaksi</h2></div><button class="s31-text-link" data-page="sales">Lihat semua →</button></div>'+table(['Transaksi','Pelanggan / Supplier','Total'],recentRows,'Belum ada aktivitas transaksi.')+'</section><div class="s31-footer"><span>SAMOEDRA ONE · SMART BUSINESS PLATFORM</span><button data-action="backup">Backup data</button></div>';
+} else if (page === 'masters') {
     const customers=await S.listPromoCustomers();
     const products=await S.listPromoProducts();
     const suppliers=await S.listSuppliers();
