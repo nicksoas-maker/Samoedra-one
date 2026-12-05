@@ -483,6 +483,15 @@ await assert.rejects(S.adjustStock({productId:salesProduct.id,quantity:-99,date:
 await assert.rejects(S.adjustStock({productId:salesProduct.id,quantity:1,date:'2026-12-05',note:''}),/Alasan penyesuaian wajib diisi/);
 const adjustmentBackup=validateBackupPayload(await exportBackupPayload());
 assert.ok(adjustmentBackup.stockMovements.some(x=>x.type==='adjustment'&&x.quantity===3),'Backup harus menyimpan mutasi penyesuaian stok');
+const validIntegrityBackup=await exportBackupPayload();
+const brokenSaleBalance=structuredClone(validIntegrityBackup);brokenSaleBalance.data.sales.find(x=>x.id===sale.id).balance=1;
+assert.throws(()=>validateBackupPayload(brokenSaleBalance),/Saldo piutang penjualan/,'Backup harus menolak saldo piutang yang tidak cocok');
+const brokenSaleItems=structuredClone(validIntegrityBackup);brokenSaleItems.data.saleItems.find(x=>x.saleId===sale.id).lineTotal+=100;
+assert.throws(()=>validateBackupPayload(brokenSaleItems),/Total nota tidak sesuai/,'Backup harus menolak total nota yang berbeda dari rincian barang');
+const brokenMovementDate=structuredClone(validIntegrityBackup);brokenMovementDate.data.stockMovements.find(x=>x.productId===salesProduct.id).date='2026-02-31';
+assert.throws(()=>validateBackupPayload(brokenMovementDate),/Mutasi stok/,'Backup harus menolak tanggal mutasi stok yang tidak valid');
+const brokenPurchaseTotal=structuredClone(validIntegrityBackup);brokenPurchaseTotal.data.purchases.find(x=>x.id===purchaseResult.purchase.id).total+=1;
+assert.throws(()=>validateBackupPayload(brokenPurchaseTotal),/Total pembelian tidak sesuai/,'Backup harus menolak total pembelian yang tidak cocok dengan rincian');
 const csvImport=`jenis,nama,supplier,no_hp,alamat,catatan,kode_produk,satuan,stok,harga_modal,harga_jual
 supplier,Supplier CSV Uji,,,,,,,,
 pelanggan,Toko CSV Uji,,081299998888,Jalan CSV,Langganan,,,,
