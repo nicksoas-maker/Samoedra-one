@@ -14,6 +14,7 @@ let search = '';
 const nav = [
   ['dashboard', '⌂', 'Beranda'],
   ['suppliers', '♙', 'Supplier'],
+  ['masters', '▦', 'Data'],
   ['invoices', '▤', 'Tagihan'],
   ['cashflow', '⇄', 'Kas'],
   ['promo', '🎁', 'Promo'],
@@ -304,6 +305,18 @@ async function render() {
       const rem = Math.max(0, Number(i.total) - Number(i.paidAmount));
       return `<tr><td><b>${esc(s?.name || 'Supplier')}</b><div class="muted">No: ${esc(i.invoiceNumber || '-')}${i.notes ? ' • ' + esc(i.notes) : ''}</div></td><td>${esc(formatIndoDate(i.dueDate))}</td><td>${fmt(i.total)}</td><td class="amount">${fmt(rem)}</td><td><span class="badge ${status(i)[1]}">${status(i)[0]}</span></td></tr>`;
     }))}</div><div class="section notice">Data tersimpan lokal di browser/perangkat ini. Pengiriman WhatsApp manual dapat disiapkan untuk beberapa nomor penerima. Pengiriman otomatis saat aplikasi ditutup memerlukan WhatsApp Cloud API resmi. Lakukan backup JSON berkala di menu Pengaturan.</div>`;
+  } else if (page === 'masters') {
+    const customers=await S.listPromoCustomers();
+    const products=await S.listPromoProducts();
+    const suppliers=await S.listSuppliers();
+    const customerRows=customers.slice().sort((a,b)=>a.name.localeCompare(b.name,'id')).map(x=>'<tr><td><b>'+esc(x.name)+'</b></td><td><button class="btn danger small" data-del-customer="'+esc(x.id)+'">Hapus</button></td></tr>');
+    const supplierMap=new Map(suppliers.map(x=>[x.id,x.name]));
+    const productRows=products.slice().sort((a,b)=>a.name.localeCompare(b.name,'id')).map(x=>'<tr><td><b>'+esc(x.name)+'</b></td><td>'+esc(supplierMap.get(x.distributorId)||x.distributorName||'-')+'</td><td><button class="btn danger small" data-del-product="'+esc(x.id)+'">Hapus</button></td></tr>');
+    content='<div class="welcome"><div><h1>Database Usaha</h1><div class="muted">Master pelanggan dan produk yang tersimpan di perangkat ini.</div></div></div>'+
+      '<div class="section card"><div class="section-head"><h2>Pelanggan</h2><button class="btn gold small" data-action="new-master-customer">+ Pelanggan</button></div>'+table(['Nama pelanggan','Aksi'],customerRows,'Belum ada pelanggan. Tambahkan data pelanggan pertama.')+'</div>'+
+      '<div class="section card"><div class="section-head"><h2>Produk</h2><button class="btn gold small" data-action="new-master-product">+ Produk</button></div>'+
+      '<div class="muted" style="margin-bottom:10px">Setiap produk terhubung dengan satu supplier. Data supplier dikelola pada menu Supplier.</div>'+table(['Nama produk','Supplier','Aksi'],productRows,'Belum ada produk. Tambahkan produk dan hubungkan ke supplier.')+'</div>'+
+      '<div class="section notice">Master data ini digunakan bersama fitur Promo Claim yang sudah ada. Modul penjualan dan stok umum akan dibangun pada tahap berikutnya; belum tersedia pada tahap ini.</div>';
   } else if (page === 'suppliers') {
     const rows = d.suppliers
       .filter((x) => x.name.toLowerCase().includes(search.toLowerCase()))
@@ -542,6 +555,14 @@ async function action(a) {
       });
   }
 
+  if (a === 'new-master-customer') {
+    modalForm('Tambah pelanggan',field('Nama pelanggan / toko','name','text',true,'maxlength="120" placeholder="Contoh: Toko Sumber Rejeki"'),f=>S.addPromoCustomer(f.get('name')));
+  }
+  if (a === 'new-master-product') {
+    const suppliers=await S.listSuppliers();
+    if(!suppliers.length){toast('Tambahkan supplier terlebih dahulu');page='suppliers';return render();}
+    modalForm('Tambah produk','<div class="formgrid">'+selectField('Supplier','supplierId',suppliers.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join(''))+field('Nama produk','name','text',true,'maxlength="100" placeholder="Contoh: Le Minerale 600 ml"')+'</div>',f=>S.addPromoProduct(f.get('name'),f.get('supplierId')));
+  }
   if (a === 'new-supplier') {
     modalForm(
       'Tambah supplier',
@@ -749,6 +770,19 @@ document.addEventListener('click', async (e) => {
     } catch (x) {
       toast(x.message);
     }
+  }
+
+  const customerDeleteEl=findAttrTarget(e,'data-del-customer');
+  if(customerDeleteEl){
+    try{await S.removePromoCustomer(customerDeleteEl.getAttribute('data-del-customer'));toast('Pelanggan dihapus');await render();}
+    catch(err){toast(err.message||'Pelanggan tidak dapat dihapus');}
+    return;
+  }
+  const productDeleteEl=findAttrTarget(e,'data-del-product');
+  if(productDeleteEl){
+    try{await S.removePromoProduct(productDeleteEl.getAttribute('data-del-product'));toast('Produk dihapus');await render();}
+    catch(err){toast(err.message||'Produk tidak dapat dihapus');}
+    return;
   }
 
   const multiReminderEl = findAttrTarget(e, 'data-send-multi-reminder');
