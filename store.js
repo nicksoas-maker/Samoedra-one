@@ -231,13 +231,13 @@ async function applySupplierCreditUnlocked(values){
  const target=(await listInvoices()).find(x=>x.id===values.invoiceId);if(!target)throw Error('Faktur tujuan tidak ditemukan');
  const date=values.date||today();if(!validIsoDate(date))throw Error('Tanggal penggunaan kredit tidak valid');
  const amount=Number(values.amount);if(!Number.isSafeInteger(amount)||amount<=0)throw Error('Nominal kredit tidak valid');
- const [returns,applications,invoices]=await Promise.all([listPurchaseReturns(),listSupplierCreditApplications(),listInvoices()]);
+ const [returns,applications,settlements,invoices]=await Promise.all([listPurchaseReturns(),listSupplierCreditApplications(),listSupplierCreditSettlements(),listInvoices()]);
  const open=Number(target.total)-Number(target.returnedAmount||0)-Number(target.paidAmount||0)-Number(target.creditApplied||0);
  if(amount>open)throw Error('Penggunaan kredit melebihi sisa tagihan tujuan');
  const credits=returns.filter(r=>r.supplierId===target.supplierId).sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.createdAt).localeCompare(String(b.createdAt)));
  const allocations=[];let remaining=amount;
  for(const ret of credits){
-  const used=applications.filter(x=>x.purchaseReturnId===ret.id).reduce((n,x)=>n+Number(x.amount||0),0);
+  const used=applications.filter(x=>x.purchaseReturnId===ret.id).reduce((n,x)=>n+Number(x.amount||0),0)+settlements.filter(x=>x.purchaseReturnId===ret.id).reduce((n,x)=>n+Number(x.amount||0),0);
   const available=Math.max(0,creditAddedForReturn(ret,returns)-used);
   const take=Math.min(available,remaining);if(take>0){allocations.push({ret,amount:take});remaining-=take;}if(remaining===0)break;
  }
@@ -257,6 +257,33 @@ async function applySupplierCreditUnlocked(values){
  return {invoice:nextTarget,applications:writes.filter(x=>x.store==='supplierCreditApplications').map(x=>x.row)};
 }
 export function applySupplierCredit(values){return withPaymentMutationLock(()=>applySupplierCreditUnlocked(values));}
+export const listSupplierCreditSettlements=()=>db.all('supplierCreditSettlements');
+async function settleSupplierCreditUnlocked(values){
+ const source=(await listInvoices()).find(x=>x.id===values.invoiceId);if(!source)throw Error('Faktur asal kredit tidak ditemukan');
+ const date=values.date||today();if(!validIsoDate(date))throw Error('Tanggal pengembalian uang supplier tidak valid');
+ const amount=Number(values.amount);if(!Number.isSafeInteger(amount)||amount<=0)throw Error('Nominal pengembalian uang tidak valid');
+ const [returns,applications,settlements,invoices]=await Promise.all([listPurchaseReturns(),listSupplierCreditApplications(),listSupplierCreditSettlements(),listInvoices()]);
+ const eligible=returns.filter(r=>r.invoiceId===source.id).sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.createdAt).localeCompare(String(b.createdAt)));
+ const allocations=[];let remaining=amount;
+ for(const ret of eligible){
+  const used=applications.filter(x=>x.purchaseReturnId===ret.id).reduce((n,x)=>n+Number(x.amount||0),0)+settlements.filter(x=>x.purchaseReturnId===ret.id).reduce((n,x)=>n+Number(x.amount||0),0);
+  const available=Math.max(0,creditAddedForReturn(ret,returns)-used),take=Math.min(available,remaining);
+  if(take>0){allocations.push({ret,amount:take});remaining-=take;}if(remaining===0)break;
+ }
+ if(remaining>0||amount>Number(source.supplierCredit||0))throw Error('Nominal melebihi saldo kredit supplier yang tersedia');
+ const writes=[],created=[];
+ for(const allocation of allocations){
+  const settlementId=id(),cashflowId=id();
+  const settlement={id:settlementId,purchaseReturnId:allocation.ret.id,invoiceId:source.id,supplierId:source.supplierId,amount:allocation.amount,date,cashflowId,note:String(values.note||'').trim(),createdAt:new Date().toISOString()};
+  const cashflow={id:cashflowId,type:'income',category:'Pengembalian uang supplier',description:'Pengembalian kredit supplier '+source.invoiceNumber,amount:allocation.amount,date,referenceType:'supplier_credit_settlement',referenceId:settlementId};
+  writes.push({store:'supplierCreditSettlements',row:settlement},{store:'cashflows',row:cashflow});created.push(settlement);
+ }
+ const nextSource={...source,supplierCredit:Number(source.supplierCredit||0)-amount,updatedAt:new Date().toISOString()};
+ writes.push({store:'invoices',row:nextSource});
+ await db.putManyAtomic(writes);
+ return {invoice:nextSource,settlements:created};
+}
+export function settleSupplierCredit(values){return withPaymentMutationLock(()=>settleSupplierCreditUnlocked(values));}
 export const listSales=()=>db.all('sales');
 export const listSaleItems=()=>db.all('saleItems');
 export const listSalePayments=()=>db.all('salePayments');
