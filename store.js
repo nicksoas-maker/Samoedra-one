@@ -227,6 +227,48 @@ async function addSalePaymentUnlocked(saleId,amount,date=today(),note=''){
  await db.putManyAtomic([{store:'sales',row:{...sale,paidAmount:paid,balance:Number(sale.total)-paid,status:paid>=sale.total?'paid':'partial'}},{store:'salePayments',row:payment},{store:'cashflows',row:{id:id(),type:'income',category:'Pelunasan penjualan',description:'Pembayaran '+sale.saleNumber,amount:n,date,referenceType:'sale_payment',referenceId:payment.id}}]);return payment;
 }
 export function addSalePayment(saleId,amount,date=today(),note=''){return withSaleMutationLock(()=>addSalePaymentUnlocked(saleId,amount,date,note));}
+export const listSalesReturns=()=>db.all('salesReturns');
+export const listSalesReturnItems=()=>db.all('salesReturnItems');
+async function createSalesReturnUnlocked(values){
+ const sale=(await listSales()).find(x=>x.id===values.saleId);if(!sale)throw Error('Nota penjualan tidak ditemukan');
+ const date=values.date||today();if(!validIsoDate(date))throw Error('Tanggal retur tidak valid');
+ if(!Array.isArray(values.items)||!values.items.length)throw Error('Pilih minimal satu barang yang diretur');
+ const [allItems,allReturns,allReturnItems,products]=await Promise.all([listSaleItems(),listSalesReturns(),listSalesReturnItems(),listProducts()]);
+ const original=allItems.filter(x=>x.saleId===sale.id);
+ if(!original.length)throw Error('Rincian nota tidak ditemukan');
+ const already=allReturnItems.filter(x=>allReturns.some(r=>r.id===x.returnId&&r.saleId===sale.id));
+ const requested=[],stockWrites=[],movementWrites=[];let returnTotal=0,returnCost=0;
+ for(const raw of values.items){
+  const item=original.find(x=>x.id===raw.saleItemId);if(!item)throw Error('Barang retur tidak cocok dengan nota');
+  const returned=already.filter(x=>x.saleItemId===item.id).reduce((n,x)=>n+Number(x.quantity||0),0);
+  const remaining=Number(item.quantity)-returned,quantity=Number(raw.quantity);
+  if(!Number.isSafeInteger(quantity)||quantity<=0||quantity>remaining)throw Error('Jumlah retur melebihi sisa barang yang boleh diretur');
+  const lineTotal=quantity*Number(item.unitPrice||0),lineCost=quantity*Number(item.costPrice||0);
+  if(!Number.isSafeInteger(lineTotal)||!Number.isSafeInteger(lineCost))throw Error('Nilai retur terlalu besar');
+  returnTotal+=lineTotal;returnCost+=lineCost;
+  requested.push({id:id(),saleItemId:item.id,productId:item.productId,productName:item.productName,quantity,unit:item.unit||'pcs',unitPrice:item.unitPrice,costPrice:item.costPrice,lineTotal,lineCost});
+  const product=products.find(p=>p.id===item.productId);if(!product)throw Error('Produk retur tidak ditemukan di master produk');
+  const next=Number(product.stock||0)+quantity;if(!Number.isSafeInteger(next))throw Error('Stok setelah retur tidak valid');
+  const existing=stockWrites.find(w=>w.row.id===product.id);
+  if(existing)existing.row.stock+=quantity;else stockWrites.push({store:'promoProducts',row:{...product,stock:next,updatedAt:new Date().toISOString()}});
+  movementWrites.push({store:'stockMovements',row:{id:id(),productId:item.productId,type:'return',quantity,date,note:'Retur penjualan '+sale.saleNumber,referenceId:sale.id,createdAt:new Date().toISOString()}});
+ }
+ const oldReturned=Number(sale.returnedAmount||0),oldRefunded=Number(sale.refundedAmount||0),oldBalance=Number(sale.balance??(Number(sale.total)-Number(sale.paidAmount||0)-oldReturned+oldRefunded));
+ const availableValue=Number(sale.total)-oldReturned;if(returnTotal>availableValue)throw Error('Nilai retur melebihi nilai nota yang tersisa');
+ const minRefund=Math.max(0,returnTotal-oldBalance),maxRefund=Math.min(returnTotal,Number(sale.paidAmount||0)-oldRefunded);
+ const refundAmount=Number(values.refundAmount??minRefund);
+ if(!Number.isSafeInteger(refundAmount)||refundAmount<minRefund||refundAmount>maxRefund)throw Error('Nominal pengembalian uang harus antara '+minRefund+' dan '+Math.max(minRefund,maxRefund));
+ const newReturned=oldReturned+returnTotal,newRefunded=oldRefunded+refundAmount;
+ const newBalance=Number(sale.total)-newReturned-Number(sale.paidAmount||0)+newRefunded;
+ const newReturnedCost=Number(sale.returnedCostTotal||0)+returnCost;
+ const nextSale={...sale,returnedAmount:newReturned,refundedAmount:newRefunded,returnedCostTotal:newReturnedCost,balance:newBalance,profit:Number(sale.total)-newReturned-(Number(sale.costTotal||0)-newReturnedCost),status:newBalance<=0?'paid':Number(sale.paidAmount||0)>newRefunded?'partial':'unpaid',updatedAt:new Date().toISOString()};
+ const returnId=id(),returnNumber='RT-'+date.replace(/-/g,'')+'-'+returnId.slice(0,6).toUpperCase();
+ const ret={id:returnId,returnNumber,saleId:sale.id,saleNumber:sale.saleNumber,customerId:sale.customerId,customerName:sale.customerName,date,total:returnTotal,refundAmount,creditApplied:returnTotal-refundAmount,notes:String(values.notes||'').trim(),createdAt:new Date().toISOString()};
+ const writes=[{store:'sales',row:nextSale},{store:'salesReturns',row:ret},...requested.map(row=>({store:'salesReturnItems',row:{...row,returnId}})),...stockWrites,...movementWrites];
+ if(refundAmount>0)writes.push({store:'cashflows',row:{id:id(),type:'expense',category:'Retur penjualan',description:'Pengembalian dana '+returnNumber+' - '+sale.customerName,amount:refundAmount,date,referenceType:'sales_return',referenceId:returnId}});
+ await db.putManyAtomic(writes);return {return:ret,sale:nextSale,items:requested};
+}
+export function createSalesReturn(values){return withSaleMutationLock(()=>createSalesReturnUnlocked(values));}
 export async function saveReminderConfig(cfg){
   const cur=await getReminderConfig();
   const next={
