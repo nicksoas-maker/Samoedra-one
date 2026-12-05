@@ -342,7 +342,7 @@ const transferCSV = [
   'pelanggan,"Toko ""Sinar"" Baru",',
   'distributor,"Distributor Impor",',
   'produk,"Minuman, Rasa ""Madu""","Distributor Impor"'
-].join('\\r\\n');
+].join('\r\n');
 const transferResult = await transfer.importMasterCSV(transferCSV);
 assert.equal(transferResult.suppliers, 1);
 assert.equal(transferResult.customers, 1);
@@ -356,10 +356,10 @@ assert.equal(importedProduct.distributorId, importedDistributor.id);
 const sameTransfer = await transfer.importMasterCSV(transferCSV);
 assert.equal(sameTransfer.added, 0, 'Impor ulang tidak boleh menggandakan master');
 const exportedMasterCSV = await transfer.exportMasterCSV();
-assert.ok(exportedMasterCSV.startsWith('\\uFEFF"jenis","nama","distributor"'));
-await assert.rejects(transfer.importMasterCSV('jenis,nama,distributor\\r\\nproduk,Produk Tanpa Distributor,Tidak Ada'), /belum terdaftar/);
+assert.ok(exportedMasterCSV.startsWith('\uFEFF"jenis","nama","distributor"'));
+await assert.rejects(transfer.importMasterCSV('jenis,nama,distributor\r\nproduk,Produk Tanpa Distributor,Tidak Ada'), /belum terdaftar/);
 const productCountBeforeInvalidImport = (await S.listPromoProducts()).length;
-await assert.rejects(transfer.importMasterCSV('jenis,nama,distributor\\r\\nproduk,Produk Gagal,Distributor Tidak Ada'), /belum terdaftar/);
+await assert.rejects(transfer.importMasterCSV('jenis,nama,distributor\r\nproduk,Produk Gagal,Distributor Tidak Ada'), /belum terdaftar/);
 assert.equal((await S.listPromoProducts()).length, productCountBeforeInvalidImport, 'Impor tidak valid tidak boleh menulis sebagian data');
 
 console.log('Promo Claim data tests: PASS');
