@@ -414,3 +414,22 @@ body{background:#eef5ff;color:#092b57}
  .s31-metric{box-shadow:0 5px 12px #073e8a30}
  .s31-menu-card{background:linear-gradient(145deg,#fff,#f0f7ff)}
 }
+
+/* V2.33 — reference palette: electric blue, cyan, green, orange, violet and white */
+:root{--bg:#eef5ff;--text:#102d59;--muted:#627b9b;--line:#d9e7fb;--ocean:#086de0;--aqua:#24d9ed}
+body{background:linear-gradient(180deg,#eaf4ff 0%,#f7fbff 42%,#eef5ff 100%);color:#102d59}
+.topbar{background:linear-gradient(110deg,#061b70 0%,#0758d8 58%,#08a9e2 100%);box-shadow:0 6px 20px #063b9b35}
+.s31-hero{background:linear-gradient(125deg,#06166f 0%,#073fc2 42%,#087fe9 74%,#08bde4 100%);box-shadow:0 14px 30px #0639b34d}
+.s31-feature-metric{background:linear-gradient(110deg,#0066e8 0%,#078fe9 55%,#12c7e5 100%);border:1px solid #66e8ff;box-shadow:0 9px 23px #0078df38}
+.s31-metric-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.s31-blue{background:linear-gradient(140deg,#168eff,#0647ca)}
+.s31-green{background:linear-gradient(140deg,#16d28d,#07885d)}
+.s31-violet{background:linear-gradient(140deg,#9865ff,#5630c8)}
+.s31-orange{background:linear-gradient(140deg,#ffbd27,#ef6d0b)}
+.s31-panel,.s31-recent{background:#fff;border:1px solid #d7e8fb;box-shadow:0 7px 20px #164a8b12}
+.s31-menu-card{background:linear-gradient(145deg,#fff 0%,#f0f7ff 100%);border-color:#d6e7fb;box-shadow:0 5px 15px #174c8b12}
+.s31-alert{background:linear-gradient(100deg,#fff1c9,#fffaf0);border-color:#ffd16b;color:#975700}
+.bottomnav{background:linear-gradient(100deg,#06175e 0%,#073ba6 62%,#075fc9 100%);border-top:1px solid #2679e8;box-shadow:0 -7px 22px #062d8060;justify-content:space-around;gap:2px;padding-left:5px;padding-right:5px}
+.navbtn{flex:1 1 0;min-width:0;max-width:none;color:#d5eaff}
+.navbtn.active .nav-icon{background:linear-gradient(145deg,#27e4f0,#087df2);color:#fff;box-shadow:0 0 14px #1abfff75}
+@media(max-width:700px){.s31-metric-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.navbtn{font-size:9px;padding-left:2px;padding-right:2px}.nav-icon{width:29px}}
