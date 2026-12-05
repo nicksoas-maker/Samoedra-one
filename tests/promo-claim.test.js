@@ -13,6 +13,16 @@ globalThis.localStorage = new MemoryStorage();
 
 const S = await import('../store.js');
 
+const dateValidationSupplier = await S.addSupplier('Supplier Uji Validasi Tanggal');
+await assert.rejects(S.addInvoice({
+  supplierId: dateValidationSupplier.id, invoiceNumber: 'INV-BAD-DATE',
+  issueDate: '2026-02-31', dueDate: '2026-03-10', total: 10000
+}), /Tanggal faktur/);
+await assert.rejects(S.addInvoice({
+  supplierId: dateValidationSupplier.id, invoiceNumber: 'INV-REVERSED-DATE',
+  issueDate: '2026-12-10', dueDate: '2026-12-09', total: 10000
+}), /jatuh tempo tidak boleh sebelum/);
+
 const paymentSupplier = await S.addSupplier('Supplier Uji Atomic');
 const paymentInvoice = await S.addInvoice({
   supplierId: paymentSupplier.id,
