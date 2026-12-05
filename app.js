@@ -317,9 +317,9 @@ async function render() {
       '<div class="section notice">Master data pelanggan dan produk digunakan bersama modul penjualan serta Promo Claim. Stok akan berkurang otomatis saat penjualan dicatat.</div>';
   } else if (page === 'sales') {
     const saleItems=await S.listSaleItems();
-    const totalSales=d.sales.reduce((n,x)=>n+Number(x.total||0),0);
+    const totalSales=d.sales.reduce((n,x)=>n+Number(x.total||0)-Number(x.returnedAmount||0),0);
     const receivables=d.sales.reduce((n,x)=>n+Math.max(0,Number(x.balance??(x.total-x.paidAmount))||0),0);
-    const todaySales=d.sales.filter(x=>x.date===today()).reduce((n,x)=>n+Number(x.total||0),0);
+    const todaySales=d.sales.filter(x=>x.date===today()).reduce((n,x)=>n+Number(x.total||0)-Number(x.returnedAmount||0),0);
     const rows=d.sales.slice().sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt.localeCompare(a.createdAt)).filter(x=>(x.saleNumber+' '+x.customerName).toLocaleLowerCase('id-ID').includes(search.toLocaleLowerCase('id-ID'))).map(x=>{
       const count=saleItems.filter(i=>i.saleId===x.id).length, balance=Number(x.balance??(x.total-x.paidAmount));
       return '<tr><td><b>'+esc(x.saleNumber)+'</b><div class="muted">'+esc(formatIndoDate(x.date))+' • '+count+' produk</div></td><td>'+esc(x.customerName)+'</td><td>'+fmt(x.total)+'</td><td>'+fmt(x.paidAmount)+'</td><td class="amount">'+fmt(balance)+'</td><td><span class="badge '+(balance<=0?'paid':x.paidAmount>0?'partial':'overdue')+'">'+(balance<=0?'Lunas':x.paidAmount>0?'Sebagian':'Belum bayar')+'</span></td><td>'+'<button class="btn small" data-return-sale="'+esc(x.id)+'">Retur</button> '+(balance>0?'<button class="btn small" data-pay-sale="'+esc(x.id)+'">Terima bayar</button>':'<span class="muted">Selesai</span>')+'</td></tr>';
@@ -399,17 +399,19 @@ async function render() {
     const inc=d.cashflows.filter(x=>x.type==='income').reduce((n,x)=>n+Number(x.amount||0),0);
     const exp=d.cashflows.filter(x=>x.type==='expense').reduce((n,x)=>n+Number(x.amount||0),0);
     const open=d.invoices.reduce((n,x)=>n+Math.max(0,Number(x.total)-Number(x.paidAmount)),0);
-    const salesTotal=d.sales.reduce((n,x)=>n+Number(x.total||0),0);
+    const salesTotal=d.sales.reduce((n,x)=>n+Number(x.total||0)-Number(x.returnedAmount||0),0);
     const grossProfit=d.sales.reduce((n,x)=>n+Number(x.profit??(Number(x.total||0)-Number(x.costTotal||0))),0);
     const customerReceivables=d.sales.reduce((n,x)=>n+Math.max(0,Number(x.balance??(x.total-x.paidAmount))),0);
     const purchaseTotal=d.purchases.reduce((n,x)=>n+Number(x.total||0),0);
     const inventoryValue=d.products.reduce((n,x)=>n+Number(x.stock||0)*Number(x.costPrice||0),0);
     const saleItems=await S.listSaleItems();
+    const returnItems=await S.listSalesReturnItems();
+    const returnedByItem=new Map();for(const item of returnItems)returnedByItem.set(item.saleItemId,(returnedByItem.get(item.saleItemId)||0)+Number(item.quantity||0));
     const supplierTotals=new Map();
     for(const p of d.purchases){const k=p.supplierName||'Supplier tidak diketahui';supplierTotals.set(k,(supplierTotals.get(k)||0)+Number(p.total||0));}
     const supplierRows=[...supplierTotals.entries()].sort((x,y)=>y[1]-x[1]).map(([name,total])=>'<tr><td>'+esc(name)+'</td><td class="amount">'+fmt(total)+'</td></tr>');
     const productTotals=new Map();
-    for(const item of saleItems){const key=item.productName||'Produk';const current=productTotals.get(key)||{quantity:0,total:0};current.quantity+=Number(item.quantity||0);current.total+=Number(item.lineTotal||0);productTotals.set(key,current);}
+    for(const item of saleItems){const key=item.productName||'Produk',returned=returnedByItem.get(item.id)||0,remaining=Math.max(0,Number(item.quantity||0)-returned);const current=productTotals.get(key)||{quantity:0,total:0};current.quantity+=remaining;current.total+=remaining*Number(item.unitPrice||0);productTotals.set(key,current);}
     const productRows=[...productTotals.entries()].sort((x,y)=>y[1].total-x[1].total).slice(0,8).map(([name,v])=>'<tr><td>'+esc(name)+'</td><td>'+v.quantity+'</td><td class="amount">'+fmt(v.total)+'</td></tr>');
     const receivableGroups=new Map();
     for(const sale of d.sales){const balance=Math.max(0,Number(sale.balance??(Number(sale.total||0)-Number(sale.paidAmount||0))));if(balance<=0)continue;const key=sale.customerName||'Pelanggan tidak diketahui';const current=receivableGroups.get(key)||{count:0,balance:0,oldest:sale.date};current.count++;current.balance+=balance;if(String(sale.date||'')<current.oldest)current.oldest=sale.date;receivableGroups.set(key,current);}
