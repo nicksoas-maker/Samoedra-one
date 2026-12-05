@@ -160,6 +160,25 @@ export async function getReminderConfig(){
   }, row?.value||{});
 }
 
+export const listPurchases=()=>db.all('purchases');
+export const listPurchaseItems=()=>db.all('purchaseItems');
+async function createPurchaseUnlocked(values){
+ const supplier=(await listSuppliers()).find(x=>x.id===values.supplierId);if(!supplier)throw Error('Pilih supplier');
+ const date=values.date||today(),dueDate=values.dueDate||date;if(!validIsoDate(date)||!validIsoDate(dueDate)||dueDate<date)throw Error('Tanggal pembelian atau jatuh tempo tidak valid');
+ if(!Array.isArray(values.items)||!values.items.length)throw Error('Tambahkan minimal satu produk');
+ const products=await listProducts(),items=[],writes=[],seen=new Map();let total=0;
+ for(const raw of values.items){const product=products.find(x=>x.id===raw.productId&&x.distributorId===supplier.id);if(!product)throw Error('Produk tidak terdaftar pada supplier yang dipilih');const quantity=Number(raw.quantity),unitCost=Number(raw.unitCost);if(!Number.isSafeInteger(quantity)||quantity<=0)throw Error('Jumlah pembelian harus bilangan bulat lebih dari nol');if(!Number.isSafeInteger(unitCost)||unitCost<0)throw Error('Harga modal tidak valid');const lineTotal=quantity*unitCost;if(!Number.isSafeInteger(lineTotal))throw Error('Nilai pembelian terlalu besar');total+=lineTotal;seen.set(product.id,(seen.get(product.id)||0)+quantity);items.push({id:id(),productId:product.id,productName:product.name,quantity,unit:product.unit||'pcs',unitCost,lineTotal});}
+ if(!Number.isSafeInteger(total)||total<=0)throw Error('Total pembelian harus lebih dari nol');
+ const invoiceNumber=String(values.invoiceNumber||'').trim();if(invoiceNumber&&(await listInvoices()).some(x=>x.supplierId===supplier.id&&String(x.invoiceNumber||'').toLowerCase()===invoiceNumber.toLowerCase()))throw Error('Nomor faktur sudah terdaftar pada supplier ini');
+ const purchaseId=id(),purchaseNumber='PO-'+date.replace(/-/g,'')+'-'+purchaseId.slice(0,6).toUpperCase(),invoiceId=id();
+ const purchase={id:purchaseId,purchaseNumber,supplierId:supplier.id,supplierName:supplier.name,date,dueDate,total,invoiceNumber,invoiceId,notes:String(values.notes||'').trim(),createdAt:new Date().toISOString()};
+ const invoice={id:invoiceId,supplierId:supplier.id,invoiceNumber:invoiceNumber||purchaseNumber,issueDate:date,dueDate,total,paidAmount:0,status:'unpaid',notes:'Pembelian '+purchaseNumber+(values.notes?' • '+String(values.notes).trim():''),purchaseId,createdAt:new Date().toISOString()};
+ writes.push({store:'purchases',row:purchase},{store:'invoices',row:invoice});
+ for(const item of items)writes.push({store:'purchaseItems',row:{...item,purchaseId}});
+ for(const [productId,quantity] of seen){const product=products.find(x=>x.id===productId),oldStock=Number(product.stock||0),oldCost=Number(product.costPrice||0),addedCost=items.filter(x=>x.productId===productId).reduce((n,x)=>n+x.lineTotal,0),newStock=oldStock+quantity,weightedCost=newStock>0?Math.round((oldStock*oldCost+addedCost)/newStock):oldCost;if(!Number.isSafeInteger(newStock)||!Number.isSafeInteger(weightedCost))throw Error('Perhitungan stok atau modal tidak valid');writes.push({store:'promoProducts',row:{...product,stock:newStock,costPrice:weightedCost,updatedAt:new Date().toISOString()}});writes.push({store:'stockMovements',row:{id:id(),productId,type:'purchase',quantity,date,note:'Pembelian '+purchaseNumber,referenceId:purchaseId,createdAt:new Date().toISOString()}});}
+ await db.putManyAtomic(writes);return {purchase,invoice};
+}
+export function createPurchase(values){return withSaleMutationLock(()=>createPurchaseUnlocked(values));}
 export const listSales=()=>db.all('sales');
 export const listSaleItems=()=>db.all('saleItems');
 export const listSalePayments=()=>db.all('salePayments');
