@@ -174,7 +174,27 @@ async function render() {
     const nowMonth=today().slice(0,7);
     const monthly=entries.filter(x=>String(x.collectionDate||'').startsWith(nowMonth));
     const totalCash=monthly.reduce((n,x)=>n+Number(x.cashAmount||0),0);
-    const monthLines=['🎁 REKAP HADIAH PROMO SAMOEDRA ONE','Periode: '+nowMonth,'Jumlah catatan: '+monthly.length,'Total nominal hadiah: '+fmt(totalCash),'Belum tukar ke pelanggan: '+monthly.filter(x=>S.promoCustomerStatus(x)==='Belum Tukar').length,'Sudah tukar ke pelanggan: '+monthly.filter(x=>S.promoCustomerStatus(x)==='Sudah Tukar').length];
+    const monthGroups=new Map();
+    for(const entry of monthly){
+      const dn=entry.distributor||'Belum ditentukan',pn=entry.product||entry.brand||'Produk';
+      if(!monthGroups.has(dn))monthGroups.set(dn,{cash:0,products:new Map()});
+      const dg=monthGroups.get(dn);dg.cash+=Number(entry.cashAmount||0);
+      if(!dg.products.has(pn))dg.products.set(pn,{cash:0,items:new Map()});
+      const pg=dg.products.get(pn);pg.cash+=Number(entry.cashAmount||0);
+      for(const item of (entry.items||[])){
+        const k=String(item.name).toLowerCase()+'::'+String(item.unit||'pcs').toLowerCase();
+        const old=pg.items.get(k);if(old)old.quantity+=Number(item.quantity||0);else pg.items.set(k,{...item});
+      }
+    }
+    const monthLines=['🎁 REKAP HADIAH PROMO SAMOEDRA ONE','Periode: '+nowMonth,'Jumlah catatan: '+monthly.length,'Total nominal hadiah: '+fmt(totalCash),'Belum tukar ke pelanggan: '+monthly.filter(x=>S.promoCustomerStatus(x)==='Belum Tukar').length,'Sudah tukar ke pelanggan: '+monthly.filter(x=>S.promoCustomerStatus(x)==='Sudah Tukar').length,''];
+    for(const [dn,dg] of monthGroups){
+      monthLines.push('DISTRIBUTOR: '+dn,'Nominal uang: '+fmt(dg.cash));
+      for(const [pn,pg] of dg.products){
+        monthLines.push('Produk: '+pn+' — '+fmt(pg.cash));
+        for(const item of pg.items.values())monthLines.push('Barang: '+item.name+' — '+item.quantity+' '+(item.unit||'pcs'));
+      }
+      monthLines.push('');
+    }
     const waMonthUrl='https://wa.me/?text='+encodeURIComponent(monthLines.join('\n'));
     const filtered=entries.filter(x=>(x.shop+' '+x.brand).toLowerCase().includes(search.toLowerCase()));
     const rows=filtered.sort((a,b)=>b.collectionDate.localeCompare(a.collectionDate)).map(x=>{
@@ -216,27 +236,33 @@ async function render() {
     const done=entries.filter(x=>S.promoCustomerStatus(x)==='Sudah Tukar').length;
     const summary=new Map();
     for(const entry of entries){
-      const distributor=entry.distributor||'Belum ditentukan';
+      const distributor=entry.distributor||'Belum ditentukan',productName=entry.product||entry.brand||'Produk';
       if(!summary.has(distributor))summary.set(distributor,{cash:0,products:new Map()});
-      const group=summary.get(distributor);
-      group.cash+=Math.max(0,Number(entry.cashAmount||0)-Number(entry.redeemedCash||0));
+      const group=summary.get(distributor),cashLeft=Math.max(0,Number(entry.cashAmount||0)-Number(entry.redeemedCash||0));
+      group.cash+=cashLeft;
+      if(!group.products.has(productName))group.products.set(productName,{cash:0,items:new Map()});
+      const product=group.products.get(productName);product.cash+=cashLeft;
       for(const item of (entry.items||[])){
         const redeemed=(entry.redeemedItems||[]).filter(x=>String(x.name).toLowerCase()===String(item.name).toLowerCase()&&String(x.unit||'pcs').toLowerCase()===String(item.unit||'pcs').toLowerCase()).reduce((n,x)=>n+Number(x.quantity||0),0);
-        const left=Math.max(0,Number(item.quantity||0)-redeemed);
-        if(!left)continue;
-        const key=String(entry.product||entry.brand||item.name)+'::'+String(item.unit||'pcs');
-        const product=group.products.get(key)||{name:entry.product||entry.brand||item.name,unit:item.unit||'pcs',quantity:0};
-        product.quantity+=left;group.products.set(key,product);
+        const left=Math.max(0,Number(item.quantity||0)-redeemed);if(!left)continue;
+        const key=String(item.name).toLowerCase()+'::'+String(item.unit||'pcs').toLowerCase();
+        const old=product.items.get(key);if(old)old.quantity+=left;else product.items.set(key,{...item,quantity:left});
       }
     }
     const summaryRows=[...summary.entries()].map(([name,g])=>{
-      const goods=[...g.products.values()].map(x=>esc(x.name)+' — '+x.quantity+' '+esc(x.unit)).join('<br>')||'-';
-      const message=['*AKUMULASI HADIAH PROMO*','Distributor: '+name,'Nominal uang: '+fmt(g.cash),...([...g.products.values()].map(x=>x.name+' — '+x.quantity+' '+x.unit))].join('\\n');
-      return '<tr><td><b>'+esc(name)+'</b></td><td>'+fmt(g.cash)+'</td><td>'+goods+'</td><td><a class="btn wa small" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text='+encodeURIComponent(message)+'">Siapkan WA</a></td></tr>';
+      const detail=[],message=['*AKUMULASI HADIAH PROMO*','Distributor: '+name,''];
+      for(const [productName,product] of g.products){
+        const goods=[...product.items.values()];
+        detail.push('<b>'+esc(productName)+'</b> — '+fmt(product.cash)+(goods.length?'<div class="muted">'+goods.map(x=>esc(x.name)+' '+x.quantity+' '+esc(x.unit||'pcs')).join('<br>')+'</div>':''));
+        message.push('*'+productName+'*','Nominal uang: '+fmt(product.cash));
+        for(const item of goods)message.push('Barang: '+item.name+' — '+item.quantity+' '+(item.unit||'pcs'));
+        message.push('');
+      }
+      return '<tr><td><b>'+esc(name)+'</b><div class="muted">Sisa uang: '+fmt(g.cash)+'</div></td><td>'+detail.join('<div class="divider"></div>')+'</td><td><a class="btn wa small" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text='+encodeURIComponent(message.join('\n'))+'">Siapkan WA</a></td></tr>';
     });
     const distributorList=distributors.map(x=>esc(x.name)).join(', ')||'Belum ada';
     const productList=products.map(x=>esc(x.name)+' ('+esc(x.distributorName)+')').join(', ')||'Belum ada';
-    content='<div class="welcome"><div><h1>🎁 Promo Claim</h1><div class="muted">Pembukuan pelanggan dan klaim distributor terpisah</div></div><div class="actions"><button class="btn light" data-action="batch-promo">Akumulasi ke distributor</button><button class="btn gold" data-action="new-promo">+ Catat hadiah pelanggan</button></div></div><div class="section card"><b>Rekap WhatsApp bulan ini ('+nowMonth+')</b><div class="muted">Berdasarkan tanggal hadiah diterima.</div><div class="actions" style="margin-top:10px"><a class="btn wa" href="'+esc(waMonthUrl)+'" target="_blank" rel="noopener noreferrer">Siapkan laporan WhatsApp</a></div></div><div class="section"><div class="actions"><h2 style="margin-right:auto">Database Distributor & Produk</h2><button class="btn light small" data-action="new-promo-distributor">+ Distributor</button><button class="btn light small" data-action="new-promo-product">+ Produk</button></div><div class="muted">Distributor: '+distributorList+'</div><div class="muted">Produk terhubung ke distributor: '+productList+'</div></div><div class="grid">'+stat('Belum Tukar',pending,'Status pelanggan')+stat('Sudah Tukar',done,'Status pelanggan')+stat('Total catatan',entries.length,'Semua toko dan produk')+stat('Database toko / distributor / produk',customers.length+' / '+distributors.length+' / '+products.length,'Tersimpan otomatis')+'</div><div class="section"><h2>Akumulasi hadiah yang belum diajukan</h2><div class="muted">Total uang dan barang dipisah per distributor, produk, dan satuan. Angka berkurang setelah penukaran distributor dicatat.</div>'+table(['Distributor','Total uang','Rincian barang','Laporan'],summaryRows,'Belum ada hadiah yang menunggu penukaran.')+'</div><div class="section-head"><input class="search" id="search" placeholder="Cari toko atau produk..." value="'+esc(search)+'"></div>'+table(['Toko / Tanggal','Produk','Hadiah diterima','Status ke toko','Klaim distributor','Aksi'],rows,'Belum ada hadiah promo yang dicatat.')+'<div class="section"><h2>Riwayat penukaran ke distributor</h2>'+table(['Tanggal','Distributor','Merek','Nominal diserahkan','Barang diserahkan','Laporan WA'],redRows,'Belum ada penukaran distributor.')+'</div>';
+    content='<div class="welcome"><div><h1>🎁 Promo Claim</h1><div class="muted">Pembukuan pelanggan dan klaim distributor terpisah</div></div><div class="actions"><button class="btn light" data-action="batch-promo">Akumulasi ke distributor</button><button class="btn gold" data-action="new-promo">+ Catat hadiah pelanggan</button></div></div><div class="section card"><b>Rekap WhatsApp bulan ini ('+nowMonth+')</b><div class="muted">Berdasarkan tanggal hadiah diterima.</div><div class="actions" style="margin-top:10px"><a class="btn wa" href="'+esc(waMonthUrl)+'" target="_blank" rel="noopener noreferrer">Siapkan laporan WhatsApp</a></div></div><div class="section"><div class="actions"><h2 style="margin-right:auto">Database Distributor & Produk</h2><button class="btn light small" data-action="new-promo-distributor">+ Distributor</button><button class="btn light small" data-action="new-promo-product">+ Produk</button></div><div class="muted">Distributor: '+distributorList+'</div><div class="muted">Produk terhubung ke distributor: '+productList+'</div></div><div class="grid">'+stat('Belum Tukar',pending,'Status pelanggan')+stat('Sudah Tukar',done,'Status pelanggan')+stat('Total catatan',entries.length,'Semua toko dan produk')+stat('Database toko / distributor / produk',customers.length+' / '+distributors.length+' / '+products.length,'Tersimpan otomatis')+'</div><div class="section"><h2>Akumulasi hadiah yang belum diajukan</h2><div class="muted">Total uang dan barang dipisah per distributor, produk, dan satuan. Angka berkurang setelah penukaran distributor dicatat.</div>'+table(['Distributor / Sisa uang','Produk, nominal & barang','Laporan'],summaryRows,'Belum ada hadiah yang menunggu penukaran.')+'</div><div class="section-head"><input class="search" id="search" placeholder="Cari toko atau produk..." value="'+esc(search)+'"></div>'+table(['Toko / Tanggal','Produk','Hadiah diterima','Status ke toko','Klaim distributor','Aksi'],rows,'Belum ada hadiah promo yang dicatat.')+'<div class="section"><h2>Riwayat penukaran ke distributor</h2>'+table(['Tanggal','Distributor','Merek','Nominal diserahkan','Barang diserahkan','Laporan WA'],redRows,'Belum ada penukaran distributor.')+'</div>';
   } else if (page === 'dashboard') {
     const unpaidInvoices = d.invoices.filter((i) => !isInvoicePaid(i));
     const outstanding = unpaidInvoices.reduce((a, i) => a + (Number(i.total) - Number(i.paidAmount)), 0);
