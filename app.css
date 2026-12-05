@@ -452,3 +452,12 @@ body{background:linear-gradient(180deg,#eaf4ff 0%,#f7fbff 42%,#eef5ff 100%);colo
 
 /* Keep the quick-add action visually centered in the five-item mobile bar */
 .navbtn[data-page="dashboard"]{order:1}.navbtn[data-page="transhub"]{order:2}.nav-add{order:3}.navbtn[data-page="reminders"]{order:4}.navbtn[data-page="more"]{order:5}
+
+
+/* V2.35 — larger, clearer dashboard module icons */
+.s31-menu-card{min-height:122px;padding:15px 12px;gap:9px}
+.s31-menu-icon{width:58px;height:58px;border-radius:18px;display:grid;place-items:center}
+.s31-menu-icon svg{width:32px;height:32px;stroke-width:2.15}
+.s31-menu-card>b{font-size:13px;line-height:1.25}
+.s31-menu-card>small{font-size:10px;line-height:1.3}
+@media(max-width:380px){.s31-menu-icon{width:54px;height:54px}.s31-menu-icon svg{width:30px;height:30px}.s31-menu-card{min-height:116px}}
