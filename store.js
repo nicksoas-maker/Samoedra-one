@@ -120,7 +120,13 @@ export async function removeSupplier(sid){
  if((await listPromoProducts()).some(p=>p.distributorId===sid)||(await listPromoEntries()).some(e=>e.distributorId===sid))throw Error('Distributor / supplier masih terhubung dengan produk atau riwayat Promo Claim dan tidak dapat dihapus');
  await db.remove('suppliers',sid);
 }
-export async function removeInvoice(iid){if((await listPayments()).some(p=>p.invoiceId===iid))throw Error('Faktur memiliki riwayat pembayaran, termasuk yang dibatalkan, sehingga tidak dapat dihapus agar jejak transaksi tetap utuh');await db.remove('invoices',iid);}
+export async function removeInvoice(iid){
+ const [payments,purchases,returns,applications,settlements]=await Promise.all([listPayments(),listPurchases(),listPurchaseReturns(),listSupplierCreditApplications(),listSupplierCreditSettlements()]);
+ if(payments.some(p=>p.invoiceId===iid))throw Error('Faktur memiliki riwayat pembayaran, termasuk yang dibatalkan, sehingga tidak dapat dihapus agar jejak transaksi tetap utuh');
+ if(purchases.some(p=>p.invoiceId===iid)||returns.some(r=>r.invoiceId===iid))throw Error('Faktur sudah terhubung dengan transaksi pembelian atau retur dan tidak dapat dihapus');
+ if(applications.some(a=>a.targetInvoiceId===iid)||settlements.some(x=>x.invoiceId===iid))throw Error('Faktur memiliki riwayat kredit supplier dan tidak dapat dihapus');
+ await db.remove('invoices',iid);
+}
 export async function profile(){return (await db.all('meta')).find(x=>x.key==='businessName')?.value||'BERKAH SAMOEDRA ALAM';}
 export async function saveProfile(name){if(!name.trim())throw Error('Nama usaha wajib diisi');await db.put('meta',{id:'profile',key:'businessName',value:name.trim()});}
 export async function importData(data){return db.replaceAllAtomic(data);}
