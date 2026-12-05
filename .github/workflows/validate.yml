@@ -19,7 +19,7 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           set -e
-          for file in app.js store.js worker.js storage-idb.js backup-engine.js; do
+          for file in app.js store.js worker.js storage-idb.js backup-engine.js master-transfer.js; do
             if [ -f "$file" ]; then
               echo "Checking $file"
               node --input-type=module --check < "$file"
