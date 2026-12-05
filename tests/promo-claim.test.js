@@ -323,6 +323,8 @@ assert.equal(concurrentPayments.filter(x => x.status === 'rejected').length, 1);
 const concurrentInvoiceSaved = (await S.listInvoices()).find(x => x.id === concurrentPaymentInvoice.id);
 assert.equal(concurrentInvoiceSaved.paidAmount, 70000, 'Total pembayaran tidak boleh melebihi nilai faktur');
 assert.equal((await S.listPayments()).filter(x => x.invoiceId === concurrentPaymentInvoice.id).length, 1);
-assert.equal((await S.listCashflows()).filter(x => x.referenceType === 'invoice_payment' && (await S.listPayments()).some(p => p.id === x.referenceId && p.invoiceId === concurrentPaymentInvoice.id)).length, 1);
+const concurrentPaymentRows = await S.listPayments();
+const concurrentPaymentIds = new Set(concurrentPaymentRows.filter(p => p.invoiceId === concurrentPaymentInvoice.id).map(p => p.id));
+assert.equal((await S.listCashflows()).filter(x => x.referenceType === 'invoice_payment' && concurrentPaymentIds.has(x.referenceId)).length, 1);
 
 console.log('Promo Claim data tests: PASS');
