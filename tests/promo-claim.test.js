@@ -302,7 +302,7 @@ assert.throws(() => validateBackupPayload(unsafeIdBackup), /ID promoEntries tida
 
 const backup = await exportBackupPayload();
 assert.ok(validateBackupPayload(backup).promoDistributors.some(x => x.id === sharedCreated.id), 'Backup harus membawa master distributor/supplier gabungan');
-assert.equal(backup.schemaVersion, 7);
+assert.equal(backup.schemaVersion, 8);
 assert.equal(validateBackupPayload(backup).promoEntries.length, (await S.listPromoEntries()).length);
 assert.ok(validateBackupPayload(backup).promoDistributors.length >= 2);
 assert.ok(validateBackupPayload(backup).promoProducts.length >= 2);
@@ -494,7 +494,7 @@ assert.ok((await S.listInvoices()).some(x=>x.id===purchaseResult.invoice.id&&x.p
 await assert.rejects(S.createPurchase({supplierId:savedDistributor.id,date:'2026-12-05',dueDate:'2026-12-04',items:[{productId:salesProduct.id,quantity:1,unitCost:1}]}),/jatuh tempo tidak valid/);
 await assert.rejects(S.createPurchase({supplierId:savedDistributor.id,date:'2026-12-05',dueDate:'2026-12-05',items:[{productId:salesProduct.id,quantity:1,unitCost:1},{productId:'produk-bukan-supplier',quantity:1,unitCost:1}]}),/Produk tidak terdaftar/);
 const purchaseBackup=await exportBackupPayload();
-assert.equal(purchaseBackup.schemaVersion,7);
+assert.equal(purchaseBackup.schemaVersion,8);
 assert.ok(validateBackupPayload(purchaseBackup).purchases.some(x=>x.id===purchaseResult.purchase.id),'Backup harus menyimpan pembelian');
 const adjustment=await S.adjustStock({productId:salesProduct.id,quantity:3,date:'2026-12-05',note:'Stok opname - selisih lebih'});
 assert.equal(adjustment.product.stock,17);
@@ -504,8 +504,32 @@ const reduction=await S.adjustStock({productId:salesProduct.id,quantity:-2,date:
 assert.equal(reduction.product.stock,15);
 await assert.rejects(S.adjustStock({productId:salesProduct.id,quantity:-99,date:'2026-12-05',note:'Koreksi'}),/Stok akhir tidak boleh kurang dari nol/);
 await assert.rejects(S.adjustStock({productId:salesProduct.id,quantity:1,date:'2026-12-05',note:''}),/Alasan penyesuaian wajib diisi/);
+const purchaseLine=(await S.listPurchaseItems()).find(x=>x.purchaseId===purchaseResult.purchase.id);
+const firstPurchaseReturn=await S.createPurchaseReturn({purchaseId:purchaseResult.purchase.id,date:'2026-12-05',items:[{purchaseItemId:purchaseLine.id,quantity:1}]});
+assert.equal(firstPurchaseReturn.return.total,2500);
+assert.equal(firstPurchaseReturn.invoice.returnedAmount,2500);
+assert.equal(firstPurchaseReturn.invoice.supplierCredit,0);
+assert.equal(firstPurchaseReturn.invoice.status,'unpaid');
+assert.equal((await S.listProducts()).find(x=>x.id===salesProduct.id).stock,14,'Retur pembelian mengurangi stok kembali');
+assert.ok((await S.listStockMovements()).some(x=>x.productId===salesProduct.id&&x.type==='purchase_return'&&x.quantity===-1));
+await S.addPayment(purchaseResult.invoice.id,10000,'2026-12-05','Pelunasan setelah retur');
+const secondPurchaseReturn=await S.createPurchaseReturn({purchaseId:purchaseResult.purchase.id,date:'2026-12-05',items:[{purchaseItemId:purchaseLine.id,quantity:1}]});
+assert.equal(secondPurchaseReturn.invoice.returnedAmount,5000);
+assert.equal(secondPurchaseReturn.invoice.supplierCredit,2500,'Retur setelah tagihan dibayar menghasilkan kredit supplier');
+assert.equal(secondPurchaseReturn.invoice.status,'paid');
+assert.equal((await S.listProducts()).find(x=>x.id===salesProduct.id).stock,13);
+await assert.rejects(S.addPayment(purchaseResult.invoice.id,1,'2026-12-05','Pembayaran berlebih'),/melebihi sisa tagihan setelah retur/);
+await assert.rejects(S.createPurchaseReturn({purchaseId:purchaseResult.purchase.id,date:'2026-12-05',items:[{purchaseItemId:purchaseLine.id,quantity:99}]}),/Jumlah retur melebihi/);
+
 const adjustmentBackup=validateBackupPayload(await exportBackupPayload());
 assert.ok(adjustmentBackup.stockMovements.some(x=>x.type==='adjustment'&&x.quantity===3),'Backup harus menyimpan mutasi penyesuaian stok');
+const fullReturnBackup=validateBackupPayload(await exportBackupPayload());
+assert.equal(fullReturnBackup.purchaseReturns.length,2,'Backup harus menyimpan seluruh retur pembelian');
+assert.ok(fullReturnBackup.purchaseReturnItems.length>=2,'Backup harus menyimpan rincian retur pembelian');
+assert.equal(fullReturnBackup.invoices.find(x=>x.id===purchaseResult.invoice.id).supplierCredit,2500);
+const brokenPurchaseReturn=structuredClone(await exportBackupPayload());brokenPurchaseReturn.data.purchaseReturnItems[0].quantity=99;
+assert.throws(()=>validateBackupPayload(brokenPurchaseReturn),/Rincian retur pembelian|Jumlah retur pembelian/,'Backup harus menolak jumlah retur pembelian yang tidak konsisten');
+
 const validIntegrityBackup=await exportBackupPayload();
 const brokenSaleBalance=structuredClone(validIntegrityBackup);brokenSaleBalance.data.sales.find(x=>x.id===sale.id).balance=1;
 assert.throws(()=>validateBackupPayload(brokenSaleBalance),/Saldo piutang penjualan/,'Backup harus menolak saldo piutang yang tidak cocok');
