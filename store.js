@@ -160,12 +160,22 @@ export async function syncInvoicesToWorker(){
 export const listPromoEntries=()=>db.all('promoEntries');
 export const listPromoRedemptions=()=>db.all('promoRedemptions');
 export const listPromoCustomers=()=>db.all('promoCustomers');
+export async function addPromoCustomer(name){
+ const clean=String(name||'').trim();
+ if(!clean)throw Error('Nama pelanggan wajib diisi');
+ if(clean.length>120)throw Error('Nama pelanggan maksimal 120 karakter');
+ const old=(await listPromoCustomers()).find(x=>String(x.name||'').trim().toLocaleLowerCase('id-ID')===clean.toLocaleLowerCase('id-ID'));
+ if(old)throw Error('Pelanggan sudah terdaftar');
+ const row={id:id(),name:clean,createdAt:new Date().toISOString()};
+ await db.put('promoCustomers',row);return row;
+}
 export const listPromoBrands=()=>db.all('promoBrands');
 export const listPromoDistributors=()=>db.all('promoDistributors');
 export const listPromoProducts=()=>db.all('promoProducts');
 export async function addPromoDistributor(name){
  const clean=String(name||'').trim();
  if(!clean)throw Error('Nama distributor wajib diisi');
+  if(clean.length>120)throw Error('Nama distributor maksimal 120 karakter');
  const old=(await listPromoDistributors()).find(x=>x.name.toLowerCase()===clean.toLowerCase());
  if(old)throw Error('Distributor sudah terdaftar');
  const row={id:id(),name:clean,createdAt:new Date().toISOString()};
