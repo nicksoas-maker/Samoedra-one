@@ -21,6 +21,27 @@ const paymentInvoice = await S.addInvoice({
   dueDate: '2026-12-10',
   total: 100000
 });
+// Faktur dengan riwayat pembayaran void tetap harus dipertahankan agar relasi backup tidak yatim.
+const voidHistorySupplier = await S.addSupplier('Supplier Uji Riwayat Void');
+const voidHistoryInvoice = await S.addInvoice({
+  supplierId: voidHistorySupplier.id,
+  invoiceNumber: 'INV-VOID-HISTORY-001',
+  issueDate: '2026-12-05',
+  dueDate: '2026-12-10',
+  total: 50000
+});
+const dbForVoidHistory = await import('../storage-idb.js');
+await dbForVoidHistory.put('invoicePayments', {
+  id: 'payment-void-history-test',
+  invoiceId: voidHistoryInvoice.id,
+  amount: 10000,
+  paymentDate: '2026-12-05',
+  voided: true
+});
+await assert.rejects(S.removeInvoice(voidHistoryInvoice.id), /riwayat pembayaran/);
+assert.ok((await S.listInvoices()).some(x => x.id === voidHistoryInvoice.id), 'Faktur dengan riwayat void harus tetap tersimpan');
+assert.doesNotThrow(() => validateBackupPayload(await exportBackupPayload()), 'Backup harus tetap valid setelah percobaan hapus faktur void');
+
 const paymentBefore = {
   invoice: (await S.listInvoices()).find(x => x.id === paymentInvoice.id),
   payments: (await S.listPayments()).length,
