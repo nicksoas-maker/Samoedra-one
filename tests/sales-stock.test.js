@@ -59,6 +59,15 @@ await assert.rejects(
   /Stok .* tidak cukup/
 );
 
+// Dua penjualan bersamaan tidak boleh menghabiskan stok yang sama dua kali.
+const concurrentSales = await Promise.allSettled([
+  S.createSale({ customerId: customer.id, date: '2026-12-05', items: [{ productId: product.id, quantity: 10 }], paidAmount: 0 }),
+  S.createSale({ customerId: customer.id, date: '2026-12-05', items: [{ productId: product.id, quantity: 10 }], paidAmount: 0 })
+]);
+assert.equal(concurrentSales.filter(x => x.status === 'fulfilled').length, 1);
+assert.equal(concurrentSales.filter(x => x.status === 'rejected').length, 1);
+assert.equal((await S.listProducts()).find(x => x.id === product.id).stock, 7);
+
 const saleItem = (await S.listSaleItems()).find(x => x.saleId === sale.id);
 assert.ok(saleItem);
 await S.addSalePayment(sale.id, 26000, '2026-12-05', 'Pelunasan uji');
@@ -78,10 +87,10 @@ assert.equal(afterReturn.returnedAmount, 12000);
 assert.equal(afterReturn.refundedAmount, 12000);
 assert.equal(afterReturn.balance, 0);
 assert.equal(afterReturn.profit, 8000);
-assert.equal((await S.listProducts()).find(x => x.id === product.id).stock, 18);
+assert.equal((await S.listProducts()).find(x => x.id === product.id).stock, 8);
 
 const movements = (await S.listStockMovements()).filter(x => x.productId === product.id);
-assert.equal(movements.reduce((n, x) => n + x.quantity, 0), 18);
+assert.equal(movements.reduce((n, x) => n + x.quantity, 0), 8);
 assert.ok(movements.some(x => x.type === 'purchase' && x.quantity === 20));
 assert.ok(movements.some(x => x.type === 'sale' && x.quantity === -3));
 assert.ok(movements.some(x => x.type === 'return' && x.quantity === 1));
