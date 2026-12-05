@@ -8,7 +8,7 @@ const [app, css, index, sw] = await Promise.all([
   readFile(new URL('../sw.js', import.meta.url), 'utf8')
 ]);
 
-assert.match(app, /const APP_VERSION = 'V2\.19';/);
+assert.match(app, /const APP_VERSION = 'V2\.20';/);
 assert.match(app, /data-action="print-page"/);
 assert.match(app, /page === 'masters'/);
 assert.match(app, /page === 'sales'/);
@@ -29,7 +29,7 @@ assert.match(css, /\.bottomnav[^}]*overflow-x:auto/s);
 assert.match(app, /if \(a === 'print-page'\) \{ window\.print\(\); return; \}/);
 assert.match(css, /@media print\s*\{/);
 assert.match(css, /\.bottomnav[^}]*display:none/s);
-assert.match(index, /SAMOEDRA ONE V2\.19/);
+assert.match(index, /SAMOEDRA ONE V2\.20/);
 assert.match(index, /name="theme-color" content="#087fc1"/);
-assert.match(sw, /samoedra-one-flat-v30/);
+assert.match(sw, /samoedra-one-flat-v31/);
 console.log('Print and mobile UI tests: PASS');
