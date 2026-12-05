@@ -553,7 +553,7 @@ const supplierRefund=await S.settleSupplierCredit({invoiceId:purchaseResult.invo
 assert.equal(supplierRefund.invoice.supplierCredit,2000);
 assert.equal((await S.listSupplierCreditSettlements()).reduce((n,x)=>n+x.amount,0),500);
 assert.ok((await S.listCashflows()).some(x=>x.type==='income'&&x.category==='Pengembalian uang supplier'&&x.amount===500));
-await assert.rejects(S.settleSupplierCredit({invoiceId:purchaseResult.invoice.id,amount:1,date:'2026-12-05'}),/melebihi saldo kredit supplier/);
+await assert.rejects(S.settleSupplierCredit({invoiceId:purchaseResult.invoice.id,amount:2001,date:'2026-12-05'}),/melebihi saldo kredit supplier/);
 
 await assert.rejects(S.applySupplierCredit({invoiceId:targetInvoice.id,amount:6000,date:'2026-12-05'}),/melebihi sisa tagihan tujuan/);
 await assert.rejects(S.addPayment(targetInvoice.id,5001,'2026-12-05','Pembayaran melebihi sisa setelah kredit'),/melebihi sisa tagihan setelah retur/);
