@@ -237,15 +237,15 @@ async function createSalesReturnUnlocked(values){
  const original=allItems.filter(x=>x.saleId===sale.id);
  if(!original.length)throw Error('Rincian nota tidak ditemukan');
  const already=allReturnItems.filter(x=>allReturns.some(r=>r.id===x.returnId&&r.saleId===sale.id));
- const requested=[],stockWrites=[],movementWrites=[];let returnTotal=0,returnCost=0;
+ const requested=[],stockWrites=[],movementWrites=[],requestedByItem=new Map();let returnTotal=0,returnCost=0;
  for(const raw of values.items){
   const item=original.find(x=>x.id===raw.saleItemId);if(!item)throw Error('Barang retur tidak cocok dengan nota');
   const returned=already.filter(x=>x.saleItemId===item.id).reduce((n,x)=>n+Number(x.quantity||0),0);
-  const remaining=Number(item.quantity)-returned,quantity=Number(raw.quantity);
-  if(!Number.isSafeInteger(quantity)||quantity<=0||quantity>remaining)throw Error('Jumlah retur melebihi sisa barang yang boleh diretur');
+  const remaining=Number(item.quantity)-returned,quantity=Number(raw.quantity),alreadyRequested=requestedByItem.get(item.id)||0;
+  if(!Number.isSafeInteger(quantity)||quantity<=0||quantity+alreadyRequested>remaining)throw Error('Jumlah retur melebihi sisa barang yang boleh diretur');
   const lineTotal=quantity*Number(item.unitPrice||0),lineCost=quantity*Number(item.costPrice||0);
   if(!Number.isSafeInteger(lineTotal)||!Number.isSafeInteger(lineCost))throw Error('Nilai retur terlalu besar');
-  returnTotal+=lineTotal;returnCost+=lineCost;
+  requestedByItem.set(item.id,alreadyRequested+quantity);returnTotal+=lineTotal;returnCost+=lineCost;
   requested.push({id:id(),saleItemId:item.id,productId:item.productId,productName:item.productName,quantity,unit:item.unit||'pcs',unitPrice:item.unitPrice,costPrice:item.costPrice,lineTotal,lineCost});
   const product=products.find(p=>p.id===item.productId);if(!product)throw Error('Produk retur tidak ditemukan di master produk');
   const next=Number(product.stock||0)+quantity;if(!Number.isSafeInteger(next))throw Error('Stok setelah retur tidak valid');
