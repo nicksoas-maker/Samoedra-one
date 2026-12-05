@@ -221,8 +221,10 @@ async function redeemPromoEntryUnlocked(entryId,v){
  const distributor=String(v.distributor||e.distributor||'').trim();
  if(!distributor)throw Error('Nama distributor wajib diisi');
  if(e.distributor&&e.distributor.toLowerCase()!==distributor.toLowerCase())throw Error('Hadiah dari '+e.shop+' sudah tercatat untuk distributor '+e.distributor);
- const r={id:id(),entryId,shop:e.shop,brand:e.brand,distributor,redemptionDate,cashHanded:cash,cashReplacement:replacement,itemsHanded:items,replacementItems,notes:String(v.notes||''),createdAt:new Date().toISOString()};
- const next={...e,distributor,redeemedCash:(e.redeemedCash||0)+cash,redeemedItems:[...(e.redeemedItems||[])]};
+ const distributorRow=await ensurePromoDistributor(distributor);
+ const productRow=await ensurePromoProduct(e.product||e.brand,distributorRow.id);
+ const r={id:id(),entryId,shop:e.shop,brand:e.brand,product:e.product||e.brand,productId:productRow?.id||e.productId||null,distributorId:distributorRow.id,distributor,redemptionDate,cashHanded:cash,cashReplacement:replacement,itemsHanded:items,replacementItems,notes:String(v.notes||''),createdAt:new Date().toISOString()};
+ const next={...e,product:e.product||e.brand,productId:productRow?.id||e.productId||null,distributorId:distributorRow.id,distributor,redeemedCash:(e.redeemedCash||0)+cash,redeemedItems:[...(e.redeemedItems||[])]};
  for(const x of items){const old=next.redeemedItems.find(y=>itemKey(y)===itemKey(x));if(old)old.quantity+=x.quantity;else next.redeemedItems.push({...x});}
  await db.putManyAtomic([{store:'promoEntries',row:next},{store:'promoRedemptions',row:r}]);return r;
 }
