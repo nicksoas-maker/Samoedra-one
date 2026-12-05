@@ -687,3 +687,44 @@ body{letter-spacing:-.01em}
  .s31-compact-menu-icon{width:49px;height:49px;flex-basis:49px}
  .s31-compact-menu-icon svg{width:32px;height:32px}
 }
+
+
+/* V2.42 — premium dimensional icon system */
+.s31-compact-menu-grid{gap:10px}
+.s31-compact-menu-card{min-height:120px;padding:10px 4px 11px;gap:8px;border-radius:17px}
+.s31-compact-menu-icon{
+ position:relative;width:64px;height:64px;flex:0 0 64px;display:grid;place-items:center;
+ overflow:hidden;border-radius:19px;
+ background:linear-gradient(145deg,#ffffff 0%,#e7f2ff 48%,#c9def8 100%);
+ border:1px solid #ffffffd9;
+ box-shadow:inset 0 2px 3px #ffffff, inset 0 -4px 7px #426b9a24, 0 6px 11px #173d6828;
+}
+.s31-compact-menu-icon:before{
+ content:"";position:absolute;inset:2px 3px 48% 3px;border-radius:15px 15px 9px 9px;
+ background:linear-gradient(180deg,#ffffffbd,#ffffff00);pointer-events:none;
+}
+.s31-compact-menu-icon svg{
+ position:relative;z-index:1;width:43px;height:43px;fill:none;
+ stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;
+ filter:drop-shadow(0 2px 1px #17385b45) drop-shadow(0 4px 3px #17385b20);
+}
+.s31-compact-menu-card b{font-size:11px;line-height:1.25;font-weight:750;letter-spacing:-.01em;text-align:center}
+.s31-compact-sales{background:linear-gradient(145deg,#e7f3ff,#b8d9ff);color:#0868c9}
+.s31-compact-purchase{background:linear-gradient(145deg,#e4fff4,#a8eed5);color:#07865e}
+.s31-compact-cash{background:linear-gradient(145deg,#fff4df,#ffdaa0);color:#c7770c}
+.s31-compact-stock{background:linear-gradient(145deg,#f2eaff,#d8c3ff);color:#7043c5}
+.s31-compact-customer{background:linear-gradient(145deg,#eaf2ff,#bfd5ff);color:#356ac4}
+.s31-compact-supplier{background:linear-gradient(145deg,#e3fbff,#a9e8f1);color:#087f9b}
+.s31-compact-reminder{background:linear-gradient(145deg,#fff0f4,#ffcbd9);color:#c84469}
+.s31-compact-report{background:linear-gradient(145deg,#f0ebff,#d4c5ff);color:#704bc4}
+@media(max-width:380px){
+ .s31-compact-menu-grid{gap:8px}
+ .s31-compact-menu-card{min-height:112px;gap:7px}
+ .s31-compact-menu-icon{width:58px;height:58px;flex-basis:58px;border-radius:17px}
+ .s31-compact-menu-icon svg{width:39px;height:39px}
+ .s31-compact-menu-card b{font-size:10.5px}
+}
+@media(max-width:340px){
+ .s31-compact-menu-icon{width:53px;height:53px;flex-basis:53px}
+ .s31-compact-menu-icon svg{width:36px;height:36px}
+}
