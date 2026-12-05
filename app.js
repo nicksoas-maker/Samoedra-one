@@ -17,6 +17,7 @@ const nav = [
   ['masters', '▦', 'Data'],
   ['sales', '▣', 'Jual'],
   ['purchases', '▧', 'Beli'],
+  ['stock', '▣', 'Stok'],
   ['invoices', '▤', 'Tagihan'],
   ['cashflow', '⇄', 'Kas'],
   ['promo', '🎁', 'Promo'],
@@ -335,6 +336,28 @@ async function render() {
       '<div class="grid">'+stat('Total pembelian',fmt(total),'Akumulasi pembelian tercatat')+stat('Transaksi pembelian',d.purchases.length,'Bukti penerimaan barang')+stat('Supplier aktif',d.suppliers.length,'Database supplier')+'</div>'+
       '<div class="section-head"><input class="search" id="search" placeholder="Cari nomor pembelian, supplier, faktur..." value="'+esc(search)+'"></div>'+
       table(['No. Pembelian / Tanggal','Supplier','No. Faktur','Total','Status'],rows,'Belum ada pembelian. Catat penerimaan barang pertama.')+'<div class="section notice">Stok produk bertambah otomatis. Harga modal produk diperbarui menggunakan rata-rata tertimbang. Tagihan supplier dibuat otomatis dan dapat dibayar melalui menu Tagihan.</div>';
+  } else if (page === 'stock') {
+    const products=await S.listProducts();
+    const movements=await S.listStockMovements();
+    const stockRows=products.slice().sort((a,b)=>a.name.localeCompare(b.name,'id')).filter(x=>(x.name+' '+(x.sku||'')+' '+(x.distributorName||'')).toLocaleLowerCase('id-ID').includes(search.toLocaleLowerCase('id-ID'))).map(x=>{
+      const qty=Number(x.stock||0),cost=Number(x.costPrice||0);
+      return '<tr><td><b>'+esc(x.name)+'</b><div class="muted">'+esc(x.sku||'-')+' • '+esc(x.distributorName||'Supplier belum diatur')+'</div></td><td>'+qty+' '+esc(x.unit||'pcs')+'</td><td>'+fmt(cost)+'</td><td>'+fmt(qty*cost)+'</td><td><span class="badge '+(qty<=0?'overdue':'paid')+'">'+(qty<=0?'Stok habis':'Tersedia')+'</span></td></tr>';
+    });
+    const totalUnits=products.reduce((n,x)=>n+Number(x.stock||0),0);
+    const stockValue=products.reduce((n,x)=>n+Number(x.stock||0)*Number(x.costPrice||0),0);
+    const emptyCount=products.filter(x=>Number(x.stock||0)<=0).length;
+    const movementRows=movements.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||String(b.createdAt||'').localeCompare(String(a.createdAt||''))).slice(0,30).map(x=>{
+      const product=products.find(p=>p.id===x.productId);
+      const type=x.type==='purchase'?'Barang masuk':x.type==='sale'?'Barang keluar':'Penyesuaian';
+      const qty=Number(x.quantity||0);
+      return '<tr><td>'+esc(formatIndoDate(x.date))+'</td><td>'+esc(product?.name||'Produk dihapus')+'</td><td>'+type+'</td><td class="amount">'+(qty>0?'+':'')+qty+' '+esc(product?.unit||'pcs')+'</td><td>'+esc(x.note||'-')+'</td></tr>';
+    });
+    content='<div class="welcome"><div><h1>Persediaan Stok</h1><div class="muted">Pantau stok, nilai persediaan, dan pergerakan barang.</div></div><button class="btn light" data-action="print-page">Cetak / PDF</button></div>'+
+      '<div class="grid">'+stat('Jumlah jenis produk',products.length,'Master produk')+stat('Total kuantitas',totalUnits,'Akumulasi angka satuan')+stat('Nilai persediaan',fmt(stockValue),'Perkiraan berdasarkan harga modal')+stat('Produk stok habis',emptyCount,'Perlu pengadaan')+'</div>'+
+      '<div class="section-head"><input class="search" id="search" placeholder="Cari nama produk, SKU, supplier..." value="'+esc(search)+'"></div>'+
+      table(['Produk / Supplier','Stok','Harga modal','Nilai stok','Status'],stockRows,'Belum ada produk. Tambahkan produk terlebih dahulu.')+
+      '<div class="section"><h2>Riwayat pergerakan stok</h2>'+table(['Tanggal','Produk','Jenis','Jumlah','Keterangan'],movementRows,'Belum ada pergerakan stok.')+'</div>'+
+      '<div class="section notice">Stok bertambah dari pembelian dan berkurang dari penjualan. Nilai persediaan dihitung dari stok saat ini dikalikan harga modal terakhir/rata-rata tertimbang. Pastikan satuan setiap produk konsisten.</div>';
   } else if (page === 'suppliers') {
     const rows = d.suppliers
       .filter((x) => x.name.toLowerCase().includes(search.toLowerCase()))
