@@ -13,9 +13,40 @@ function validIsoDate(value){
  const d=new Date(v+'T00:00:00Z');
  return !Number.isNaN(d.getTime())&&d.toISOString().slice(0,10)===v;
 }
+async function migrateDistributorMaster(){
+ const data=await db.snapshot();
+ const legacy=Array.isArray(data.promoDistributors)?data.promoDistributors:[];
+ if(!legacy.length)return;
+ const suppliers=[...data.suppliers],byName=new Map(suppliers.map(x=>[String(x.name||'').trim().toLocaleLowerCase('id-ID'),x]));
+ const idMap=new Map(),writes=[];
+ for(const old of legacy){
+  const key=String(old.name||'').trim().toLocaleLowerCase('id-ID');
+  if(!key)continue;
+  let current=byName.get(key);
+  if(!current){
+   current={id:old.id,name:String(old.name).trim(),phone:old.phone||'',notes:old.notes||'',createdAt:old.createdAt||new Date().toISOString()};
+   suppliers.push(current);byName.set(key,current);writes.push({store:'suppliers',row:current});
+  }
+  idMap.set(old.id,current);
+ }
+ for(const p of data.promoProducts){
+  const target=idMap.get(p.distributorId)||byName.get(String(p.distributorName||'').trim().toLocaleLowerCase('id-ID'));
+  if(target&&(p.distributorId!==target.id||p.distributorName!==target.name))writes.push({store:'promoProducts',row:{...p,distributorId:target.id,distributorName:target.name}});
+ }
+ for(const e of data.promoEntries){
+  const target=idMap.get(e.distributorId)||byName.get(String(e.distributor||'').trim().toLocaleLowerCase('id-ID'));
+  if(target&&(e.distributorId!==target.id||e.distributor!==target.name))writes.push({store:'promoEntries',row:{...e,distributorId:target.id,distributor:target.name}});
+ }
+ for(const r of data.promoRedemptions){
+  const target=idMap.get(r.distributorId)||byName.get(String(r.distributor||'').trim().toLocaleLowerCase('id-ID'));
+  if(target&&(r.distributorId!==target.id||r.distributor!==target.name))writes.push({store:'promoRedemptions',row:{...r,distributorId:target.id,distributor:target.name}});
+ }
+ if(writes.length)await db.putManyAtomic(writes);
+}
 export async function init(){
  const m=await db.all('meta');
  if(!m.some(x=>x.key==='businessName'))await db.put('meta',{id:'profile',key:'businessName',value:'BERKAH SAMOEDRA ALAM'});
+ await migrateDistributorMaster();
  const oldPromo=await db.all('promoEntries');
  for(const entry of oldPromo){
   await ensurePromoMaster('promoCustomers',entry.shop);
@@ -31,7 +62,14 @@ export async function init(){
  }
 }
 export const listSuppliers=()=>db.all('suppliers');export const listInvoices=()=>db.all('invoices');export const listPayments=()=>db.all('invoicePayments');export const listCashflows=()=>db.all('cashflows');
-export async function addSupplier(name,phone='',notes=''){name=name.trim();if(!name)throw Error('Nama supplier wajib diisi');if((await listSuppliers()).some(s=>s.name.toLowerCase()===name.toLowerCase()))throw Error('Supplier sudah terdaftar');const row={id:id(),name,phone,notes,createdAt:new Date().toISOString()};await db.put('suppliers',row);return row;}
+export async function addSupplier(name,phone='',notes=''){
+ name=String(name||'').trim();if(!name)throw Error('Nama distributor / supplier wajib diisi');
+ if(name.length>120)throw Error('Nama maksimal 120 karakter');
+ const old=(await listSuppliers()).find(s=>String(s.name||'').trim().toLocaleLowerCase('id-ID')===name.toLocaleLowerCase('id-ID'));
+ if(old)throw Error('Distributor / supplier sudah terdaftar');
+ const row={id:id(),name,phone:String(phone||'').trim(),notes:String(notes||'').trim(),createdAt:new Date().toISOString()};
+ await db.put('suppliers',row);return row;
+}
 export async function addInvoice(v){const suppliers=await listSuppliers();if(!suppliers.some(s=>s.id===v.supplierId))throw Error('Pilih supplier');if(!validIsoDate(v.issueDate)||!validIsoDate(v.dueDate))throw Error('Tanggal faktur atau jatuh tempo tidak valid');if(v.dueDate<v.issueDate)throw Error('Tanggal jatuh tempo tidak boleh sebelum tanggal faktur');const rawNum=(v.invoiceNumber||'').trim();const number=rawNum||`TAG-${Date.now().toString(36).toUpperCase()}`;if(rawNum&&(await listInvoices()).some(x=>x.supplierId===v.supplierId&&x.invoiceNumber.toLowerCase()===number.toLowerCase()))throw Error('Nomor faktur sudah ada untuk supplier ini');const total=Number(v.total);if(!Number.isSafeInteger(total)||total<=0||total>100000000000)throw Error('Nominal faktur tidak valid');const row={id:id(),supplierId:v.supplierId,invoiceNumber:number,issueDate:v.issueDate,dueDate:v.dueDate,total,paidAmount:0,status:'unpaid',notes:v.notes||'',createdAt:new Date().toISOString()};await db.put('invoices',row);return row;}
 async function addPaymentUnlocked(invoiceId,amount,date=today(),note=''){
  const n=Number(amount);
@@ -170,22 +208,15 @@ export async function addPromoCustomer(name){
  await db.put('promoCustomers',row);return row;
 }
 export const listPromoBrands=()=>db.all('promoBrands');
-export const listPromoDistributors=()=>db.all('promoDistributors');
+// Satu master untuk pemasok faktur dan distributor promo. Store lama hanya untuk migrasi/backup.
+export const listPromoDistributors=()=>listSuppliers();
 export const listPromoProducts=()=>db.all('promoProducts');
-export async function addPromoDistributor(name){
- const clean=String(name||'').trim();
- if(!clean)throw Error('Nama distributor wajib diisi');
-  if(clean.length>120)throw Error('Nama distributor maksimal 120 karakter');
- const old=(await listPromoDistributors()).find(x=>x.name.toLowerCase()===clean.toLowerCase());
- if(old)throw Error('Distributor sudah terdaftar');
- const row={id:id(),name:clean,createdAt:new Date().toISOString()};
- await db.put('promoDistributors',row);return row;
-}
+export async function addPromoDistributor(name){return addSupplier(name);}
 async function ensurePromoDistributor(name){
  const clean=String(name||'').trim();if(!clean)return null;
  const old=(await listPromoDistributors()).find(x=>x.name.toLowerCase()===clean.toLowerCase());
  if(old)return old;
- return addPromoDistributor(clean);
+ return addSupplier(clean);
 }
 export async function addPromoProduct(name,distributorId){
  const clean=String(name||'').trim();
