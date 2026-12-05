@@ -16,6 +16,7 @@ assert.match(app, /page === 'sales'/);
 assert.match(app, /page === 'purchases'/);
 assert.match(app, /Laporan usaha/);
 assert.match(app, /Laba kotor/);
+assert.match(app, /sudah memperhitungkan retur penjualan/);
 assert.match(app, /Akumulasi pembelian per supplier/);
 assert.match(app, /data-action="new-purchase"/);
 assert.match(app, /data-action="return-purchase"/);
