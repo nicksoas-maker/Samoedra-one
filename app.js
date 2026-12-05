@@ -3,7 +3,7 @@ import { requestPersistentStorage, getStorageMode } from './storage-idb.js';
 import { exportBackupPayload, restoreBackupPayload } from './backup-engine.js';
 import { exportMasterCSV, importMasterCSV } from './master-transfer.js';
 
-const APP_VERSION = 'V2.28';
+const APP_VERSION = 'V2.29';
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -13,16 +13,9 @@ let search = '';
 
 const nav = [
   ['dashboard', '⌂', 'Beranda'],
-  ['suppliers', '♙', 'Supplier'],
-  ['masters', '▦', 'Data'],
-  ['sales', '▣', 'Jual'],
-  ['purchases', '▧', 'Beli'],
-  ['stock', '▣', 'Stok'],
-  ['invoices', '▤', 'Tagihan'],
-  ['cashflow', '⇄', 'Kas'],
-  ['promo', '🎁', 'Promo'],
-  ['reports', '▥', 'Laporan'],
-  ['settings', '⚙', 'Pengaturan']
+  ['datahub', '▦', 'Data'],
+  ['transhub', '⇄', 'Transaksi'],
+  ['more', '☰', 'Menu']
 ];
 
 const today = () => {
@@ -173,7 +166,13 @@ async function render() {
   let content = '';
 
 
-  if (page === 'promo') {
+  if (page === 'datahub') {
+    content='<div class="simple-hub"><h1>Data</h1><p>Kelola data usaha dalam satu tempat.</p><div class="simple-hub-grid"><button data-page="masters"><span>♙</span><b>Pelanggan & Produk</b><small>Database usaha</small></button><button data-page="suppliers"><span>♧</span><b>Supplier</b><small>Daftar pemasok</small></button><button data-page="stock"><span>▦</span><b>Stok</b><small>Persediaan barang</small></button></div></div>';
+  } else if (page === 'transhub') {
+    content='<div class="simple-hub"><h1>Transaksi</h1><p>Catat barang masuk dan penjualan.</p><div class="simple-hub-grid"><button data-page="sales"><span>↗</span><b>Penjualan</b><small>Transaksi pelanggan</small></button><button data-page="purchases"><span>↙</span><b>Pembelian</b><small>Barang dari supplier</small></button></div></div>';
+  } else if (page === 'more') {
+    content='<div class="simple-hub"><h1>Menu lainnya</h1><p>Fitur pendukung pengelolaan usaha.</p><div class="simple-hub-grid"><button data-page="invoices"><span>▤</span><b>Tagihan</b><small>Utang supplier</small></button><button data-page="cashflow"><span>⇄</span><b>Kas</b><small>Pemasukan & pengeluaran</small></button><button data-page="promo"><span>🎁</span><b>Promo</b><small>Hadiah dan klaim</small></button><button data-page="reports"><span>▥</span><b>Laporan</b><small>Ringkasan usaha</small></button><button data-page="settings"><span>⚙</span><b>Pengaturan</b><small>Backup dan konfigurasi</small></button></div></div>';
+  } else if (page === 'promo') {
     const entries = await S.listPromoEntries();
     const customers = await S.listPromoCustomers();
     const brands = await S.listPromoBrands();
