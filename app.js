@@ -316,9 +316,9 @@ async function render() {
     const customers=await S.listPromoCustomers();
     const products=await S.listPromoProducts();
     const suppliers=await S.listSuppliers();
-    const customerRows=customers.slice().sort((a,b)=>a.name.localeCompare(b.name,'id')).map(x=>'<tr><td><b>'+esc(x.name)+'</b><div class="muted">'+esc(x.phone||'-')+(x.address?' • '+esc(x.address):'')+'</div></td><td><button class="btn danger small" data-del-customer="'+esc(x.id)+'">Hapus</button></td></tr>');
+    const customerRows=customers.slice().sort((a,b)=>a.name.localeCompare(b.name,'id')).map(x=>'<tr><td><b>'+esc(x.name)+'</b><div class="muted">'+esc(x.phone||'-')+(x.address?' • '+esc(x.address):'')+'</div></td><td><div class="actions"><button class="btn light small" data-edit-customer="'+esc(x.id)+'">Edit</button><button class="btn danger small" data-del-customer="'+esc(x.id)+'">Hapus</button></div></td></tr>');
     const supplierMap=new Map(suppliers.map(x=>[x.id,x.name]));
-    const productRows=products.slice().sort((a,b)=>a.name.localeCompare(b.name,'id')).map(x=>'<tr><td><b>'+esc(x.name)+'</b><div class="muted">'+esc(x.sku||'-')+'</div></td><td>'+esc(supplierMap.get(x.distributorId)||x.distributorName||'-')+'</td><td>'+Number(x.stock||0)+' '+esc(x.unit||'pcs')+'</td><td>'+fmt(x.sellPrice||0)+'</td><td><button class="btn danger small" data-del-product="'+esc(x.id)+'">Hapus</button></td></tr>');
+    const productRows=products.slice().sort((a,b)=>a.name.localeCompare(b.name,'id')).map(x=>'<tr><td><b>'+esc(x.name)+'</b><div class="muted">'+esc(x.sku||'-')+'</div></td><td>'+esc(supplierMap.get(x.distributorId)||x.distributorName||'-')+'</td><td>'+Number(x.stock||0)+' '+esc(x.unit||'pcs')+'</td><td>'+fmt(x.sellPrice||0)+'</td><td><div class="actions"><button class="btn light small" data-edit-product="'+esc(x.id)+'">Edit</button><button class="btn danger small" data-del-product="'+esc(x.id)+'">Hapus</button></div></td></tr>');
     content='<div class="welcome"><div><h1>Database Usaha</h1><div class="muted">Master pelanggan dan produk yang tersimpan di perangkat ini.</div></div></div>'+
       '<div class="section card"><div class="section-head"><h2>Pelanggan</h2><button class="btn gold small" data-action="new-master-customer">+ Pelanggan</button></div>'+table(['Nama pelanggan','Aksi'],customerRows,'Belum ada pelanggan. Tambahkan data pelanggan pertama.')+'</div>'+
       '<div class="section card"><div class="section-head"><h2>Produk</h2><button class="btn gold small" data-action="new-master-product">+ Produk</button></div>'+
@@ -938,6 +938,21 @@ document.addEventListener('click', async (e) => {
     }
   }
 
+  const customerEditEl=findAttrTarget(e,'data-edit-customer');
+  if(customerEditEl){
+    const customer=(await S.listCustomers()).find(x=>x.id===customerEditEl.getAttribute('data-edit-customer'));
+    if(!customer)return toast('Pelanggan tidak ditemukan');
+    modalForm('Edit pelanggan','<div class="formgrid">'+field('Nama pelanggan / toko','name','text',true,'maxlength="120"')+field('Nomor HP','phone','tel',false)+field('Alamat','address','text',false,'maxlength="180"')+field('Catatan','notes','text',false)+'</div>',f=>S.updateCustomer(customer.id,{name:f.get('name'),phone:f.get('phone'),address:f.get('address'),notes:f.get('notes')}),{name:customer.name,phone:customer.phone||'',address:customer.address||'',notes:customer.notes||''});
+    return;
+  }
+  const productEditEl=findAttrTarget(e,'data-edit-product');
+  if(productEditEl){
+    const product=(await S.listProducts()).find(x=>x.id===productEditEl.getAttribute('data-edit-product'));
+    if(!product)return toast('Produk tidak ditemukan');
+    const suppliers=await S.listSuppliers();
+    modalForm('Edit produk','<div class="formgrid">'+selectField('Supplier','supplierId',suppliers.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join(''))+field('Nama produk','name','text',true,'maxlength="100"')+field('Kode produk / SKU','sku','text',false,'maxlength="50"')+selectField('Satuan','unit','<option value="botol">Botol</option><option value="dus">Dus / Karton</option><option value="pak">Pak</option><option value="cup">Cup</option><option value="pcs">Pcs</option>')+field('Stok saat ini','stock','number',false,'disabled')+field('Harga modal per satuan (Rp)','costPrice','number',true,'min="0" step="1"')+field('Harga jual per satuan (Rp)','sellPrice','number',true,'min="0" step="1"')+'</div><div class="notice">Stok tidak diubah melalui form edit agar riwayat mutasi tetap akurat. Gunakan menu Stok untuk penyesuaian.</div>',f=>S.updateProduct(product.id,{name:f.get('name'),supplierId:f.get('supplierId'),sku:f.get('sku'),unit:f.get('unit'),costPrice:f.get('costPrice'),sellPrice:f.get('sellPrice')}),{supplierId:product.distributorId,name:product.name,sku:product.sku||'',unit:product.unit||'pcs',stock:product.stock??0,costPrice:product.costPrice??0,sellPrice:product.sellPrice??0});
+    return;
+  }
   const customerDeleteEl=findAttrTarget(e,'data-del-customer');
   if(customerDeleteEl){
     try{await S.removePromoCustomer(customerDeleteEl.getAttribute('data-del-customer'));toast('Pelanggan dihapus');await render();}
