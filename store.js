@@ -108,13 +108,8 @@ async function addPaymentUnlocked(invoiceId,amount,date=today(),note=''){
   }catch(err){reject(err);}
  });
 }
-let paymentMutationQueue=Promise.resolve();
 function withPaymentMutationLock(task){
- if(typeof navigator!=='undefined'&&navigator.locks&&typeof navigator.locks.request==='function')
-  return navigator.locks.request('samoedra-one-invoice-payment',{mode:'exclusive'},task);
- const result=paymentMutationQueue.then(task,task);
- paymentMutationQueue=result.catch(()=>{});
- return result;
+ return withSaleMutationLock(task);
 }
 export function addPayment(invoiceId,amount,date=today(),note=''){
  return withPaymentMutationLock(()=>addPaymentUnlocked(invoiceId,amount,date,note));
