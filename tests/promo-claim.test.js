@@ -456,7 +456,7 @@ assert.equal(paidSale.balance,0);
 assert.equal(paidSale.status,'paid');
 await assert.rejects(S.addSalePayment(sale.id,1,'2026-12-05','kelebihan'),/melebihi sisa piutang/);
 const salesBackup=await exportBackupPayload();
-assert.equal(salesBackup.schemaVersion,5);
+assert.equal(salesBackup.schemaVersion,6);
 assert.ok(validateBackupPayload(salesBackup).sales.some(x=>x.id===sale.id),'Backup harus menyimpan transaksi penjualan');
 const purchaseResult=await S.createPurchase({supplierId:savedDistributor.id,date:'2026-12-05',dueDate:'2026-12-12',invoiceNumber:'FAKTUR-PEMBELIAN-UJI',items:[{productId:salesProduct.id,quantity:5,unitCost:2500}]});
 assert.equal(purchaseResult.purchase.total,12500);
