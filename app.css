@@ -632,3 +632,5 @@ body{letter-spacing:-.01em}
  .s31-compact-menu-grid{gap:5px}.s31-compact-menu-card{min-height:72px}.s31-compact-menu-icon{width:34px;height:34px}.s31-compact-menu-icon svg{width:24px;height:24px}
  .s31-compact-kpis strong{font-size:14px}
 }
+
+@media(max-width:760px){.wrap:has(.s31-compact-head)>.footer{display:none}}
