@@ -7,7 +7,23 @@ const today=()=>{
 };
 export const money=n=>new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(Number(n)||0);
 export const dateNow=today;
-export async function init(){const m=await db.all('meta');if(!m.some(x=>x.key==='businessName'))await db.put('meta',{id:'profile',key:'businessName',value:'BERKAH SAMOEDRA ALAM'});const oldPromo=await db.all('promoEntries');for(const entry of oldPromo){await ensurePromoMaster('promoCustomers',entry.shop);await ensurePromoMaster('promoBrands',entry.brand,{distributor:entry.distributor||''});}}
+export async function init(){
+ const m=await db.all('meta');
+ if(!m.some(x=>x.key==='businessName'))await db.put('meta',{id:'profile',key:'businessName',value:'BERKAH SAMOEDRA ALAM'});
+ const oldPromo=await db.all('promoEntries');
+ for(const entry of oldPromo){
+  await ensurePromoMaster('promoCustomers',entry.shop);
+  await ensurePromoMaster('promoBrands',entry.brand,{distributor:entry.distributor||''});
+  const distributorName=String(entry.distributor||'').trim();
+  let distributor=null;
+  if(distributorName) distributor=await ensurePromoDistributor(distributorName);
+  const productName=String(entry.product||entry.brand||'').trim();
+  if(productName) {
+   const product=await ensurePromoProduct(productName,distributor?.id||'');
+   if(!entry.productId||!entry.distributorId) await db.put('promoEntries',{...entry,product:product.name,productId:product.id,distributorId:distributor?.id||null,distributor:distributor?.name||distributorName});
+  }
+ }
+}
 export const listSuppliers=()=>db.all('suppliers');export const listInvoices=()=>db.all('invoices');export const listPayments=()=>db.all('invoicePayments');export const listCashflows=()=>db.all('cashflows');
 export async function addSupplier(name,phone='',notes=''){name=name.trim();if(!name)throw Error('Nama supplier wajib diisi');if((await listSuppliers()).some(s=>s.name.toLowerCase()===name.toLowerCase()))throw Error('Supplier sudah terdaftar');const row={id:id(),name,phone,notes,createdAt:new Date().toISOString()};await db.put('suppliers',row);return row;}
 export async function addInvoice(v){const suppliers=await listSuppliers();if(!suppliers.some(s=>s.id===v.supplierId))throw Error('Pilih supplier');const rawNum=(v.invoiceNumber||'').trim();const number=rawNum||`TAG-${Date.now().toString(36).toUpperCase()}`;if(rawNum&&(await listInvoices()).some(x=>x.supplierId===v.supplierId&&x.invoiceNumber.toLowerCase()===number.toLowerCase()))throw Error('Nomor faktur sudah ada untuk supplier ini');const total=Number(v.total);if(!Number.isSafeInteger(total)||total<=0||total>100000000000)throw Error('Nominal faktur tidak valid');const row={id:id(),supplierId:v.supplierId,invoiceNumber:number,issueDate:v.issueDate,dueDate:v.dueDate,total,paidAmount:0,status:'unpaid',notes:v.notes||'',createdAt:new Date().toISOString()};await db.put('invoices',row);return row;}
@@ -92,6 +108,39 @@ export const listPromoEntries=()=>db.all('promoEntries');
 export const listPromoRedemptions=()=>db.all('promoRedemptions');
 export const listPromoCustomers=()=>db.all('promoCustomers');
 export const listPromoBrands=()=>db.all('promoBrands');
+export const listPromoDistributors=()=>db.all('promoDistributors');
+export const listPromoProducts=()=>db.all('promoProducts');
+export async function addPromoDistributor(name){
+ const clean=String(name||'').trim();
+ if(!clean)throw Error('Nama distributor wajib diisi');
+ const old=(await listPromoDistributors()).find(x=>x.name.toLowerCase()===clean.toLowerCase());
+ if(old)throw Error('Distributor sudah terdaftar');
+ const row={id:id(),name:clean,createdAt:new Date().toISOString()};
+ await db.put('promoDistributors',row);return row;
+}
+async function ensurePromoDistributor(name){
+ const clean=String(name||'').trim();if(!clean)return null;
+ const old=(await listPromoDistributors()).find(x=>x.name.toLowerCase()===clean.toLowerCase());
+ if(old)return old;
+ return addPromoDistributor(clean);
+}
+export async function addPromoProduct(name,distributorId){
+ const clean=String(name||'').trim();
+ if(!clean)throw Error('Nama produk wajib diisi');
+ const distributor=(await listPromoDistributors()).find(x=>x.id===distributorId);
+ if(!distributor)throw Error('Pilih distributor produk');
+ const old=(await listPromoProducts()).find(x=>x.distributorId===distributorId&&x.name.toLowerCase()===clean.toLowerCase());
+ if(old)throw Error('Produk sudah terdaftar pada distributor ini');
+ const row={id:id(),name:clean,distributorId,distributorName:distributor.name,createdAt:new Date().toISOString()};
+ await db.put('promoProducts',row);return row;
+}
+async function ensurePromoProduct(name,distributorId){
+ const clean=String(name||'').trim();if(!clean)return null;
+ const old=(await listPromoProducts()).find(x=>x.distributorId===(distributorId||'')&&x.name.toLowerCase()===clean.toLowerCase());
+ if(old)return old;
+ if(!distributorId)return null;
+ return addPromoProduct(clean,distributorId);
+}
 
 async function ensurePromoMaster(store,name,extra={}) {
  const clean=String(name||'').trim();
@@ -122,15 +171,26 @@ function normalizePromoItems(rawItems,{allowZero=false}={}) {
  return items;
 }
 export async function addPromoEntry(v){
- const shop=String(v.shop||'').trim(),brand=String(v.brand||'').trim(),distributor=String(v.distributor||'').trim();
- if(!shop||!brand)throw Error('Nama toko dan merek wajib diisi');
+ const shop=String(v.shop||'').trim(),brand=String(v.product||v.brand||'').trim();
+ let distributor=String(v.distributor||'').trim(),distributorId=String(v.distributorId||'');
+ if(!shop||!brand)throw Error('Nama toko dan produk wajib diisi');
+ let distributorRow=distributorId?(await listPromoDistributors()).find(x=>x.id===distributorId):null;
+ if(distributorId&&!distributorRow)throw Error('Distributor tidak ditemukan');
+ if(distributorRow)distributor=distributorRow.name;
+ if(distributor&&!distributorRow)distributorRow=await ensurePromoDistributor(distributor);
+ let productRow=v.productId?(await listPromoProducts()).find(x=>x.id===v.productId):null;
+ if(v.productId&&!productRow)throw Error('Produk tidak ditemukan');
+ if(productRow&&productRow.distributorId!==distributorRow?.id)throw Error('Produk tidak sesuai dengan distributor yang dipilih');
+ if(!productRow&&distributorRow)productRow=await ensurePromoProduct(brand,distributorRow.id);
+ if(!distributorRow&&productRow){distributorRow=(await listPromoDistributors()).find(x=>x.id===productRow.distributorId);distributor=distributorRow?.name||'';distributorId=distributorRow?.id||'';}
+
  const collectionDate=v.collectionDate||today();if(!validPromoDate(collectionDate))throw Error('Tanggal penerimaan hadiah tidak valid');
  const cash=Number(v.cashAmount||0);if(!Number.isSafeInteger(cash)||cash<0)throw Error('Nominal uang tidak valid');
  const items=normalizePromoItems(v.items);
  if(cash===0&&!items.length)throw Error('Isi nominal uang atau hadiah barang');
  await ensurePromoMaster('promoCustomers',shop);
  await ensurePromoMaster('promoBrands',brand,{distributor});
- const row={id:id(),shop,brand,distributor,collectionDate,cashAmount:cash,items,redeemedCash:0,redeemedItems:[],customerStatus:'Belum Tukar',customerSettledAt:null,notes:String(v.notes||'').trim(),createdAt:new Date().toISOString()};
+ const row={id:id(),shop,brand,product:brand,productId:productRow?.id||null,distributorId:distributorRow?.id||null,distributor,collectionDate,cashAmount:cash,items,redeemedCash:0,redeemedItems:[],customerStatus:'Belum Tukar',customerSettledAt:null,notes:String(v.notes||'').trim(),createdAt:new Date().toISOString()};
  await db.put('promoEntries',row);return row;
 }
 export function promoCustomerStatus(e){return e.customerStatus==='Sudah Tukar'?'Sudah Tukar':'Belum Tukar';}
@@ -161,8 +221,10 @@ async function redeemPromoEntryUnlocked(entryId,v){
  const distributor=String(v.distributor||e.distributor||'').trim();
  if(!distributor)throw Error('Nama distributor wajib diisi');
  if(e.distributor&&e.distributor.toLowerCase()!==distributor.toLowerCase())throw Error('Hadiah dari '+e.shop+' sudah tercatat untuk distributor '+e.distributor);
- const r={id:id(),entryId,shop:e.shop,brand:e.brand,distributor,redemptionDate,cashHanded:cash,cashReplacement:replacement,itemsHanded:items,replacementItems,notes:String(v.notes||''),createdAt:new Date().toISOString()};
- const next={...e,distributor,redeemedCash:(e.redeemedCash||0)+cash,redeemedItems:[...(e.redeemedItems||[])]};
+ const distributorRow=await ensurePromoDistributor(distributor);
+ const productRow=await ensurePromoProduct(e.product||e.brand,distributorRow.id);
+ const r={id:id(),entryId,shop:e.shop,brand:e.brand,product:e.product||e.brand,productId:productRow?.id||e.productId||null,distributorId:distributorRow.id,distributor,redemptionDate,cashHanded:cash,cashReplacement:replacement,itemsHanded:items,replacementItems,notes:String(v.notes||''),createdAt:new Date().toISOString()};
+ const next={...e,product:e.product||e.brand,productId:productRow?.id||e.productId||null,distributorId:distributorRow.id,distributor,redeemedCash:(e.redeemedCash||0)+cash,redeemedItems:[...(e.redeemedItems||[])]};
  for(const x of items){const old=next.redeemedItems.find(y=>itemKey(y)===itemKey(x));if(old)old.quantity+=x.quantity;else next.redeemedItems.push({...x});}
  await db.putManyAtomic([{store:'promoEntries',row:next},{store:'promoRedemptions',row:r}]);return r;
 }
@@ -183,6 +245,7 @@ async function redeemPromoBatchUnlocked(v) {
  if(!allocations.length)throw Error('Pilih minimal satu hadiah yang diserahkan atau pengganti yang diterima');
  const batchId=id(),date=v.redemptionDate||today(),distributor=String(v.distributor||'').trim();
  if(!distributor)throw Error('Nama distributor wajib diisi');
+ const distributorRow=await ensurePromoDistributor(distributor);
  const conflicting=allocations.find(x=>x.distributor&&x.distributor.toLowerCase()!==distributor.toLowerCase());
  if(conflicting)throw Error('Hadiah dari '+conflicting.shop+' tercatat untuk distributor '+conflicting.distributor+'. Pisahkan penukaran berdasarkan distributor.');
  if(!validPromoDate(date))throw Error('Tanggal penukaran tidak valid');
@@ -190,7 +253,13 @@ async function redeemPromoBatchUnlocked(v) {
  for(const a of allocations){for(const x of a.itemsHanded){const k=itemKey(x),old=allItems.get(k);if(old)old.quantity+=x.quantity;else allItems.set(k,{...x});}for(const x of a.replacementItems){const k=itemKey(x),old=allReplacement.get(k);if(old)old.quantity+=x.quantity;else allReplacement.set(k,{...x});}}
  const redemption={id:batchId,batchId,distributor,redemptionDate:date,shop:allocations.length===1?allocations[0].shop:allocations.length+' toko',brand:[...new Set(allocations.map(x=>x.brand))].join(', '),cashHanded:totalCash,cashReplacement:totalReplacement,itemsHanded:[...allItems.values()],replacementItems:[...allReplacement.values()],allocations,notes:String(v.notes||''),createdAt:new Date().toISOString()};
  const writes=[{store:'promoRedemptions',row:redemption}];
- for(const a of allocations){const e=entries.find(x=>x.id===a.entryId),next={...e,distributor,redeemedCash:(e.redeemedCash||0)+a.cashHanded,redeemedItems:[...(e.redeemedItems||[]).map(x=>({...x}))]};for(const x of a.itemsHanded){const old=next.redeemedItems.find(y=>itemKey(y)===itemKey(x));if(old)old.quantity+=x.quantity;else next.redeemedItems.push({...x});}writes.push({store:'promoEntries',row:next});}
+ for(const a of allocations){
+  const e=entries.find(x=>x.id===a.entryId);
+  const productRow=await ensurePromoProduct(e.product||e.brand,distributorRow.id);
+  const next={...e,product:e.product||e.brand,productId:productRow?.id||e.productId||null,distributorId:distributorRow.id,distributor,redeemedCash:(e.redeemedCash||0)+a.cashHanded,redeemedItems:[...(e.redeemedItems||[]).map(x=>({...x}))]};
+  for(const x of a.itemsHanded){const old=next.redeemedItems.find(y=>itemKey(y)===itemKey(x));if(old)old.quantity+=x.quantity;else next.redeemedItems.push({...x});}
+  writes.push({store:'promoEntries',row:next});
+ }
  await db.putManyAtomic(writes);return redemption;
 }
 
