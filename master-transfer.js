@@ -8,6 +8,15 @@ function parseCSV(text) {
   const rows = [];
   let row = [], cell = '', quoted = false;
   const input = String(text ?? '').replace(/^\uFEFF/, '');
+  let comma = 0, semicolon = 0, tab = 0, inHeaderQuote = false;
+  for (let i = 0; i < input.length && input[i] !== '\\n' && input[i] !== '\\r'; i++) {
+    if (input[i] === '"' && input[i + 1] === '"' && inHeaderQuote) { i++; continue; }
+    if (input[i] === '"') inHeaderQuote = !inHeaderQuote;
+    else if (!inHeaderQuote && input[i] === ',') comma++;
+    else if (!inHeaderQuote && input[i] === ';') semicolon++;
+    else if (!inHeaderQuote && input[i] === '\\t') tab++;
+  }
+  const delimiter = semicolon > comma && semicolon >= tab ? ';' : tab > comma && tab > semicolon ? '\\t' : ',';
   for (let i = 0; i < input.length; i++) {
     const ch = input[i];
     if (quoted) {
