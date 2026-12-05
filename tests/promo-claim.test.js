@@ -258,4 +258,17 @@ localStorage.failKey = 'samoedra_one_v2_fallback_promoEntries';
 await assert.rejects(db.replaceAllAtomic(replacementData), /Pemulihan backup gagal/);
 assert.deepEqual(await db.snapshot(), beforeRestore);
 
+// Master distributor dan produk harus dapat berkembang tanpa batas dua entri.
+for (let i = 1; i <= 12; i++) {
+  const distributor = await S.addPromoDistributor('Distributor Bebas ' + i);
+  const productName = 'Produk Uji ' + i + ' ' + 'Nama Panjang '.repeat(5);
+  const product = await S.addPromoProduct(productName, distributor.id);
+  assert.equal(product.distributorId, distributor.id);
+  assert.equal(product.distributorName, distributor.name);
+}
+const allDistributors = await S.listPromoDistributors();
+const allProducts = await S.listPromoProducts();
+assert.ok(allDistributors.length >= 16, 'Master distributor tidak dibatasi dua entri');
+assert.ok(allProducts.length >= 16, 'Master produk tidak dibatasi dua entri');
+
 console.log('Promo Claim data tests: PASS');
