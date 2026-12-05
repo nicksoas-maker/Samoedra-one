@@ -189,8 +189,25 @@ async function render() {
     });
     const redemptions=await S.listPromoRedemptions();
     const redRows=redemptions.sort((a,b)=>b.redemptionDate.localeCompare(a.redemptionDate)).slice(0,20).map(x=>{
+      const grouped=new Map();
+      for(const allocation of (x.allocations||[])){
+        if(!grouped.has(allocation.brand))grouped.set(allocation.brand,{cash:0,items:new Map()});
+        const g=grouped.get(allocation.brand);
+        g.cash+=Number(allocation.cashHanded||0);
+        for(const item of (allocation.itemsHanded||[])){
+          const k=String(item.name).toLowerCase()+'::'+String(item.unit||'pcs').toLowerCase();
+          const old=g.items.get(k);
+          if(old)old.quantity+=item.quantity;else g.items.set(k,{...item});
+        }
+      }
+      const lines=['*REKAP PENUKARAN HADIAH*','Distributor: '+x.distributor,'Tanggal: '+formatIndoDate(x.redemptionDate),''];
+      for(const [brand,g] of grouped){
+        lines.push('*'+brand+'*','Nominal: '+fmt(g.cash));
+        for(const item of g.items.values())lines.push('Barang: '+item.name+' — '+item.quantity+' '+(item.unit||'pcs'));
+        lines.push('');
+      }
+      const msg=lines.join('\\n');
       const goods=(x.itemsHanded||[]).map(y=>y.name+' '+y.quantity+' '+(y.unit||'pcs')).join(', ');
-      const msg=['*REKAP PENUKARAN HADIAH*','Distributor: '+x.distributor,'Tanggal: '+formatIndoDate(x.redemptionDate),'Nominal: '+fmt(x.cashHanded),'Barang: '+(goods||'-')].join('\n');
       return '<tr><td>'+esc(formatIndoDate(x.redemptionDate))+'</td><td>'+esc(x.distributor)+'</td><td>'+esc(x.brand)+'</td><td>'+fmt(x.cashHanded)+'</td><td>'+esc(goods||'-')+'</td><td><a class="btn wa small" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text='+encodeURIComponent(msg)+'">WA</a></td></tr>';
     });
     const pending=entries.filter(x=>S.promoCustomerStatus(x)==='Belum Tukar').length;
