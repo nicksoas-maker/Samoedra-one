@@ -60,7 +60,7 @@ for(const m of d.stockMovements){
  if(!ids.promoProducts.has(m.productId)||!Number.isSafeInteger(m.quantity)||m.quantity===0||!['sale','purchase','adjustment','return'].includes(m.type))throw Error('Mutasi stok pada backup tidak valid');
 }
 
-for(const p of d.purchases){if(typeof p.purchaseNumber!=='string'||!p.purchaseNumber.trim()||!ids.suppliers.has(p.supplierId)||!Number.isSafeInteger(p.total)||p.total<=0||typeof p.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(p.date))throw Error('Data pembelian pada backup tidak valid');}
+for(const p of d.purchases){if(typeof p.purchaseNumber!=='string'||!p.purchaseNumber.trim())throw Error('Nomor pembelian pada backup tidak valid');if(!ids.suppliers.has(p.supplierId))throw Error('Supplier pembelian pada backup tidak ditemukan: '+String(p.supplierId));if(!Number.isSafeInteger(p.total)||p.total<=0)throw Error('Total pembelian pada backup tidak valid');if(typeof p.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(p.date)||!Number.isFinite(Date.parse(p.date+'T00:00:00Z'))||new Date(p.date+'T00:00:00Z').toISOString().slice(0,10)!==p.date)throw Error('Tanggal pembelian pada backup tidak valid: '+String(p.date));}
 for(const i of d.purchaseItems){if(!ids.purchases.has(i.purchaseId)||!ids.promoProducts.has(i.productId)||!Number.isSafeInteger(i.quantity)||i.quantity<=0||!Number.isSafeInteger(i.unitCost)||i.unitCost<0||!Number.isSafeInteger(i.lineTotal)||i.lineTotal<0)throw Error('Rincian pembelian pada backup tidak valid');}
 return d;}
 export async function restoreBackupPayload(raw){const data=validateBackupPayload(raw);await db.replaceAllAtomic(data);}
