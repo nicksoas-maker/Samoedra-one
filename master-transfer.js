@@ -118,12 +118,13 @@ export async function importMasterCSV(text) {
   const records = [];
   for (const [store, items] of Object.entries(staged)) for (const row of items) records.push({ store, row });
   if (records.length) await db.putManyAtomic(records);
+  const masterAdded=staged.suppliers.length+staged.promoCustomers.length+staged.promoProducts.length;
   return {
-    added: Object.values(staged).reduce((n, list) => n + list.length, 0),
+    added: masterAdded,
     suppliers: staged.suppliers.length,
     customers: staged.promoCustomers.length,
     distributors: staged.suppliers.length,
     products: staged.promoProducts.length,
-    skipped: normalized.length - Object.values(staged).reduce((n, list) => n + list.length, 0)
+    skipped: normalized.length - masterAdded
   };
 }
