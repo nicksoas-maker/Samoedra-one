@@ -57,5 +57,5 @@ assert.match(css, /@media print\s*\{/);
 assert.match(css, /\.bottomnav[^}]*display:none/s);
 assert.match(index, /SAMOEDRA ONE V2.35/);
 assert.match(index, /name="theme-color" content="#075fe5"/);
-assert.match(sw, /samoedra-one-flat-v48/);
+assert.match(sw, /samoedra-one-flat-v49/);
 console.log('Print and mobile UI tests: PASS');
