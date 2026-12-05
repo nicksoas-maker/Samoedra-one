@@ -467,7 +467,7 @@ assert.ok((await S.listStockMovements()).some(x=>x.productId===salesProduct.id&&
 assert.ok((await S.listCashflows()).some(x=>x.referenceType==='sales_return'&&x.amount===5000&&x.type==='expense'));
 await assert.rejects(S.createSalesReturn({saleId:sale.id,date:'2026-12-05',items:[{saleItemId:(await S.listSaleItems()).find(x=>x.saleId===sale.id).id,quantity:2}]}),/Jumlah retur melebihi/);
 const salesBackup=await exportBackupPayload();
-assert.equal(salesBackup.schemaVersion,7);
+assert.equal(salesBackup.schemaVersion,8);
 assert.ok(validateBackupPayload(salesBackup).sales.some(x=>x.id===sale.id),'Backup harus menyimpan transaksi penjualan');
 assert.ok(validateBackupPayload(salesBackup).salesReturns.some(x=>x.id===salesReturn.return.id),'Backup harus menyimpan retur penjualan');
 const brokenReturnQty=structuredClone(salesBackup);brokenReturnQty.data.salesReturnItems[0].quantity=99;
