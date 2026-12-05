@@ -64,7 +64,7 @@ function daysUntilDue(dueDate) {
 }
 
 function isInvoicePaid(i) {
-  return Number(i.paidAmount || 0) >= Number(i.total || 0);
+  return Number(i.paidAmount || 0) >= Number(i.total || 0)-Number(i.returnedAmount||0);
 }
 
 function dueInvoices(invoices) {
@@ -279,7 +279,7 @@ async function render() {
     const reminderRows = reminders.map((i) => {
       const s = d.suppliers.find((x) => x.id === i.supplierId);
       const [badgeLabel, badgeCls] = reminderMeta(i.daysLeft, false);
-      const rem = Math.max(0, Number(i.total) - Number(i.paidAmount));
+      const rem = Math.max(0, Number(i.total) - Number(i.returnedAmount||0) - Number(i.paidAmount));
       const waUrl = supplierWhatsAppUrl(s?.phone, buildReminderMessage(i, s));
       const waAction = waUrl ? `<a class="btn light small" href="${waUrl}" target="_blank" rel="noopener noreferrer">WhatsApp</a>` : `<button class="btn light small" data-preview-reminder="${i.id}">Pesan</button>`;
       return `<tr>
