@@ -267,15 +267,17 @@ export const listPromoProducts=()=>db.all('promoProducts');
 export async function removePromoCustomer(customerId){
  const customer=(await listPromoCustomers()).find(x=>x.id===customerId);
  if(!customer)throw Error('Pelanggan tidak ditemukan');
- const used=(await listPromoEntries()).some(x=>String(x.shop||'').trim().toLocaleLowerCase('id-ID')===String(customer.name||'').trim().toLocaleLowerCase('id-ID'));
- if(used)throw Error('Pelanggan masih memiliki riwayat hadiah promo dan tidak dapat dihapus');
+ const used=(await listPromoEntries()).some(x=>String(x.shop||'').trim().toLocaleLowerCase('id-ID')===String(customer.name||'').trim().toLocaleLowerCase('id-ID'))||(await listSales()).some(x=>x.customerId===customerId);
+ if(used)throw Error('Pelanggan masih memiliki riwayat transaksi atau hadiah promo dan tidak dapat dihapus');
  await db.remove('promoCustomers',customerId);
 }
 export async function removePromoProduct(productId){
  const product=(await listPromoProducts()).find(x=>x.id===productId);
  if(!product)throw Error('Produk tidak ditemukan');
  const used=(await listPromoEntries()).some(x=>x.productId===productId||(String(x.product||x.brand||'').trim().toLocaleLowerCase('id-ID')===String(product.name||'').trim().toLocaleLowerCase('id-ID')&&String(x.distributorId||'')===String(product.distributorId||'')));
- if(used)throw Error('Produk masih memiliki riwayat Promo Claim dan tidak dapat dihapus');
+ const usedInSales=(await listSaleItems()).some(x=>x.productId===productId);
+ const hasStockHistory=(await listStockMovements()).some(x=>x.productId===productId);
+ if(used||usedInSales||hasStockHistory||Number(product.stock||0)>0)throw Error('Produk masih memiliki stok atau riwayat transaksi/mutasi dan tidak dapat dihapus');
  await db.remove('promoProducts',productId);
 }
 export async function addPromoDistributor(name){return addSupplier(name);}
