@@ -13,6 +13,15 @@ globalThis.localStorage = new MemoryStorage();
 
 const S = await import('../store.js');
 
+const masterCustomer = await S.addPromoCustomer('Toko Uji Database');
+assert.equal(masterCustomer.name, 'Toko Uji Database');
+assert.ok((await S.listPromoCustomers()).some(x => x.id === masterCustomer.id), 'Pelanggan baru harus tersimpan');
+await assert.rejects(S.addPromoCustomer(' toko uji database '), /sudah terdaftar/);
+const masterDistributor = await S.addPromoDistributor('Distributor Uji Database');
+assert.equal(masterDistributor.name, 'Distributor Uji Database');
+assert.ok((await S.listPromoDistributors()).some(x => x.id === masterDistributor.id), 'Distributor baru harus tersimpan');
+await assert.rejects(S.addPromoDistributor(' distributor uji database '), /sudah terdaftar/);
+
 const dateValidationSupplier = await S.addSupplier('Supplier Uji Validasi Tanggal');
 await assert.rejects(S.addInvoice({
   supplierId: dateValidationSupplier.id, invoiceNumber: 'INV-BAD-DATE',
