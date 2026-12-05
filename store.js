@@ -81,7 +81,7 @@ async function addPaymentUnlocked(invoiceId,amount,date=today(),note=''){
  if(!database){
   const inv=(await listInvoices()).find(x=>x.id===invoiceId);
   if(!inv)throw Error('Faktur tidak ditemukan');
-  if(n>inv.total-inv.paidAmount)throw Error('Pembayaran melebihi sisa tagihan');
+  if(n>inv.total-Number(inv.returnedAmount||0)-inv.paidAmount)throw Error('Pembayaran melebihi sisa tagihan setelah retur');
   c.description=`Pembayaran ${inv.invoiceNumber}`;
   const next={...inv,paidAmount:inv.paidAmount+n,status:inv.paidAmount+n>=inv.total?'paid':'partial'};
   await db.putManyAtomic([{store:'invoices',row:next},{store:'invoicePayments',row:p},{store:'cashflows',row:c}]);
@@ -94,7 +94,7 @@ async function addPaymentUnlocked(invoiceId,amount,date=today(),note=''){
    request.onsuccess=()=>{
     const inv=request.result;
     if(!inv){try{tx.abort();}catch(_){}reject(Error('Faktur tidak ditemukan'));return;}
-    if(n>inv.total-inv.paidAmount){try{tx.abort();}catch(_){}reject(Error('Pembayaran melebihi sisa tagihan'));return;}
+    if(n>inv.total-Number(inv.returnedAmount||0)-inv.paidAmount){try{tx.abort();}catch(_){}reject(Error('Pembayaran melebihi sisa tagihan setelah retur'));return;}
     c.description=`Pembayaran ${inv.invoiceNumber}`;
     const paid=inv.paidAmount+n;
     tx.objectStore('invoices').put({...inv,paidAmount:paid,status:paid>=inv.total?'paid':'partial'});
@@ -179,6 +179,43 @@ async function createPurchaseUnlocked(values){
  await db.putManyAtomic(writes);return {purchase,invoice};
 }
 export function createPurchase(values){return withSaleMutationLock(()=>createPurchaseUnlocked(values));}
+export const listPurchaseReturns=()=>db.all('purchaseReturns');
+export const listPurchaseReturnItems=()=>db.all('purchaseReturnItems');
+async function createPurchaseReturnUnlocked(values){
+ const purchase=(await listPurchases()).find(x=>x.id===values.purchaseId);if(!purchase)throw Error('Transaksi pembelian tidak ditemukan');
+ const date=values.date||today();if(!validIsoDate(date)||date<purchase.date)throw Error('Tanggal retur pembelian tidak valid');
+ if(!Array.isArray(values.items)||!values.items.length)throw Error('Pilih minimal satu barang yang dikembalikan');
+ const [allItems,allReturns,allReturnItems,products,invoices]=await Promise.all([listPurchaseItems(),listPurchaseReturns(),listPurchaseReturnItems(),listProducts(),listInvoices()]);
+ const original=allItems.filter(x=>x.purchaseId===purchase.id);if(!original.length)throw Error('Rincian pembelian tidak ditemukan');
+ const already=allReturnItems.filter(x=>allReturns.some(r=>r.id===x.returnId&&r.purchaseId===purchase.id));
+ const requested=[],stockWrites=[],movementWrites=[],requestedByItem=new Map();let returnTotal=0;
+ for(const raw of values.items){
+  const item=original.find(x=>x.id===raw.purchaseItemId);if(!item)throw Error('Barang retur tidak cocok dengan transaksi pembelian');
+  const returned=already.filter(x=>x.purchaseItemId===item.id).reduce((n,x)=>n+Number(x.quantity||0),0),prior=requestedByItem.get(item.id)||0,quantity=Number(raw.quantity);
+  if(!Number.isSafeInteger(quantity)||quantity<=0||quantity+prior>Number(item.quantity)-returned)throw Error('Jumlah retur melebihi sisa barang yang dibeli');
+  const lineTotal=quantity*Number(item.unitCost||0);if(!Number.isSafeInteger(lineTotal)||lineTotal<=0)throw Error('Nilai retur tidak valid');
+  requestedByItem.set(item.id,prior+quantity);returnTotal+=lineTotal;
+  requested.push({id:id(),purchaseItemId:item.id,productId:item.productId,productName:item.productName,quantity,unit:item.unit||'pcs',unitCost:item.unitCost,lineTotal});
+  const product=products.find(p=>p.id===item.productId);if(!product)throw Error('Produk retur tidak ditemukan di master produk');
+  const next=Number(product.stock||0)-quantity;if(!Number.isSafeInteger(next)||next<0)throw Error('Stok tidak cukup untuk mengembalikan barang ini');
+  const existing=stockWrites.find(w=>w.row.id===product.id);
+  if(existing)existing.row.stock-=quantity;else stockWrites.push({store:'promoProducts',row:{...product,stock:next,updatedAt:new Date().toISOString()}});
+  movementWrites.push({store:'stockMovements',row:{id:id(),productId:item.productId,type:'purchase_return',quantity:-quantity,date,note:'Retur pembelian '+purchase.purchaseNumber,referenceId:purchase.id,createdAt:new Date().toISOString()}});
+ }
+ if(!Number.isSafeInteger(returnTotal)||returnTotal<=0||returnTotal>Number(purchase.total)-Number(purchase.returnedAmount||0))throw Error('Nilai retur melebihi sisa nilai pembelian');
+ const invoice=invoices.find(x=>x.id===purchase.invoiceId);if(!invoice)throw Error('Tagihan supplier dari pembelian tidak ditemukan');
+ const oldReturned=Number(purchase.returnedAmount||0),newReturned=oldReturned+returnTotal;
+ const invoiceReturned=Number(invoice.returnedAmount||0)+returnTotal;
+ if(invoiceReturned>Number(invoice.total))throw Error('Nilai retur melebihi nilai faktur supplier');
+ const supplierCredit=Math.max(0,Number(invoice.paidAmount||0)-(Number(invoice.total)-invoiceReturned));
+ const nextPurchase={...purchase,returnedAmount:newReturned,updatedAt:new Date().toISOString()};
+ const nextInvoice={...invoice,returnedAmount:invoiceReturned,supplierCredit, status:Number(invoice.paidAmount||0)>=Number(invoice.total)-invoiceReturned?'paid':Number(invoice.paidAmount||0)>0?'partial':'unpaid',updatedAt:new Date().toISOString()};
+ const returnId=id(),returnNumber='RB-'+date.replace(/-/g,'')+'-'+returnId.slice(0,6).toUpperCase();
+ const ret={id:returnId,returnNumber,purchaseId:purchase.id,purchaseNumber:purchase.purchaseNumber,supplierId:purchase.supplierId,supplierName:purchase.supplierName,invoiceId:invoice.id,date,total:returnTotal,notes:String(values.notes||'').trim(),supplierCredit,createdAt:new Date().toISOString()};
+ await db.putManyAtomic([{store:'purchases',row:nextPurchase},{store:'invoices',row:nextInvoice},{store:'purchaseReturns',row:ret},...requested.map(row=>({store:'purchaseReturnItems',row:{...row,returnId}})),...stockWrites,...movementWrites]);
+ return {return:ret,purchase:nextPurchase,invoice:nextInvoice,items:requested};
+}
+export function createPurchaseReturn(values){return withSaleMutationLock(()=>createPurchaseReturnUnlocked(values));}
 export const listSales=()=>db.all('sales');
 export const listSaleItems=()=>db.all('saleItems');
 export const listSalePayments=()=>db.all('salePayments');
