@@ -101,9 +101,10 @@ function buildReminderMessage(invoice, supplier) {
   const paid = isInvoicePaid(invoice);
   const dLeft = daysUntilDue(invoice.dueDate);
   const [statusText] = reminderMeta(dLeft, paid);
-  const total = Number(invoice.total || 0);
+  const total = Math.max(0, Number(invoice.total || 0) - Number(invoice.returnedAmount || 0));
   const paidAmt = Number(invoice.paidAmount || 0);
-  const remaining = Math.max(0, total - paidAmt);
+  const creditAmt = Number(invoice.creditApplied || 0);
+  const remaining = Math.max(0, total - paidAmt - creditAmt);
   return [
     '🔔 PENGINGAT TAGIHAN SAMOEDRA ONE',
     '',
@@ -112,6 +113,7 @@ function buildReminderMessage(invoice, supplier) {
     `Jatuh Tempo: ${formatIndoDate(invoice.dueDate)}`,
     `Total Tagihan: ${fmt(total)}`,
     `Sudah Dibayar: ${fmt(paidAmt)}`,
+    `Kredit Supplier: ${fmt(creditAmt)}`,
     `Sisa Tagihan: ${fmt(remaining)}`,
     `Status: ${statusText}`,
     '',
