@@ -574,3 +574,61 @@ body{letter-spacing:-.01em}
   .s31-menu-card>small{font-size:10px}
   .bottomnav>.navbtn .nav-label{font-size:9px}
 }
+
+
+/* V2.39 — compact dashboard guided by the supplied mobile reference */
+.s31-compact-head{margin:0 0 12px;padding:13px 15px 12px;border-radius:17px;color:#fff;background:linear-gradient(112deg,#06357f 0%,#075fd0 58%,#08a9df 100%);box-shadow:0 7px 20px #0752a522}
+.s31-compact-brand{display:flex;align-items:center;gap:10px;padding-bottom:10px;border-bottom:1px solid #ffffff30}
+.s31-compact-logo{width:38px;height:38px;flex:0 0 38px;display:grid;place-items:center;border-radius:12px;background:linear-gradient(145deg,#31d4ef,#0876df);border:1px solid #ffffff70;font-size:21px;font-weight:950;font-style:italic;box-shadow:0 4px 12px #00265c55}
+.s31-compact-logo span{font-size:12px}
+.s31-compact-brand>div{display:grid;gap:2px}.s31-compact-brand>div b{font-size:14px;letter-spacing:.55px}.s31-compact-brand>div small{font-size:8px;letter-spacing:1.4px;color:#cceeff}
+.s31-compact-brand .s31-online{margin-left:auto;font-size:9px;color:#d8f6ff;white-space:nowrap}
+.s31-compact-welcome{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:10px}
+.s31-compact-welcome>div:first-child{display:grid;gap:3px}.s31-compact-welcome strong{font-size:15px}.s31-compact-welcome small{font-size:10px;color:#d5efff}
+.s31-quick-actions{display:flex;gap:6px;flex:0 0 auto}.s31-quick-actions button{border:1px solid #ffffff75;border-radius:9px;padding:8px 10px;background:#ffffff1c;color:#fff;font-size:10px;font-weight:800}
+.s31-compact-summary{padding:12px 13px 10px;margin-bottom:11px;border:1px solid #dce9f8;border-radius:16px;background:#fff;box-shadow:0 4px 15px #123b680c}
+.s31-compact-summary-head,.s31-compact-menu-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.s31-compact-summary-head b,.s31-compact-menu-head b{font-size:13px;color:#12345e}
+.s31-compact-summary-head button,.s31-compact-menu-head button{border:0;background:transparent;color:#0872d5;font-size:10px;font-weight:800;padding:5px}
+.s31-compact-kpis{display:grid;grid-template-columns:1fr 1fr}
+.s31-compact-kpis>button{position:relative;display:grid;grid-template-columns:9px minmax(0,1fr);column-gap:7px;align-content:start;text-align:left;padding:8px 7px;border:0;background:#fff;min-width:0}
+.s31-compact-kpis>button:nth-child(odd){border-right:1px solid #e8eef7}
+.s31-compact-kpis>button:nth-child(-n+2){border-bottom:1px solid #e8eef7}
+.s31-compact-kpis small,.s31-compact-kpis strong,.s31-compact-kpis em{grid-column:2;min-width:0}
+.s31-compact-kpis small{font-size:9px;color:#687d99;line-height:1.3}
+.s31-compact-kpis strong{font-size:clamp(14px,3.7vw,18px);line-height:1.25;color:#14355f;margin:3px 0;overflow-wrap:anywhere}
+.s31-compact-kpis em{font-style:normal;font-size:8px;color:#8a9bb0}
+.s31-kpi-dot{grid-column:1;grid-row:1/4;width:8px;height:8px;margin-top:2px;border-radius:50%}
+.s31-dot-blue{background:#1686ed}.s31-dot-green{background:#0bb785}.s31-dot-purple{background:#8a63e8}.s31-dot-orange{background:#f3a329}
+.s31-compact-alert{width:100%;display:flex;align-items:center;gap:9px;margin:0 0 11px;padding:9px 12px;border:1px solid #ffdda9;border-radius:12px;background:#fff8eb;color:#92530b;text-align:left}
+.s31-compact-alert span{font-size:17px}.s31-compact-alert b{flex:1;font-size:10px}.s31-compact-alert i{font-style:normal;font-size:20px}
+.s31-compact-menu{padding:0 1px}
+.s31-compact-menu-head{margin:0 1px 8px}.s31-compact-menu-head>div{display:grid;gap:2px}.s31-compact-menu-head small{font-size:9px;color:#8293a9}
+.s31-compact-menu-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.s31-compact-menu-card{min-width:0;min-height:83px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:8px 3px;border:1px solid #dce8f8;border-radius:14px;background:linear-gradient(150deg,#fff,#f3f8ff);box-shadow:0 3px 10px #123b6809;color:#18395f}
+.s31-compact-menu-card b{font-size:9px;line-height:1.2;text-align:center;font-weight:750}
+.s31-compact-menu-icon{width:39px;height:39px;display:grid;place-items:center;border-radius:12px;background:#e8f3ff;color:#0876df}
+.s31-compact-menu-icon svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.s31-compact-purchase{background:#e7fbf3;color:#0b9c70}.s31-compact-cash{background:#fff2df;color:#e58a16}.s31-compact-stock{background:#f1eaff;color:#8051d5}.s31-compact-customer{background:#eaf2ff;color:#3977d7}.s31-compact-supplier{background:#e5f8fb;color:#078ba5}.s31-compact-reminder{background:#fff0f4;color:#dc557a}.s31-compact-report{background:#f0ebff;color:#7953d5}
+.s31-compact-footer{text-align:center;color:#9aa9bc;font-size:8px;margin:12px 0 0;padding-bottom:2px}
+@media(max-width:760px){
+ .wrap{padding:10px 11px 94px}
+ .s31-compact-head{padding:11px 12px 10px;margin-bottom:9px;border-radius:15px}
+ .s31-compact-brand{padding-bottom:8px}.s31-compact-logo{width:34px;height:34px;flex-basis:34px}
+ .s31-compact-welcome{padding-top:8px}.s31-compact-welcome strong{font-size:14px}.s31-quick-actions button{padding:7px 9px}
+ .s31-compact-summary{padding:10px 10px 8px;margin-bottom:9px}
+ .s31-compact-kpis>button{padding:7px 6px}
+ .s31-compact-menu-grid{gap:7px}
+ .s31-compact-menu-card{min-height:78px;border-radius:12px;gap:6px}
+ .s31-compact-menu-icon{width:37px;height:37px}
+ .bottomnav{justify-content:space-around;overflow:visible;gap:2px;padding:6px 4px calc(6px + env(safe-area-inset-bottom));background:linear-gradient(110deg,#062e73,#0759b8);border-top:1px solid #ffffff22;box-shadow:0 -5px 18px #04265b20}
+ .navbtn{flex:1 1 0;width:auto;min-width:0;max-width:110px;min-height:50px;color:#cce5ff;font-size:9px;padding:5px 2px;white-space:nowrap}
+ .navbtn span{font-size:19px}
+ .navbtn.active{background:linear-gradient(135deg,#0c8fff,#12bfe2);color:#fff;border-radius:11px}
+}
+@media(max-width:360px){
+ .s31-compact-brand>div b{font-size:12px}.s31-compact-brand>div small{font-size:7px}
+ .s31-compact-welcome strong{font-size:12px}.s31-quick-actions button{padding:6px 7px;font-size:9px}
+ .s31-compact-menu-grid{gap:5px}.s31-compact-menu-card{min-height:72px}.s31-compact-menu-icon{width:34px;height:34px}.s31-compact-menu-icon svg{width:24px;height:24px}
+ .s31-compact-kpis strong{font-size:14px}
+}
