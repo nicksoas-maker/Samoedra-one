@@ -94,7 +94,7 @@ async function addPaymentUnlocked(invoiceId,amount,date=today(),note=''){
    request.onsuccess=()=>{
     const inv=request.result;
     if(!inv){try{tx.abort();}catch(_){}reject(Error('Faktur tidak ditemukan'));return;}
-    if(n>inv.total-Number(inv.returnedAmount||0)-inv.paidAmount){try{tx.abort();}catch(_){}reject(Error('Pembayaran melebihi sisa tagihan setelah retur'));return;}
+    if(n>inv.total-Number(inv.returnedAmount||0)-inv.paidAmount-Number(inv.creditApplied||0)){try{tx.abort();}catch(_){}reject(Error('Pembayaran melebihi sisa tagihan setelah retur'));return;}
     c.description=`Pembayaran ${inv.invoiceNumber}`;
     const paid=inv.paidAmount+n;
     tx.objectStore('invoices').put({...inv,paidAmount:paid,status:paid+Number(inv.creditApplied||0)>=inv.total-Number(inv.returnedAmount||0)?'paid':'partial'});
