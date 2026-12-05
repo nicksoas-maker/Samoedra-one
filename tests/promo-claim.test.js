@@ -24,6 +24,7 @@ assert.equal((await S.listPromoProducts()).find(x => x.id === 'legacy-pucuk-id')
 assert.equal((await S.listPromoEntries()).find(x => x.id === 'legacy-entry-id').distributorId,migratedMayora.id,'Riwayat promo lama harus diarahkan ke master gabungan');
 const sharedCreated = await S.addSupplier('Wings Bersama');
 assert.equal((await S.listPromoDistributors()).find(x => x.id === sharedCreated.id).name,'Wings Bersama','Supplier baru otomatis tersedia sebagai distributor');
+assert.ok(validateBackupPayload(backup).promoDistributors.some(x => x.id === sharedCreated.id), 'Backup harus membawa master distributor/supplier gabungan');
 await assert.rejects(S.addPromoDistributor('wings bersama'),/sudah terdaftar/,'Distributor tidak boleh didaftarkan ulang sebagai supplier berbeda');
 
 
