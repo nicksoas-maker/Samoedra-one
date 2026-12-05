@@ -39,8 +39,9 @@ function parseCSV(text) {
   const headers = rows.shift().map(x => key(x).replace(/^\uFEFF/, ''));
   const aliases = { type: 'jenis', name: 'nama' };
   for (let i = 0; i < headers.length; i++) headers[i] = aliases[headers[i]] || headers[i];
-  const required = ['jenis', 'nama', 'supplier'];
-  if (!required.every(x => headers.includes(x))) throw new Error('Kolom wajib: jenis,nama,supplier. Unduh template dari SAMOEDRA ONE.');
+  const required = ['jenis', 'nama'];
+  if (!required.every(x => headers.includes(x)) || (!headers.includes('supplier') && !headers.includes('distributor'))) throw new Error('Kolom wajib: jenis,nama,supplier. Unduh template dari SAMOEDRA ONE.');
+  if (!headers.includes('supplier') && headers.includes('distributor')) headers[headers.indexOf('distributor')] = 'supplier';
   return rows.map((values, index) => {
     const record = {};
     headers.forEach((h, i) => record[h] = values[i] ?? '');
@@ -56,7 +57,7 @@ function csvCell(value) {
 export async function exportMasterCSV() {
   const data = await db.snapshot();
   const rows = [['jenis', 'nama', 'supplier']];
-  for (const x of data.suppliers) rows.push(['distributor', x.name, '']);
+  for (const x of data.suppliers) rows.push(['supplier', x.name, '']);
   for (const x of data.promoCustomers) rows.push(['pelanggan', x.name, '']);
   
   for (const x of data.promoProducts) {
