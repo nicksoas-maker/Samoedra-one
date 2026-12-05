@@ -190,7 +190,7 @@ async function render() {
     const redemptions=await S.listPromoRedemptions();
     const redRows=redemptions.sort((a,b)=>b.redemptionDate.localeCompare(a.redemptionDate)).slice(0,20).map(x=>{
       const grouped=new Map();
-      for(const allocation of (x.allocations||[])){
+      for(const allocation of (x.allocations?.length?x.allocations:[{brand:x.brand,cashHanded:x.cashHanded,itemsHanded:x.itemsHanded||[]}])){
         if(!grouped.has(allocation.brand))grouped.set(allocation.brand,{cash:0,items:new Map()});
         const g=grouped.get(allocation.brand);
         g.cash+=Number(allocation.cashHanded||0);
