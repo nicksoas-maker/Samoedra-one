@@ -358,6 +358,8 @@ assert.equal(sameTransfer.added, 0, 'Impor ulang tidak boleh menggandakan master
 const exportedMasterCSV = await transfer.exportMasterCSV();
 assert.ok(exportedMasterCSV.startsWith('\\uFEFF"jenis","nama","distributor"'));
 await assert.rejects(transfer.importMasterCSV('jenis,nama,distributor\\r\\nproduk,Produk Tanpa Distributor,Tidak Ada'), /belum terdaftar/);
-assert.ok((await S.listProducts?.() || []).length >= 0);
+const productCountBeforeInvalidImport = (await S.listPromoProducts()).length;
+await assert.rejects(transfer.importMasterCSV('jenis,nama,distributor\\r\\nproduk,Produk Gagal,Distributor Tidak Ada'), /belum terdaftar/);
+assert.equal((await S.listPromoProducts()).length, productCountBeforeInvalidImport, 'Impor tidak valid tidak boleh menulis sebagian data');
 
 console.log('Promo Claim data tests: PASS');
