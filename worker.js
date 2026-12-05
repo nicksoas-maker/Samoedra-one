@@ -47,7 +47,13 @@ export default {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' }
         });
       }
-      const payload = JSON.parse(rawBody || 'null');
+      let payload = null;
+      try { payload = JSON.parse(rawBody || 'null'); } catch (_) {
+        return new Response(JSON.stringify({ error: 'Format JSON sinkronisasi tidak valid' }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
+      }
       if (!payload || !Array.isArray(payload.invoices) || !Array.isArray(payload.suppliers)) {
         return new Response(JSON.stringify({ error: 'Payload tidak valid' }), {
           status: 400,
@@ -69,6 +75,8 @@ export default {
         if (!item || typeof item.id !== 'string' || typeof item.supplierId !== 'string' ||
             !supplierIds.has(item.supplierId) || typeof item.dueDate !== 'string' ||
             !/^\d{4}-\d{2}-\d{2}$/.test(item.dueDate) ||
+            !Number.isFinite(Date.parse(item.dueDate + 'T00:00:00Z')) ||
+            new Date(item.dueDate + 'T00:00:00Z').toISOString().slice(0, 10) !== item.dueDate ||
             !Number.isSafeInteger(Number(item.total)) || Number(item.total) < 0 ||
             !Number.isSafeInteger(Number(item.paidAmount || 0)) || Number(item.paidAmount || 0) < 0 ||
             !Number.isSafeInteger(Number(item.returnedAmount || 0)) || Number(item.returnedAmount || 0) < 0 ||
