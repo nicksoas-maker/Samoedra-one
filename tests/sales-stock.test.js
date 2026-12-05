@@ -101,4 +101,10 @@ assert.equal(cashflows.filter(x => x.referenceType === 'sales_return').reduce((n
 
 const backup = await exportBackupPayload();
 assert.doesNotThrow(() => validateBackupPayload(backup), 'Backup harus konsisten setelah pembelian, penjualan, pelunasan, dan retur');
+const { snapshot } = await import('../storage-idb.js');
+const snapshotData = await snapshot();
+assert.ok(snapshotData.sales.some(x => x.id === sale.id), 'Snapshot harus memuat transaksi penjualan');
+assert.ok(snapshotData.salesReturns.some(x => x.saleId === sale.id), 'Snapshot harus memuat retur yang terkait');
+assert.ok(snapshotData.stockMovements.some(x => x.productId === product.id), 'Snapshot harus memuat mutasi stok terkait');
+assert.ok(snapshotData.cashflows.some(x => x.referenceType === 'sales_return'), 'Snapshot harus memuat arus kas retur');
 console.log('Sales, purchase, stock, payment, return and backup integrity tests: PASS');
