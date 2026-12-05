@@ -66,7 +66,7 @@ function daysUntilDue(dueDate) {
 function availableSupplierCredit(supplierId,returns,applications,settlements){
  const rows=returns.filter(r=>r.supplierId===supplierId).sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.createdAt).localeCompare(String(b.createdAt)));
  const previous=new Map();let total=0;
- for(const r of rows){let added=Number.isSafeInteger(r.supplierCreditAdded)?r.supplierCreditAdded:Math.max(0,Number(r.supplierCredit||0)-(previous.get(r.invoiceId)||0));previous.set(r.invoiceId,Math.max(previous.get(r.invoiceId)||0,Number(r.supplierCredit||0)));const used=applications.filter(x=>x.purchaseReturnId===r.id).reduce((n,x)=>n+Number(x.amount||0),0)+settlements.filter(x=>x.purchaseReturnId===r.id).reduce((n,x)=>n+Number(x.amount||0),0);total+=Math.max(0,added-used);}
+ for(const r of rows){let added=Number.isSafeInteger(r.supplierCreditAdded)?r.supplierCreditAdded:Math.max(0,Number(r.supplierCredit||0)-(previous.get(r.invoiceId)||0));previous.set(r.invoiceId,Math.max(previous.get(r.invoiceId)||0,Number(r.supplierCredit||0)));const used=applications.filter(x=>x.purchaseReturnId===r.id).reduce((n,x)=>n+Math.max(0,Number(x.amount||0)-Number(x.reversedAmount||0)),0)+settlements.filter(x=>x.purchaseReturnId===r.id).reduce((n,x)=>n+Number(x.amount||0),0);total+=Math.max(0,added-used);}
  return total;
 }
 function isInvoicePaid(i) {
