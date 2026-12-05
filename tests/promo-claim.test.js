@@ -602,6 +602,20 @@ assert.equal(csvCustomer.address,'Jalan CSV');
 const exportedMasters=await exportMasterCSV();
 assert.match(exportedMasters,/harga_modal/);
 assert.match(exportedMasters,/SKU-CSV-600/);
+// Master pelanggan dan produk juga harus terlindungi dari input ganda bersamaan.
+const raceSupplier = await S.addSupplier('Supplier Produk Race');
+const customerRace = await Promise.allSettled([
+  S.addCustomer('Pelanggan Race'),
+  S.addCustomer('pelanggan race')
+]);
+assert.equal(customerRace.filter(x=>x.status==='fulfilled').length,1);
+assert.equal(customerRace.filter(x=>x.status==='rejected').length,1);
+const productRace = await Promise.allSettled([
+  S.addProduct({name:'Produk Race',supplierId:raceSupplier.id,unit:'dus',stock:0,costPrice:1000,sellPrice:1500}),
+  S.addProduct({name:'produk race',supplierId:raceSupplier.id,unit:'dus',stock:0,costPrice:1000,sellPrice:1500})
+]);
+assert.equal(productRace.filter(x=>x.status==='fulfilled').length,1);
+assert.equal(productRace.filter(x=>x.status==='rejected').length,1);
 // Master supplier dan nomor faktur harus tetap unik saat dua input datang bersamaan.
 const concurrentSupplierNames = await Promise.allSettled([
   S.addSupplier('Supplier Bersamaan Unik'),
