@@ -396,15 +396,27 @@ async function render() {
 
     content = `<div class="welcome"><div><h1>Arus kas</h1><div class="muted">Catatan pemasukan dan pengeluaran</div></div><button class="btn gold" data-action="new-cashflow">+ Catat kas</button></div>${table(['Tanggal', 'Jenis', 'Kategori', 'Keterangan', 'Nominal'], rows, 'Belum ada catatan kas.')}`;
   } else if (page === 'reports') {
-    const inc = d.cashflows.filter((x) => x.type === 'income').reduce((a, x) => a + Number(x.amount || 0), 0);
-    const exp = d.cashflows.filter((x) => x.type === 'expense').reduce((a, x) => a + Number(x.amount || 0), 0);
-    const open = d.invoices.reduce((a, x) => a + Math.max(0, Number(x.total) - Number(x.paidAmount)), 0);
+    const inc=d.cashflows.filter(x=>x.type==='income').reduce((n,x)=>n+Number(x.amount||0),0);
+    const exp=d.cashflows.filter(x=>x.type==='expense').reduce((n,x)=>n+Number(x.amount||0),0);
+    const open=d.invoices.reduce((n,x)=>n+Math.max(0,Number(x.total)-Number(x.paidAmount)),0);
     const salesTotal=d.sales.reduce((n,x)=>n+Number(x.total||0),0);
-    const salesCost=d.sales.reduce((n,x)=>n+Number(x.costTotal||0),0);
     const grossProfit=d.sales.reduce((n,x)=>n+Number(x.profit??(Number(x.total||0)-Number(x.costTotal||0))),0);
-    const customerReceivables=d.sales.reduce((n,x)=>n+Math.max(0,Number(x.balance??(Number(x.total||0)-Number(x.paidAmount||0)))),0);
+    const customerReceivables=d.sales.reduce((n,x)=>n+Math.max(0,Number(x.balance??(x.total-x.paidAmount))),0);
     const purchaseTotal=d.purchases.reduce((n,x)=>n+Number(x.total||0),0);
-    content = `<div class="welcome"><div><h1>Laporan Usaha</h1><div class="muted">Ringkasan kas, penjualan, margin kotor, pembelian, dan piutang</div></div><button class="btn light" data-action="print-page">Cetak / PDF</button></div><div class="section"><h2>Arus kas</h2><div class="grid">${stat('Kas masuk', fmt(inc), 'Uang yang benar-benar diterima')}${stat('Kas keluar', fmt(exp), 'Pengeluaran yang dicatat')}${stat('Selisih kas', fmt(inc - exp), 'Kas masuk − kas keluar')}${stat('Utang supplier', fmt(open), 'Sisa seluruh tagihan supplier')}</div></div><div class="section"><h2>Perdagangan</h2><div class="grid">${stat('Nilai penjualan',fmt(salesTotal),'Total nota penjualan')}${stat('Harga pokok penjualan',fmt(salesCost),'Berdasarkan harga modal saat transaksi')}${stat('Laba kotor',fmt(grossProfit),'Penjualan − harga pokok; belum dikurangi biaya operasional')}${stat('Piutang pelanggan',fmt(customerReceivables),'Sisa pembayaran dari pelanggan')}${stat('Total pembelian',fmt(purchaseTotal),'Akumulasi pembelian tercatat')}</div></div><div class="section notice">Laba kotor bukan laba bersih. Laporan ini belum mengurangi seluruh biaya operasional, pajak, retur, atau penyesuaian yang belum dicatat. Angka mengikuti transaksi yang tersimpan di perangkat ini.</div>`;
+    const inventoryValue=d.products.reduce((n,x)=>n+Number(x.stock||0)*Number(x.costPrice||0),0);
+    const saleItems=await S.listSaleItems();
+    const supplierTotals=new Map();
+    for(const p of d.purchases){const k=p.supplierName||'Supplier tidak diketahui';supplierTotals.set(k,(supplierTotals.get(k)||0)+Number(p.total||0));}
+    const supplierRows=[...supplierTotals.entries()].sort((x,y)=>y[1]-x[1]).map(([name,total])=>'<tr><td>'+esc(name)+'</td><td class="amount">'+fmt(total)+'</td></tr>');
+    const productTotals=new Map();
+    for(const item of saleItems){const key=item.productName||'Produk';const current=productTotals.get(key)||{quantity:0,total:0};current.quantity+=Number(item.quantity||0);current.total+=Number(item.lineTotal||0);productTotals.set(key,current);}
+    const productRows=[...productTotals.entries()].sort((x,y)=>y[1].total-x[1].total).slice(0,8).map(([name,v])=>'<tr><td>'+esc(name)+'</td><td>'+v.quantity+'</td><td class="amount">'+fmt(v.total)+'</td></tr>');
+    content='<div class="welcome"><div><h1>Laporan usaha</h1><div class="muted">Penjualan, laba kotor, pembelian, stok, dan arus kas</div></div><button class="btn light" data-action="print-page">Cetak / PDF</button></div>'+
+      '<div class="grid">'+stat('Omzet penjualan',fmt(salesTotal),'Nilai seluruh nota penjualan')+stat('Laba kotor',fmt(grossProfit),'Omzet dikurangi harga modal')+stat('Piutang pelanggan',fmt(customerReceivables),'Sisa pembayaran penjualan')+stat('Pembelian supplier',fmt(purchaseTotal),'Akumulasi penerimaan barang')+
+      stat('Nilai stok',fmt(inventoryValue),'Perkiraan stok × harga modal')+stat('Tagihan supplier',fmt(open),'Sisa kewajiban supplier')+stat('Arus kas masuk',fmt(inc),'Pemasukan yang sudah diterima')+stat('Arus kas keluar',fmt(exp),'Pengeluaran yang sudah dibayar')+'</div>'+
+      '<div class="section"><h2>Akumulasi pembelian per supplier</h2>'+table(['Supplier','Total pembelian'],supplierRows,'Belum ada data pembelian.')+'</div>'+
+      '<div class="section"><h2>Produk terlaris berdasarkan omzet</h2>'+table(['Produk','Jumlah terjual','Omzet'],productRows,'Belum ada data penjualan.')+'</div>'+
+      '<div class="section notice">Laba kotor adalah omzet dikurangi harga modal yang tercatat saat penjualan. Belum dikurangi biaya operasional, pajak, retur, atau penyesuaian lain. Laporan mengikuti transaksi yang sudah dimasukkan.</div>';
   } else if (page === 'settings') {
     const cfg = d.reminderCfg;
     content = `<div class="welcome"><div><h1>Pengaturan & Backup</h1><div class="muted">Kelola identitas usaha, penerima WhatsApp, server pengingat, dan backup</div></div></div>
