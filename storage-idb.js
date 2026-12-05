@@ -178,9 +178,29 @@ export async function remove(store, id) {
 }
 
 export async function snapshot() {
-  const out = {};
-  for (const s of STORES) out[s] = await all(s);
-  return out;
+  const db = await openDB();
+  if (!db) {
+    const out = {};
+    for (const store of STORES) out[store] = readFallback(store);
+    return out;
+  }
+  return new Promise((resolve, reject) => {
+    const out = {};
+    try {
+      // Satu read-only transaction memberi snapshot konsisten lintas seluruh object store.
+      const tx = db.transaction(STORES, 'readonly');
+      for (const store of STORES) {
+        const request = tx.objectStore(store).getAll();
+        request.onsuccess = () => { out[store] = request.result || []; };
+        request.onerror = () => reject(request.error || new Error('Gagal membaca snapshot ' + store));
+      }
+      tx.oncomplete = () => resolve(out);
+      tx.onerror = () => reject(tx.error || new Error('Snapshot database gagal dibaca.'));
+      tx.onabort = () => reject(tx.error || new Error('Snapshot database dibatalkan.'));
+    } catch (err) {
+      reject(new Error('Gagal membuat snapshot database yang konsisten: ' + (err?.message || 'kesalahan database')));
+    }
+  });
 }
 
 export async function replaceAllAtomic(data) {
