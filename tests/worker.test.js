@@ -74,6 +74,20 @@ assert.equal(params[3], 'Rp8.000', 'total harus dikurangi retur');
 assert.equal(params[4], 'Rp4.000', 'nilai penyelesaian mencakup pembayaran tunai dan kredit supplier');
 assert.equal(params[5], 'Rp4.000', 'sisa tagihan harus dikurangi pembayaran, retur, dan kredit supplier');
 
+const malformedJsonResponse = await worker.fetch(new Request('https://example.test/api/sync-invoices', {
+  method: 'POST',
+  headers,
+  body: '{invalid-json'
+}), env, {});
+assert.equal(malformedJsonResponse.status, 400, 'JSON rusak harus ditolak dengan respons terkontrol');
+
+const invalidDateResponse = await worker.fetch(new Request('https://example.test/api/sync-invoices', {
+  method: 'POST',
+  headers,
+  body: JSON.stringify({ suppliers: [{ id: 'sup-1', name: 'Supplier Uji' }], invoices: [{ id: 'inv-bad-date', supplierId: 'sup-1', dueDate: '2026-02-31', total: 1000, paidAmount: 0 }] })
+}), env, {});
+assert.equal(invalidDateResponse.status, 400, 'tanggal kalender yang tidak mungkin harus ditolak');
+
 const largeResponse = await worker.fetch(new Request('https://example.test/api/sync-invoices', {
   method: 'POST',
   headers: { ...headers, 'Content-Length': String(1024 * 1024 + 1) },
