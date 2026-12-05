@@ -449,3 +449,6 @@ body{background:linear-gradient(180deg,#eaf4ff 0%,#f7fbff 42%,#eef5ff 100%);colo
 .s31-i-cash{background:linear-gradient(145deg,#fff0cf,#ffc36a)!important;color:#d66b00!important}
 .s31-i-report{background:linear-gradient(145deg,#e9e3ff,#b6a4ff)!important;color:#6239cf!important}
 .s31-i-reminder{background:linear-gradient(145deg,#fff3c7,#ffd65d)!important;color:#c47a00!important}
+
+/* Keep the quick-add action visually centered in the five-item mobile bar */
+.navbtn[data-page="dashboard"]{order:1}.navbtn[data-page="transhub"]{order:2}.nav-add{order:3}.navbtn[data-page="reminders"]{order:4}.navbtn[data-page="more"]{order:5}
