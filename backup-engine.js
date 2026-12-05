@@ -31,5 +31,6 @@ for(const r of d.promoRedemptions){
  }
  if(r.entryId!==undefined&&!ids.promoEntries.has(r.entryId))throw Error('Asal riwayat penukaran promo tidak ditemukan');
 }
-for(const s of ['promoCustomers','promoBrands'])for(const x of d[s])if(typeof x.name!=='string'||!x.name.trim())throw Error('Database master '+s+' tidak valid');\nreturn d;}
+for(const s of ['promoCustomers','promoBrands'])for(const x of d[s])if(typeof x.name!=='string'||!x.name.trim())throw Error('Database master '+s+' tidak valid');
+return d;}
 export async function restoreBackupPayload(raw){const data=validateBackupPayload(raw);await db.replaceAllAtomic(data);}
