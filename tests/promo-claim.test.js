@@ -601,4 +601,24 @@ assert.equal(csvCustomer.address,'Jalan CSV');
 const exportedMasters=await exportMasterCSV();
 assert.match(exportedMasters,/harga_modal/);
 assert.match(exportedMasters,/SKU-CSV-600/);
+// Master supplier dan nomor faktur harus tetap unik saat dua input datang bersamaan.
+const concurrentSupplierNames = await Promise.allSettled([
+  S.addSupplier('Supplier Bersamaan Unik'),
+  S.addSupplier('supplier bersamaan unik')
+]);
+assert.equal(concurrentSupplierNames.filter(x=>x.status==='fulfilled').length,1);
+assert.equal(concurrentSupplierNames.filter(x=>x.status==='rejected').length,1);
+const invoiceSupplier = concurrentSupplierNames.find(x=>x.status==='fulfilled').value;
+const concurrentInvoices = await Promise.allSettled([
+  S.addInvoice({supplierId:invoiceSupplier.id,invoiceNumber:'INV-RACE-01',issueDate:'2026-12-05',dueDate:'2026-12-10',total:50000}),
+  S.addInvoice({supplierId:invoiceSupplier.id,invoiceNumber:'inv-race-01',issueDate:'2026-12-05',dueDate:'2026-12-10',total:50000})
+]);
+assert.equal(concurrentInvoices.filter(x=>x.status==='fulfilled').length,1);
+assert.equal(concurrentInvoices.filter(x=>x.status==='rejected').length,1);
+await assert.rejects(S.addCashflow('transfer','Operasional','Jenis tidak sah',1000,'2026-12-05'),/Jenis arus kas tidak valid/);
+await assert.rejects(S.addCashflow('expense','Operasional','Tanggal tidak sah',1000,'2026-02-31'),/Tanggal arus kas tidak valid/);
+await assert.rejects(S.addCashflow('expense','','Kategori kosong',1000,'2026-12-05'),/Kategori arus kas wajib diisi/);
+const manualCashflow = await S.addCashflow('expense','Operasional','Biaya uji validasi',1000,'2026-12-05');
+assert.equal(manualCashflow.type,'expense');
+assert.equal(manualCashflow.amount,1000);
 console.log('Promo Claim data tests: PASS');
