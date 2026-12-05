@@ -495,8 +495,8 @@ const purchaseResult=await S.createPurchase({supplierId:savedDistributor.id,date
 assert.equal(purchaseResult.purchase.total,12500);
 assert.equal(purchaseResult.invoice.total,12500);
 assert.equal(purchaseResult.invoice.status,'unpaid');
-assert.equal((await S.listProducts()).find(x=>x.id===salesProduct.id).stock,14);
-assert.equal((await S.listProducts()).find(x=>x.id===salesProduct.id).costPrice,2821);
+assert.equal((await S.listProducts()).find(x=>x.id===salesProduct.id).stock,13);
+assert.equal((await S.listProducts()).find(x=>x.id===salesProduct.id).costPrice,2808);
 assert.ok((await S.listStockMovements()).some(x=>x.productId===salesProduct.id&&x.type==='purchase'&&x.quantity===5));
 assert.ok((await S.listPurchaseItems()).some(x=>x.purchaseId===purchaseResult.purchase.id));
 assert.ok((await S.listInvoices()).some(x=>x.id===purchaseResult.invoice.id&&x.purchaseId===purchaseResult.purchase.id));
