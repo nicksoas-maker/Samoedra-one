@@ -541,11 +541,9 @@ assert.ok(adjustmentBackup.stockMovements.some(x=>x.type==='adjustment'&&x.quant
 const fullReturnBackup=validateBackupPayload(await exportBackupPayload());
 assert.equal(fullReturnBackup.purchaseReturns.length,2,'Backup harus menyimpan seluruh retur pembelian');
 assert.ok(fullReturnBackup.purchaseReturnItems.length>=2,'Backup harus menyimpan rincian retur pembelian');
-assert.equal(fullReturnBackup.invoices.find(x=>x.id===purchaseResult.invoice.id).supplierCredit,500);
 assert.equal(fullReturnBackup.supplierCreditApplications.length,1,'Backup harus menyimpan alokasi kredit supplier');
 assert.equal(fullReturnBackup.supplierCreditSettlements.length,1,'Backup harus menyimpan pengembalian uang supplier');
 assert.equal(fullReturnBackup.invoices.find(x=>x.id===purchaseResult.invoice.id).supplierCredit,0);
-assert.equal(fullReturnBackup.invoices.find(x=>x.id===purchaseResult.invoice.id).supplierCredit,500);
 assert.equal(fullReturnBackup.invoices.find(x=>x.id===targetInvoice.id).creditApplied,2000);
 
 const brokenPurchaseReturn=structuredClone(await exportBackupPayload());brokenPurchaseReturn.data.purchaseReturnItems[0].quantity=99;
