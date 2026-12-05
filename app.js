@@ -2,7 +2,7 @@ import * as S from './store.js';
 import { requestPersistentStorage, getStorageMode } from './storage-idb.js';
 import { exportBackupPayload, restoreBackupPayload } from './backup-engine.js';
 
-const APP_VERSION = 'V2.8';
+const APP_VERSION = 'V2.9';
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -249,10 +249,11 @@ async function render() {
         const old=product.items.get(key);if(old)old.quantity+=left;else product.items.set(key,{...item,quantity:left});
       }
     }
-    const summaryRows=[...summary.entries()].map(([name,g])=>{
+    const summaryRows=[...summary.entries()].filter(([,g])=>g.cash>0||[...g.products.values()].some(p=>p.cash>0||p.items.size>0)).map(([name,g])=>{
       const detail=[],message=['*AKUMULASI HADIAH PROMO*','Distributor: '+name,''];
       for(const [productName,product] of g.products){
         const goods=[...product.items.values()];
+        if(product.cash<=0&&!goods.length)continue;
         detail.push('<b>'+esc(productName)+'</b> — '+fmt(product.cash)+(goods.length?'<div class="muted">'+goods.map(x=>esc(x.name)+' '+x.quantity+' '+esc(x.unit||'pcs')).join('<br>')+'</div>':''));
         message.push('*'+productName+'*','Nominal uang: '+fmt(product.cash));
         for(const item of goods)message.push('Barang: '+item.name+' — '+item.quantity+' '+(item.unit||'pcs'));
