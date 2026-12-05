@@ -8,7 +8,7 @@ const [app, css, index, sw] = await Promise.all([
   readFile(new URL('../sw.js', import.meta.url), 'utf8')
 ]);
 
-assert.match(app, /const APP_VERSION = 'V2\.21';/);
+assert.match(app, /const APP_VERSION = 'V2\.22';/);
 assert.match(app, /data-action="print-page"/);
 assert.match(app, /page === 'masters'/);
 assert.match(app, /page === 'sales'/);
@@ -19,6 +19,8 @@ assert.match(app, /Akumulasi pembelian per supplier/);
 assert.match(app, /data-action="new-purchase"/);
 assert.match(app, /data-action="return-purchase"/);
 assert.match(app, /data-action="apply-supplier-credit"/);
+assert.match(app, /data-action="settle-supplier-credit"/);
+assert.match(app, /S\.settleSupplierCredit\(/);
 assert.match(app, /S\.applySupplierCredit\(/);
 assert.match(app, /S\.createPurchaseReturn\(/);
 assert.match(app, /Riwayat retur pembelian/);
@@ -35,7 +37,7 @@ assert.match(css, /\.bottomnav[^}]*overflow-x:auto/s);
 assert.match(app, /if \(a === 'print-page'\) \{ window\.print\(\); return; \}/);
 assert.match(css, /@media print\s*\{/);
 assert.match(css, /\.bottomnav[^}]*display:none/s);
-assert.match(index, /SAMOEDRA ONE V2\.21/);
+assert.match(index, /SAMOEDRA ONE V2\.22/);
 assert.match(index, /name="theme-color" content="#087fc1"/);
-assert.match(sw, /samoedra-one-flat-v32/);
+assert.match(sw, /samoedra-one-flat-v33/);
 console.log('Print and mobile UI tests: PASS');
