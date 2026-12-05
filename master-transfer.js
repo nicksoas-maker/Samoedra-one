@@ -1,6 +1,11 @@
 import * as db from './storage-idb.js';
 
 const makeId = () => globalThis.crypto?.randomUUID?.() || (Date.now().toString(36) + Math.random().toString(36).slice(2));
+const localDate = () => {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone:'Asia/Jakarta', year:'numeric', month:'2-digit', day:'2-digit' }).formatToParts(new Date());
+  const get = type => parts.find(x => x.type === type)?.value || '';
+  return get('year') + '-' + get('month') + '-' + get('day');
+};
 const clean = value => String(value ?? '').trim();
 const key = value => clean(value).toLocaleLowerCase('id-ID');
 
@@ -75,7 +80,7 @@ export async function importMasterCSV(text) {
     distributor: new Map([...data.suppliers, ...data.promoDistributors].map(x => [key(x.name), x])),
     produk: new Set(data.promoProducts.map(x => key(x.distributorId) + '::' + key(x.name)))
   };
-  const staged = { suppliers: [], promoCustomers: [], promoProducts: [] };
+  const staged = { suppliers: [], promoCustomers: [], promoProducts: [], stockMovements: [] };
   const normalized = rows.map(r => {
     const type = key(r.jenis).replace('customer', 'pelanggan').replace('product', 'produk');
     if (!['supplier', 'distributor', 'pelanggan', 'produk'].includes(type)) throw new Error('Jenis pada baris ' + r._line + ' tidak dikenal: ' + r.jenis);
@@ -105,7 +110,9 @@ export async function importMasterCSV(text) {
       const k = key(distributor.id) + '::' + key(r.name); if (existing.produk.has(k)) continue;
       existing.produk.add(k);
       if(!Number.isSafeInteger(r.stock)||r.stock<0||!Number.isSafeInteger(r.costPrice)||r.costPrice<0||!Number.isSafeInteger(r.sellPrice)||r.sellPrice<0)throw new Error('Stok atau harga produk tidak valid pada baris '+r.line+'.');
-      staged.promoProducts.push({id:makeId(),name:r.name,distributorId:distributor.id,distributorName:distributor.name,sku:r.sku,unit:r.unit,stock:r.stock,costPrice:r.costPrice,sellPrice:r.sellPrice,createdAt:new Date().toISOString()});
+      const productId=makeId();
+      staged.promoProducts.push({id:productId,name:r.name,distributorId:distributor.id,distributorName:distributor.name,sku:r.sku,unit:r.unit,stock:r.stock,costPrice:r.costPrice,sellPrice:r.sellPrice,createdAt:new Date().toISOString()});
+      if(r.stock>0)staged.stockMovements.push({id:makeId(),productId,type:'adjustment',quantity:r.stock,date:localDate(),note:'Stok awal dari impor Excel/CSV',createdAt:new Date().toISOString()});
     }
   }
   const records = [];
