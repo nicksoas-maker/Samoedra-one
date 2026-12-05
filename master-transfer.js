@@ -39,8 +39,8 @@ function parseCSV(text) {
   const headers = rows.shift().map(x => key(x).replace(/^\uFEFF/, ''));
   const aliases = { type: 'jenis', name: 'nama' };
   for (let i = 0; i < headers.length; i++) headers[i] = aliases[headers[i]] || headers[i];
-  const required = ['jenis', 'nama', 'distributor'];
-  if (!required.every(x => headers.includes(x))) throw new Error('Kolom wajib: jenis,nama,distributor. Unduh template dari SAMOEDRA ONE.');
+  const required = ['jenis', 'nama', 'supplier'];
+  if (!required.every(x => headers.includes(x))) throw new Error('Kolom wajib: jenis,nama,supplier. Unduh template dari SAMOEDRA ONE.');
   return rows.map((values, index) => {
     const record = {};
     headers.forEach((h, i) => record[h] = values[i] ?? '');
@@ -55,7 +55,7 @@ function csvCell(value) {
 
 export async function exportMasterCSV() {
   const data = await db.snapshot();
-  const rows = [['jenis', 'nama', 'distributor']];
+  const rows = [['jenis', 'nama', 'supplier']];
   for (const x of data.suppliers) rows.push(['distributor', x.name, '']);
   for (const x of data.promoCustomers) rows.push(['pelanggan', x.name, '']);
   
@@ -79,9 +79,9 @@ export async function importMasterCSV(text) {
   const normalized = rows.map(r => {
     const type = key(r.jenis).replace('customer', 'pelanggan').replace('product', 'produk');
     if (!['supplier', 'distributor', 'pelanggan', 'produk'].includes(type)) throw new Error('Jenis pada baris ' + r._line + ' tidak dikenal: ' + r.jenis);
-    const name = clean(r.nama), distributorName = clean(r.distributor);
+    const name = clean(r.nama), distributorName = clean(r.supplier || r.distributor);
     if (!name) throw new Error('Nama pada baris ' + r._line + ' wajib diisi.');
-    if (type === 'produk' && !distributorName) throw new Error('Kolom distributor wajib untuk produk pada baris ' + r._line + '.');
+    if (type === 'produk' && !distributorName) throw new Error('Kolom supplier wajib untuk produk pada baris ' + r._line + '.');
     return { type, name, distributorName, line: r._line };
   });
 
