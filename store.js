@@ -105,7 +105,7 @@ async function ensurePromoMaster(store,name,extra={}) {
 }
 function validPromoDate(value){
  const v=String(value||'');
- if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(v))return false;
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;
  const d=new Date(v+'T00:00:00Z');
  return !Number.isNaN(d.getTime())&&d.toISOString().slice(0,10)===v;
 }
