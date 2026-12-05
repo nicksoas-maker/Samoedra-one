@@ -117,17 +117,21 @@ export function addPayment(invoiceId,amount,date=today(),note=''){
  return withPaymentMutationLock(()=>addPaymentUnlocked(invoiceId,amount,date,note));
 }
 export async function addCashflow(type,category,description,amount,date=today()){const n=Number(amount),kind=String(type||'');if(!['income','expense'].includes(kind))throw Error('Jenis arus kas tidak valid');if(!validIsoDate(date))throw Error('Tanggal arus kas tidak valid');if(!String(category||'').trim())throw Error('Kategori arus kas wajib diisi');if(!String(description||'').trim())throw Error('Keterangan arus kas wajib diisi');if(!Number.isSafeInteger(n)||n<=0)throw Error('Nominal tidak valid');const row={id:id(),type:kind,category:String(category).trim(),description:String(description).trim(),amount:n,date,referenceType:'manual',referenceId:null};await db.put('cashflows',row);return row;}
-export async function removeSupplier(sid){
- if((await listInvoices()).some(i=>i.supplierId===sid))throw Error('Supplier masih memiliki faktur dan tidak dapat dihapus');
- if((await listPromoProducts()).some(p=>p.distributorId===sid)||(await listPromoEntries()).some(e=>e.distributorId===sid))throw Error('Supplier masih terhubung dengan produk atau riwayat Promo Claim dan tidak dapat dihapus');
- await db.remove('suppliers',sid);
+export function removeSupplier(sid){
+ return withSaleMutationLock(async()=>{
+  if((await listInvoices()).some(i=>i.supplierId===sid))throw Error('Supplier masih memiliki faktur dan tidak dapat dihapus');
+  if((await listPromoProducts()).some(p=>p.distributorId===sid)||(await listPromoEntries()).some(e=>e.distributorId===sid))throw Error('Supplier masih terhubung dengan produk atau riwayat Promo Claim dan tidak dapat dihapus');
+  await db.remove('suppliers',sid);
+ });
 }
-export async function removeInvoice(iid){
- const [payments,purchases,returns,applications,settlements]=await Promise.all([listPayments(),listPurchases(),listPurchaseReturns(),listSupplierCreditApplications(),listSupplierCreditSettlements()]);
- if(payments.some(p=>p.invoiceId===iid))throw Error('Faktur memiliki riwayat pembayaran, termasuk yang dibatalkan, sehingga tidak dapat dihapus agar jejak transaksi tetap utuh');
- if(purchases.some(p=>p.invoiceId===iid)||returns.some(r=>r.invoiceId===iid))throw Error('Faktur sudah terhubung dengan transaksi pembelian atau retur dan tidak dapat dihapus');
- if(applications.some(a=>a.targetInvoiceId===iid)||settlements.some(x=>x.invoiceId===iid))throw Error('Faktur memiliki riwayat kredit supplier dan tidak dapat dihapus');
- await db.remove('invoices',iid);
+export function removeInvoice(iid){
+ return withSaleMutationLock(async()=>{
+  const [payments,purchases,returns,applications,settlements]=await Promise.all([listPayments(),listPurchases(),listPurchaseReturns(),listSupplierCreditApplications(),listSupplierCreditSettlements()]);
+  if(payments.some(p=>p.invoiceId===iid))throw Error('Faktur memiliki riwayat pembayaran, termasuk yang dibatalkan, sehingga tidak dapat dihapus agar jejak transaksi tetap utuh');
+  if(purchases.some(p=>p.invoiceId===iid)||returns.some(r=>r.invoiceId===iid))throw Error('Faktur sudah terhubung dengan transaksi pembelian atau retur dan tidak dapat dihapus');
+  if(applications.some(a=>a.targetInvoiceId===iid)||settlements.some(x=>x.invoiceId===iid))throw Error('Faktur memiliki riwayat kredit supplier dan tidak dapat dihapus');
+  await db.remove('invoices',iid);
+ });
 }
 export async function profile(){return (await db.all('meta')).find(x=>x.key==='businessName')?.value||'BERKAH SAMOEDRA ALAM';}
 export async function saveProfile(name){if(!name.trim())throw Error('Nama usaha wajib diisi');await db.put('meta',{id:'profile',key:'businessName',value:name.trim()});}
@@ -468,21 +472,25 @@ export const listPromoBrands=()=>db.all('promoBrands');
 // Satu master untuk pemasok faktur dan distributor promo. Store lama hanya untuk migrasi/backup.
 export const listPromoDistributors=()=>listSuppliers();
 export const listPromoProducts=()=>db.all('promoProducts');
-export async function removePromoCustomer(customerId){
- const customer=(await listPromoCustomers()).find(x=>x.id===customerId);
- if(!customer)throw Error('Pelanggan tidak ditemukan');
- const used=(await listPromoEntries()).some(x=>String(x.shop||'').trim().toLocaleLowerCase('id-ID')===String(customer.name||'').trim().toLocaleLowerCase('id-ID'))||(await listSales()).some(x=>x.customerId===customerId);
- if(used)throw Error('Pelanggan masih memiliki riwayat transaksi atau hadiah promo dan tidak dapat dihapus');
- await db.remove('promoCustomers',customerId);
+export function removePromoCustomer(customerId){
+ return withSaleMutationLock(async()=>{
+  const customer=(await listPromoCustomers()).find(x=>x.id===customerId);
+  if(!customer)throw Error('Pelanggan tidak ditemukan');
+  const used=(await listPromoEntries()).some(x=>String(x.shop||'').trim().toLocaleLowerCase('id-ID')===String(customer.name||'').trim().toLocaleLowerCase('id-ID'))||(await listSales()).some(x=>x.customerId===customerId);
+  if(used)throw Error('Pelanggan masih memiliki riwayat transaksi atau hadiah promo dan tidak dapat dihapus');
+  await db.remove('promoCustomers',customerId);
+ });
 }
-export async function removePromoProduct(productId){
- const product=(await listPromoProducts()).find(x=>x.id===productId);
- if(!product)throw Error('Produk tidak ditemukan');
- const used=(await listPromoEntries()).some(x=>x.productId===productId||(String(x.product||x.brand||'').trim().toLocaleLowerCase('id-ID')===String(product.name||'').trim().toLocaleLowerCase('id-ID')&&String(x.distributorId||'')===String(product.distributorId||'')));
- const usedInSales=(await listSaleItems()).some(x=>x.productId===productId);
- const hasStockHistory=(await listStockMovements()).some(x=>x.productId===productId);
- if(used||usedInSales||hasStockHistory||Number(product.stock||0)>0)throw Error('Produk masih memiliki stok atau riwayat transaksi/mutasi dan tidak dapat dihapus');
- await db.remove('promoProducts',productId);
+export function removePromoProduct(productId){
+ return withSaleMutationLock(async()=>{
+  const product=(await listPromoProducts()).find(x=>x.id===productId);
+  if(!product)throw Error('Produk tidak ditemukan');
+  const used=(await listPromoEntries()).some(x=>x.productId===productId||(String(x.product||x.brand||'').trim().toLocaleLowerCase('id-ID')===String(product.name||'').trim().toLocaleLowerCase('id-ID')&&String(x.distributorId||'')===String(product.distributorId||'')));
+  const usedInSales=(await listSaleItems()).some(x=>x.productId===productId);
+  const hasStockHistory=(await listStockMovements()).some(x=>x.productId===productId);
+  if(used||usedInSales||hasStockHistory||Number(product.stock||0)>0)throw Error('Produk masih memiliki stok atau riwayat transaksi/mutasi dan tidak dapat dihapus');
+  await db.remove('promoProducts',productId);
+ });
 }
 export async function addPromoDistributor(name){return addSupplier(name);}
 async function ensurePromoDistributor(name){
