@@ -47,8 +47,7 @@ export function openDB() {
     try {
       req = indexedDB.open(DB_NAME, DB_VERSION);
     } catch (err) {
-      useFallbackStorage = true;
-      resolve(null);
+      reject(new Error('Database lokal tidak dapat dibuka. Data tidak dialihkan otomatis agar tidak tampak hilang. Muat ulang aplikasi atau pulihkan dari backup jika diperlukan.'));
       return;
     }
 
@@ -68,8 +67,7 @@ export function openDB() {
     };
 
     req.onblocked = () => {
-      useFallbackStorage = true;
-      resolve(null);
+      reject(new Error('Database SAMOEDRA ONE sedang dipakai tab lain. Tutup tab aplikasi lain, lalu muat ulang. Data tidak dialihkan ke penyimpanan kosong.'));
     };
 
     req.onsuccess = () => {
@@ -86,8 +84,7 @@ export function openDB() {
     };
 
     req.onerror = () => {
-      useFallbackStorage = true;
-      resolve(null);
+      reject(new Error('Gagal membuka database lokal SAMOEDRA ONE. Data tidak dialihkan otomatis. Periksa ruang penyimpanan dan muat ulang aplikasi.'));
     };
   });
 }
@@ -119,9 +116,7 @@ export async function all(store) {
       r.onerror = () => rej(r.error);
       tx.onabort = () => rej(tx.error || new Error(`Transaksi baca ${store} dibatalkan.`));
     } catch (err) {
-      cachedDB = null;
-      useFallbackStorage = true;
-      res(readFallback(store));
+      rej(new Error(`Gagal membaca database ${store}. Data tidak dialihkan ke penyimpanan lain.`));
     }
   });
 }
@@ -145,14 +140,7 @@ export async function put(store, row) {
       tx.onerror = () => rej(tx.error);
       tx.onabort = () => rej(tx.error || new Error(`Transaksi tulis ${store} dibatalkan.`));
     } catch (err) {
-      cachedDB = null;
-      useFallbackStorage = true;
-      const list = readFallback(store);
-      const idx = list.findIndex((x) => x && x.id === row.id);
-      if (idx >= 0) list[idx] = row;
-      else list.push(row);
-      writeFallback(store, list);
-      res(row);
+      rej(new Error(`Gagal menyimpan data ke database ${store}. Tidak ada perpindahan penyimpanan otomatis.`));
     }
   });
 }
@@ -173,11 +161,7 @@ export async function remove(store, id) {
       tx.onerror = () => rej(tx.error);
       tx.onabort = () => rej(tx.error || new Error(`Transaksi hapus ${store} dibatalkan.`));
     } catch (err) {
-      cachedDB = null;
-      useFallbackStorage = true;
-      const list = readFallback(store).filter((x) => x && x.id !== id);
-      writeFallback(store, list);
-      res();
+      rej(new Error(`Gagal menghapus data dari database ${store}. Tidak ada perpindahan penyimpanan otomatis.`));
     }
   });
 }
@@ -225,28 +209,7 @@ export async function replaceAllAtomic(data) {
       tx.onerror = () => rej(tx.error);
       tx.onabort = () => rej(tx.error || new Error('Transaksi pemulihan data dibatalkan.'));
     } catch (err) {
-      cachedDB = null;
-      useFallbackStorage = true;
-      const previous = {};
-      try {
-        for (const s of STORES) {
-          previous[s] = typeof localStorage === 'undefined' ? null : localStorage.getItem(LS_PREFIX + s);
-        }
-        for (const s of STORES) {
-          writeFallback(s, Array.isArray(data[s]) ? data[s] : []);
-        }
-        res(true);
-      } catch (fallbackError) {
-        for (const s of STORES) {
-          try {
-            if (typeof localStorage !== 'undefined' && Object.prototype.hasOwnProperty.call(previous, s)) {
-              if (previous[s] === null) localStorage.removeItem(LS_PREFIX + s);
-              else localStorage.setItem(LS_PREFIX + s, previous[s]);
-            }
-          } catch (_) {}
-        }
-        rej(new Error('Pemulihan backup gagal disimpan. Data sebelumnya dipertahankan sebisa mungkin; periksa ruang penyimpanan perangkat.'));
-      }
+      rej(new Error('Pemulihan backup gagal dijalankan pada database utama. Data lama tidak dialihkan atau ditimpa di penyimpanan lain.'));
     }
   });
 }
