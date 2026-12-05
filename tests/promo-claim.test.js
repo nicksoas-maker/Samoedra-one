@@ -472,4 +472,14 @@ await assert.rejects(S.createPurchase({supplierId:savedDistributor.id,date:'2026
 const purchaseBackup=await exportBackupPayload();
 assert.equal(purchaseBackup.schemaVersion,6);
 assert.ok(validateBackupPayload(purchaseBackup).purchases.some(x=>x.id===purchaseResult.purchase.id),'Backup harus menyimpan pembelian');
+const adjustment=await S.adjustStock({productId:salesProduct.id,quantity:3,date:'2026-12-05',note:'Stok opname - selisih lebih'});
+assert.equal(adjustment.product.stock,16);
+assert.equal((await S.listProducts()).find(x=>x.id===salesProduct.id).stock,16);
+assert.ok((await S.listStockMovements()).some(x=>x.productId===salesProduct.id&&x.type==='adjustment'&&x.quantity===3));
+const reduction=await S.adjustStock({productId:salesProduct.id,quantity:-2,date:'2026-12-05',note:'Barang rusak'});
+assert.equal(reduction.product.stock,14);
+await assert.rejects(S.adjustStock({productId:salesProduct.id,quantity:-99,date:'2026-12-05',note:'Koreksi'}),/Stok akhir tidak boleh kurang dari nol/);
+await assert.rejects(S.adjustStock({productId:salesProduct.id,quantity:1,date:'2026-12-05',note:''}),/Alasan penyesuaian wajib diisi/);
+const adjustmentBackup=validateBackupPayload(await exportBackupPayload());
+assert.ok(adjustmentBackup.stockMovements.some(x=>x.type==='adjustment'&&x.quantity===3),'Backup harus menyimpan mutasi penyesuaian stok');
 console.log('Promo Claim data tests: PASS');
