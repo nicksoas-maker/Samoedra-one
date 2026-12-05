@@ -2,7 +2,7 @@ import * as S from './store.js';
 import { requestPersistentStorage, getStorageMode } from './storage-idb.js';
 import { exportBackupPayload, restoreBackupPayload } from './backup-engine.js';
 
-const APP_VERSION = 'V2.10';
+const APP_VERSION = 'V2.11';
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -468,7 +468,7 @@ function selectField(label, name, options) {
 
 function promoGoodsRow(index) {
   const unitOptions='<option value="">Satuan</option><option value="botol">Botol</option><option value="pack">Pack</option><option value="karton">Karton</option>';
-  return '<div data-goods-row="'+index+'" class="section" style="border:1px solid var(--line);border-radius:10px;padding:9px;margin:6px 0"><div class="formgrid">'+field('Nama barang','goods_name_'+index,'text',false,'placeholder="Contoh: Air mineral"')+field('Jumlah','goods_qty_'+index,'number',false,'min="1" step="1" placeholder="0"')+selectField('Satuan','goods_unit_'+index,unitOptions)+'</div></div>';
+  return '<div data-goods-row="'+index+'" class="section" style="border:1px solid var(--line);border-radius:10px;padding:9px;margin:6px 0"><div class="formgrid">'+field('Nama barang','goods_name_'+index,'text',false,'maxlength="80" placeholder="Contoh: Air mineral"')+field('Jumlah','goods_qty_'+index,'number',false,'min="1" step="1" placeholder="0"')+selectField('Satuan','goods_unit_'+index,unitOptions)+'</div></div>';
 }
 
 async function action(a) {
@@ -497,20 +497,20 @@ async function action(a) {
   }
 
   if (a === 'new-promo-distributor') {
-    modalForm('Tambah distributor',field('Nama distributor','name','text',true,'placeholder="Contoh: Mayora"'),f=>S.addPromoDistributor(f.get('name')));
+    modalForm('Tambah distributor',field('Nama distributor','name','text',true,'maxlength="100" placeholder="Contoh: Mayora"'),f=>S.addPromoDistributor(f.get('name')));
   }
   if (a === 'new-promo-product') {
     const distributors=await S.listPromoDistributors();
     if(!distributors.length){toast('Tambahkan distributor terlebih dahulu');return;}
-    modalForm('Tambah produk', '<div class="formgrid">'+selectField('Distributor','distributorId',distributors.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join(''))+field('Nama produk','name','text',true,'placeholder="Contoh: Teh Pucuk"')+'</div>',f=>S.addPromoProduct(f.get('name'),f.get('distributorId')));
+    modalForm('Tambah produk', '<div class="formgrid">'+selectField('Distributor','distributorId',distributors.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join(''))+field('Nama produk','name','text',true,'maxlength="100" placeholder="Contoh: Teh Pucuk"')+'</div>',f=>S.addPromoProduct(f.get('name'),f.get('distributorId')));
   }
   if (a === 'new-promo') {
     const customers=await S.listPromoCustomers(),distributors=await S.listPromoDistributors(),products=await S.listPromoProducts();
     const customerOptions=customers.map(x=>'<option value="'+esc(x.name)+'"></option>').join('');
     const distributorOptions=distributors.map(x=>'<option value="'+esc(x.name)+'"></option>').join('');
-    const productOptions=products.map(x=>'<option value="'+esc(x.name)+'"></option>').join('');
+    const productOptions=products.map(x=>'<option value="'+esc(x.name)+'" data-distributor="'+esc(x.distributorName)+'"></option>').join('');
     const goodsRow=promoGoodsRow(0);
-    const formHtml='<div class="formgrid"><div class="field"><label>Nama toko / pelanggan</label><input name="shop" list="promoCustomersList" required autocomplete="off"><datalist id="promoCustomersList">'+customerOptions+'</datalist></div><div class="field"><label>Distributor</label><input name="distributor" list="promoDistributorsList" required autocomplete="off" placeholder="Pilih atau ketik distributor baru"><datalist id="promoDistributorsList">'+distributorOptions+'</datalist><small class="muted">Nama baru otomatis masuk database.</small></div><div class="field full"><label>Produk</label><input name="product" list="promoProductsList" required autocomplete="off" placeholder="Pilih atau ketik produk baru"><datalist id="promoProductsList">'+productOptions+'</datalist><small class="muted">Produk otomatis disimpan di bawah distributor yang dipilih.</small></div>'+field('Tanggal diterima','collectionDate','date',true,'value="'+today()+'"')+field('Nominal hadiah uang (Rp)','cashAmount','number',false,'min="0" step="1" value="0"')+'<div class="field full"><label>Hadiah barang</label><small class="muted">Isi hanya jika ada hadiah barang. Tambah baris bila diperlukan.</small></div><div class="field full" id="promoGoodsRows" data-next-index="1">'+goodsRow+'</div><div class="field full"><button class="btn light small" type="button" data-add-promo-goods>+ Tambah Barang</button></div><div class="field full"><label>Catatan</label><textarea name="notes" rows="2"></textarea></div></div>';
+    const formHtml='<div class="formgrid"><div class="field"><label>Nama toko / pelanggan</label><input name="shop" list="promoCustomersList" required autocomplete="off"><datalist id="promoCustomersList">'+customerOptions+'</datalist></div><div class="field"><label>Distributor</label><input name="distributor" list="promoDistributorsList" required autocomplete="off" maxlength="100" data-promo-distributor placeholder="Pilih atau ketik distributor baru"><datalist id="promoDistributorsList">'+distributorOptions+'</datalist><small class="muted">Nama baru otomatis masuk database.</small></div><div class="field full"><label>Produk</label><input name="product" list="promoProductsList" required autocomplete="off" maxlength="100" data-promo-product placeholder="Pilih atau ketik produk baru"><datalist id="promoProductsList">'+productOptions+'</datalist><small class="muted">Produk otomatis disimpan di bawah distributor yang dipilih.</small></div>'+field('Tanggal diterima','collectionDate','date',true,'value="'+today()+'"')+field('Nominal hadiah uang (Rp)','cashAmount','number',false,'min="0" step="1" value="0"')+'<div class="field full"><label>Hadiah barang</label><small class="muted">Isi hanya jika ada hadiah barang. Tambah baris bila diperlukan.</small></div><div class="field full" id="promoGoodsRows" data-next-index="1">'+goodsRow+'</div><div class="field full"><button class="btn light small" type="button" data-add-promo-goods>+ Tambah Barang</button></div><div class="field full"><label>Catatan</label><textarea name="notes" rows="2"></textarea></div></div>';
     modalForm('Catat hadiah promo pelanggan',formHtml,
       f => {
         const items=[];
@@ -786,6 +786,20 @@ document.addEventListener('input', (e) => {
         x.setSelectionRange(pos, pos);
       }
     });
+  }
+});
+
+document.addEventListener('input', (e) => {
+  if (e.target?.matches('[data-promo-distributor]')) {
+    const list = $('#promoProductsList');
+    if (!list) return;
+    const selected = String(e.target.value || '').trim().toLocaleLowerCase('id-ID');
+    for (const option of [...list.options]) {
+      option.disabled = Boolean(selected) && String(option.dataset.distributor || '').toLocaleLowerCase('id-ID') !== selected;
+    }
+    // Rebuild the datalist so browsers that ignore the disabled attribute still show only matching products.
+    const options = [...list.options].filter(option => !selected || String(option.dataset.distributor || '').toLocaleLowerCase('id-ID') === selected);
+    list.replaceChildren(...options);
   }
 });
 
