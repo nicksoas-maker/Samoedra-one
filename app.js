@@ -3,7 +3,7 @@ import { requestPersistentStorage, getStorageMode } from './storage-idb.js';
 import { exportBackupPayload, restoreBackupPayload } from './backup-engine.js';
 import { exportMasterCSV, importMasterCSV } from './master-transfer.js';
 
-const APP_VERSION = 'V2.32';
+const APP_VERSION = 'V2.33';
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -15,6 +15,7 @@ const nav = [
   ['dashboard', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>', 'Beranda'],
   ['datahub', '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>', 'Data'],
   ['transhub', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h14m-4-4 4 4-4 4M20 17H6m4-4-4 4 4 4"/></svg>', 'Transaksi'],
+  ['reminders', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>', 'Pengingat'],
   ['more', '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="6" r="1"/><circle cx="12" cy="6" r="1"/><circle cx="19" cy="6" r="1"/><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="18" r="1"/><circle cx="12" cy="18" r="1"/><circle cx="19" cy="18" r="1"/></svg>', 'Menu']
 ];
 
@@ -368,6 +369,16 @@ async function render() {
       .map((s) => `<tr><td><b>${esc(s.name)}</b><div class="muted">${esc(s.notes)}</div></td><td>${esc(s.phone || '-')}</td><td>${d.invoices.filter((i) => i.supplierId === s.id).length}</td><td><button class="btn danger small" data-del-supplier="${s.id}">Hapus</button></td></tr>`);
 
     content = `<div class="welcome"><div><h1>Supplier</h1><div class="muted">Satu database untuk pemasok faktur dan Promo Claim</div></div><button class="btn gold" data-action="new-supplier">+ Supplier</button></div><div class="section-head"><input class="search" id="search" placeholder="Cari supplier..." value="${esc(search)}"></div>${table(['Nama supplier', 'Telepon', 'Jumlah faktur', 'Aksi'], rows, 'Belum ada supplier. Tambahkan data pertama.')}`;
+  } else if (page === 'reminders') {
+    const due = dueInvoices(d.invoices);
+    const totalDue = due.reduce((sum, invoice) => sum + Math.max(0, Number(invoice.total || 0) - Number(invoice.returnedAmount || 0) - Number(invoice.paidAmount || 0) - Number(invoice.creditApplied || 0)), 0);
+    const rows = due.map((invoice) => {
+      const supplier = d.suppliers.find((item) => item.id === invoice.supplierId);
+      const remaining = Math.max(0, Number(invoice.total || 0) - Number(invoice.returnedAmount || 0) - Number(invoice.paidAmount || 0) - Number(invoice.creditApplied || 0));
+      const [label, tone] = reminderMeta(invoice.daysLeft, false);
+      return `<tr><td><b>${esc(supplier?.name || '-')}</b><div class="muted">No: ${esc(invoice.invoiceNumber || '-')}</div></td><td>${esc(formatIndoDate(invoice.dueDate))}</td><td><span class="badge ${tone}">${esc(label)}</span></td><td class="amount">${fmt(remaining)}</td><td><div class="actions"><button class="btn small" data-pay="${invoice.id}">Bayar</button><button class="btn wa small" data-preview-reminder="${invoice.id}">Pesan WhatsApp</button></div></td></tr>`;
+    });
+    content = `<div class="welcome"><div><h1>Pengingat tagihan</h1><div class="muted">Tagihan supplier yang terlambat atau jatuh tempo dalam 7 hari</div></div><button class="btn light" data-page="invoices">Semua tagihan</button></div><div class="grid">${stat('Perlu diperhatikan', due.length + ' tagihan', 'Jatuh tempo ≤ 7 hari atau terlambat')}${stat('Total sisa tagihan', fmt(totalDue), 'Belum termasuk tagihan di luar periode pengingat')}</div><div class="section">${table(['Supplier / Tagihan','Jatuh tempo','Status','Sisa tagihan','Tindakan'], rows, 'Tidak ada tagihan yang perlu diingat saat ini.')}</div>`;
   } else if (page === 'invoices') {
     const rows = d.invoices
       .filter((i) => {
