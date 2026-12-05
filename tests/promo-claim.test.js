@@ -40,7 +40,8 @@ await dbForVoidHistory.put('invoicePayments', {
 });
 await assert.rejects(S.removeInvoice(voidHistoryInvoice.id), /riwayat pembayaran/);
 assert.ok((await S.listInvoices()).some(x => x.id === voidHistoryInvoice.id), 'Faktur dengan riwayat void harus tetap tersimpan');
-assert.doesNotThrow(() => validateBackupPayload(await exportBackupPayload()), 'Backup harus tetap valid setelah percobaan hapus faktur void');
+const backupAfterVoidDeleteAttempt = await exportBackupPayload();
+assert.doesNotThrow(() => validateBackupPayload(backupAfterVoidDeleteAttempt), 'Backup harus tetap valid setelah percobaan hapus faktur void');
 
 const paymentBefore = {
   invoice: (await S.listInvoices()).find(x => x.id === paymentInvoice.id),
