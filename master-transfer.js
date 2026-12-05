@@ -1,4 +1,5 @@
 import * as db from './storage-idb.js';
+import { runExclusiveMutation } from './store.js';
 
 const makeId = () => globalThis.crypto?.randomUUID?.() || (Date.now().toString(36) + Math.random().toString(36).slice(2));
 const localDate = () => {
@@ -71,7 +72,8 @@ export async function exportMasterCSV() {
   return '\uFEFF' + rows.map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }
 
-export async function importMasterCSV(text) {
+export function importMasterCSV(text) {
+  return runExclusiveMutation(async () => {
   const rows = parseCSV(text);
   const data = await db.snapshot();
   const existing = {
@@ -127,4 +129,5 @@ export async function importMasterCSV(text) {
     products: staged.promoProducts.length,
     skipped: normalized.length - masterAdded
   };
+  });
 }
