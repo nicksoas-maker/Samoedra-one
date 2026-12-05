@@ -11,6 +11,10 @@ const [app, css, index, sw] = await Promise.all([
 assert.match(app, /const APP_VERSION = 'V2\.17';/);
 assert.match(app, /data-action="print-page"/);
 assert.match(app, /page === 'masters'/);
+assert.match(app, /page === 'sales'/);
+assert.match(app, /data-action="new-sale"/);
+assert.match(app, /data-add-sale-item/);
+assert.match(app, /data-pay-sale/);
 assert.match(app, /data-action="new-master-customer"/);
 assert.match(app, /data-action="new-master-product"/);
 assert.match(app, /data-del-customer/);
