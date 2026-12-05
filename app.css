@@ -482,3 +482,57 @@ body{letter-spacing:-.01em}
 .s31-menu-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
 @media(min-width:700px){.s31-menu-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:380px){.s31-heading h2{font-size:16px}.s31-menu-card>b{font-size:12px}.s31-menu-card>small{font-size:9px}}
+
+
+/* V2.37 — mobile navigation and secondary menu polish */
+.bottomnav{
+  display:flex;align-items:stretch;justify-content:space-between;gap:3px;
+  overflow:hidden;padding:6px 7px calc(6px + env(safe-area-inset-bottom));
+}
+.bottomnav>.navbtn{
+  flex:1 1 20%;width:20%;min-width:0;max-width:none;
+  min-height:54px;padding:5px 2px;gap:3px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  white-space:normal;overflow:hidden;
+}
+.bottomnav>.navbtn .nav-icon,
+.bottomnav>.navbtn .nav-add-icon{
+  width:30px;height:27px;display:grid;place-items:center;
+  flex:0 0 auto;font-size:20px;line-height:1;
+}
+.bottomnav>.navbtn .nav-icon svg{width:21px;height:21px}
+.bottomnav>.navbtn .nav-label{
+  display:block;width:100%;max-width:100%;min-width:0;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  text-align:center;font-size:9px;line-height:1.15;letter-spacing:0;
+}
+.bottomnav>.nav-add{
+  background:linear-gradient(145deg,#087fc1,#0752a5);color:#fff;
+  border-radius:13px;box-shadow:0 4px 12px #0752a52b;
+}
+.bottomnav>.nav-add .nav-add-icon{
+  width:27px;height:27px;border-radius:9px;background:#ffffff20;
+  font-size:22px;font-weight:500;
+}
+.bottomnav>.nav-add .nav-label{color:#fff;font-weight:750}
+.simple-hub-grid button{
+  min-height:92px;grid-template-columns:46px minmax(0,1fr);
+  column-gap:12px;padding:13px;border-radius:15px;
+}
+.simple-hub-grid button>span{
+  width:46px;height:46px;border-radius:14px;font-size:25px;
+  box-shadow:inset 0 1px 0 #ffffffb0;
+}
+.simple-hub-grid button:nth-child(4n+1)>span{background:linear-gradient(145deg,#e6f2ff,#cfe4ff);color:#2875c7}
+.simple-hub-grid button:nth-child(4n+2)>span{background:linear-gradient(145deg,#e5fbf1,#c9f2df);color:#16865c}
+.simple-hub-grid button:nth-child(4n+3)>span{background:linear-gradient(145deg,#fff2df,#ffe1b4);color:#c77a18}
+.simple-hub-grid button:nth-child(4n)>span{background:linear-gradient(145deg,#f2eaff,#e1d3ff);color:#7652c8}
+.simple-hub-grid button b{font-size:13px;line-height:1.25}
+.simple-hub-grid button small{font-size:10px;line-height:1.3}
+@media(max-width:380px){
+  .bottomnav{gap:2px;padding-left:5px;padding-right:5px}
+  .bottomnav>.navbtn{padding-left:1px;padding-right:1px}
+  .bottomnav>.navbtn .nav-label{font-size:8.5px}
+  .simple-hub-grid button{grid-template-columns:42px minmax(0,1fr);padding:11px}
+  .simple-hub-grid button>span{width:42px;height:42px;font-size:23px}
+}
