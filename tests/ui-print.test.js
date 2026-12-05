@@ -9,7 +9,7 @@ const [app, store, css, index, sw] = await Promise.all([
   readFile(new URL('../sw.js', import.meta.url), 'utf8')
 ]);
 
-assert.match(app, /const APP_VERSION = 'V2\.24';/);
+assert.match(app, /const APP_VERSION = 'V2\.25';/);
 assert.ok(app.includes("if (!/\\.csv$/i.test(file.name))"), 'CSV import accepts .csv filenames');
 assert.match(app, /data-action="print-page"/);
 assert.match(app, /page === 'masters'/);
@@ -48,7 +48,7 @@ assert.match(css, /\.bottomnav[^}]*overflow-x:auto/s);
 assert.match(app, /if \(a === 'print-page'\) \{ window\.print\(\); return; \}/);
 assert.match(css, /@media print\s*\{/);
 assert.match(css, /\.bottomnav[^}]*display:none/s);
-assert.match(index, /SAMOEDRA ONE V2\.24/);
+assert.match(index, /SAMOEDRA ONE V2\.25/);
 assert.match(index, /name="theme-color" content="#087fc1"/);
 assert.match(sw, /samoedra-one-flat-v38/);
 console.log('Print and mobile UI tests: PASS');
