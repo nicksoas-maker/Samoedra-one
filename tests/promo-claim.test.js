@@ -327,4 +327,11 @@ const concurrentPaymentRows = await S.listPayments();
 const concurrentPaymentIds = new Set(concurrentPaymentRows.filter(p => p.invoiceId === concurrentPaymentInvoice.id).map(p => p.id));
 assert.equal((await S.listCashflows()).filter(x => x.referenceType === 'invoice_payment' && concurrentPaymentIds.has(x.referenceId)).length, 1);
 
+// Data fallback yang rusak tidak boleh diam-diam dibaca sebagai database kosong.
+const corruptFallbackKey = 'samoedra_one_v2_fallback_meta';
+localStorage.setItem(corruptFallbackKey, '{data-rusak');
+const corruptFallbackDb = await import('../storage-idb.js?corrupt-fallback-test');
+await assert.rejects(corruptFallbackDb.all('meta'), /Data lokal meta rusak/);
+localStorage.removeItem(corruptFallbackKey);
+
 console.log('Promo Claim data tests: PASS');
