@@ -3,7 +3,7 @@ import { requestPersistentStorage, getStorageMode } from './storage-idb.js';
 import { exportBackupPayload, restoreBackupPayload } from './backup-engine.js';
 import { exportMasterCSV, importMasterCSV } from './master-transfer.js';
 
-const APP_VERSION = 'V2.25';
+const APP_VERSION = 'V2.26';
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -273,45 +273,40 @@ async function render() {
     const productList=products.map(x=>esc(x.name)+' ('+esc(x.supplierName)+')').join(', ')||'Belum ada';
     content='<div class="welcome"><div><h1>🎁 Promo Claim</h1><div class="muted">Pembukuan pelanggan dan klaim ke supplier terpisah</div></div><div class="actions"><button class="btn light" data-action="batch-promo">Akumulasi ke supplier</button><button class="btn gold" data-action="new-promo">+ Catat hadiah pelanggan</button></div></div><div class="section card"><b>Rekap WhatsApp bulan ini ('+nowMonth+')</b><div class="muted">Berdasarkan tanggal hadiah diterima.</div><div class="actions" style="margin-top:10px"><a class="btn wa" href="'+esc(waMonthUrl)+'" target="_blank" rel="noopener noreferrer">Siapkan laporan WhatsApp</a></div></div><div class="section"><div class="actions"><h2 style="margin-right:auto">Database Pelanggan & Supplier</h2><button class="btn light small" data-action="new-promo-customer">+ Pelanggan</button><button class="btn light small" data-action="new-promo-distributor">+ Supplier</button><button class="btn light small" data-action="new-promo-product">+ Produk</button></div><div class="muted">Pelanggan: '+(customers.map(x=>esc(x.name)).join(', ')||'Belum ada')+'</div><div class="muted">Supplier: '+distributorList+'</div><div class="muted">Produk terhubung ke supplier: '+productList+'</div></div><div class="grid">'+stat('Belum Tukar',pending,'Status pelanggan')+stat('Sudah Tukar',done,'Status pelanggan')+stat('Total catatan',entries.length,'Semua toko dan produk')+stat('Database toko / supplier / produk',customers.length+' / '+distributors.length+' / '+products.length,'Tersimpan otomatis')+'</div><div class="section"><h2>Akumulasi hadiah yang belum diajukan</h2><div class="muted">Total uang dan barang dipisah per supplier, produk, dan satuan. Angka berkurang setelah penukaran ke supplier dicatat.</div>'+table(['Supplier / Sisa uang','Produk, nominal & barang','Laporan'],summaryRows,'Belum ada hadiah yang menunggu penukaran.')+'</div><div class="section-head"><input class="search" id="search" placeholder="Cari toko atau produk..." value="'+esc(search)+'"></div>'+table(['Toko / Tanggal','Produk','Hadiah diterima','Status ke toko','Klaim ke supplier','Aksi'],rows,'Belum ada hadiah promo yang dicatat.')+'<div class="section"><h2>Riwayat penukaran ke supplier</h2>'+table(['Tanggal','Supplier','Produk','Nominal diserahkan','Barang diserahkan','Laporan WA'],redRows,'Belum ada penukaran supplier.')+'</div>';
   } else if (page === 'dashboard') {
-    const unpaidInvoices = d.invoices.filter((i) => !isInvoicePaid(i));
-    const outstanding = unpaidInvoices.reduce((a, i) => a + Math.max(0,Number(i.total)-Number(i.returnedAmount||0)-Number(i.paidAmount||0)-Number(i.creditApplied||0)), 0);
-    const overdueAmt = unpaidInvoices.filter((i) => daysUntilDue(i.dueDate) < 0).reduce((a, i) => a + Math.max(0,Number(i.total)-Number(i.returnedAmount||0)-Number(i.paidAmount||0)-Number(i.creditApplied||0)), 0);
-    const dueTodayAmt = unpaidInvoices.filter((i) => daysUntilDue(i.dueDate) === 0).reduce((a, i) => a + Math.max(0,Number(i.total)-Number(i.returnedAmount||0)-Number(i.paidAmount||0)-Number(i.creditApplied||0)), 0);
-    const upcomingH7Count = unpaidInvoices.filter((i) => daysUntilDue(i.dueDate) > 0 && daysUntilDue(i.dueDate) <= 7).length;
-    const income = d.cashflows.filter((x) => x.type === 'income').reduce((a, x) => a + x.amount, 0);
-    const expense = d.cashflows.filter((x) => x.type === 'expense').reduce((a, x) => a + x.amount, 0);
-    const cash = income - expense;
-    const recent = [...d.invoices].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5);
-    const reminders = dueInvoices(d.invoices);
-
-    const reminderRows = reminders.map((i) => {
-      const s = d.suppliers.find((x) => x.id === i.supplierId);
-      const [badgeLabel, badgeCls] = reminderMeta(i.daysLeft, false);
-      const rem = Math.max(0, Number(i.total) - Number(i.returnedAmount||0) - Number(i.paidAmount) - Number(i.creditApplied||0));
-        const availableCredit=availableSupplierCredit(i.supplierId,d.purchaseReturns,d.supplierCreditApplications,d.supplierCreditSettlements);
-      const waUrl = supplierWhatsAppUrl(s?.phone, buildReminderMessage(i, s));
-      const waAction = waUrl ? `<a class="btn light small" href="${waUrl}" target="_blank" rel="noopener noreferrer">WhatsApp</a>` : `<button class="btn light small" data-preview-reminder="${i.id}">Pesan</button>`;
-      return `<tr>
-        <td><b>${esc(s?.name || 'Supplier')}</b><div class="muted">No: ${esc(i.invoiceNumber || '-')}${i.notes ? ' • ' + esc(i.notes) : ''}</div></td>
-        <td>${esc(formatIndoDate(i.dueDate))}<div><span class="badge ${badgeCls}">${esc(badgeLabel)}</span></div></td>
-        <td><div class="muted">Total: ${fmt(i.total)}</div><div class="muted">Dibayar: ${fmt(i.paidAmount)}</div><div class="amount">Sisa: ${fmt(rem)}</div></td>
-        <td><div class="actions"><button class="btn small" data-pay="${i.id}">Bayar</button>${waAction}<button class="btn light small" data-send-multi-reminder="${i.id}">Kirim ke penerima</button></div></td>
-      </tr>`;
-    });
-
-    const ownerInfo = d.reminderCfg.ownerWaPhone
-      ? `WA Pemilik: <b>${esc(d.reminderCfg.ownerWaPhone)}</b> (Nomor utama)`
-      : 'Nomor WA pemilik belum diatur di menu <b>Pengaturan</b>.';
-
-    const reminderBanner = reminders.length
-      ? `<div class="section reminder-alert"><b>🔔 Daftar Pengingat Tagihan:</b> Terdapat <b>${reminders.length} tagihan</b> dalam 7 hari ke depan atau sudah terlambat. ${ownerInfo}</div>`
-      : `<div class="section notice"><b>🔔 Pengingat Otomatis Tagihan:</b> Tidak ada tagihan aktif pada jangka 7 hari ke depan atau sudah terlambat. ${ownerInfo}</div>`;
-
-    content = `<div class="welcome"><div><h1>Selamat datang 👋</h1><div class="muted">Ringkasan usaha ${esc(d.profile)}</div></div><button class="btn gold" data-action="new-invoice">+ Catat tagihan</button></div>${reminderBanner}<div class="grid">${stat('Total tagihan belum lunas', fmt(outstanding), 'Sisa tagihan aktif supplier')}${stat('Jatuh tempo hari ini', fmt(dueTodayAmt), 'Perlu disiapkan hari ini')}${stat('Tagihan terlambat', fmt(overdueAmt), 'Diingatkan harian sampai lunas')}${stat('Jatuh Tempo 7 Hari & Arus Kas Bersih', `${upcomingH7Count} Tagihan • ${fmt(cash)}`, 'Jadwal 7 hari ke depan & selisih kas')}</div><div class="section"><div class="section-head"><h2>Daftar pengingat jatuh tempo</h2><span class="muted">7 Hari ke Depan &amp; Terlambat (Lunas otomatis berhenti)</span></div>${table(['Supplier / Tagihan', 'Jatuh tempo', 'Rincian nominal', 'Aksi'], reminderRows, 'Tidak ada tagihan jatuh tempo dalam 7 hari atau yang terlambat.')}</div><div class="section"><div class="section-head"><h2>Tagihan terbaru</h2><button class="btn light small" data-page="invoices">Lihat semua</button></div>${table(['Supplier / Tagihan', 'Jatuh tempo', 'Total', 'Sisa', 'Status'], recent.map((i) => {
-      const s = d.suppliers.find((x) => x.id === i.supplierId);
-      const rem = Math.max(0, Number(i.total) - Number(i.returnedAmount||0) - Number(i.paidAmount) - Number(i.creditApplied||0));
-      return `<tr><td><b>${esc(s?.name || 'Supplier')}</b><div class="muted">No: ${esc(i.invoiceNumber || '-')}${i.notes ? ' • ' + esc(i.notes) : ''}</div></td><td>${esc(formatIndoDate(i.dueDate))}</td><td>${fmt(i.total)}</td><td class="amount">${fmt(rem)}</td><td><span class="badge ${status(i)[1]}">${status(i)[0]}</span></td></tr>`;
-    }))}</div><div class="section notice">Data tersimpan lokal di browser/perangkat ini. Pengiriman WhatsApp manual dapat disiapkan untuk beberapa nomor penerima. Pengiriman otomatis saat aplikasi ditutup memerlukan WhatsApp Cloud API resmi. Lakukan backup JSON berkala di menu Pengaturan.</div>`;
+    const todayKey=today(),monthKey=todayKey.slice(0,7);
+    const todaySales=d.sales.filter(x=>x.date===todayKey).reduce((n,x)=>n+Number(x.total||0)-Number(x.returnedAmount||0),0);
+    const todayPurchases=d.purchases.filter(x=>x.date===todayKey).reduce((n,x)=>n+Number(x.total||0),0);
+    const monthSales=d.sales.filter(x=>String(x.date||'').startsWith(monthKey)).reduce((n,x)=>n+Number(x.total||0)-Number(x.returnedAmount||0),0);
+    const receivables=d.sales.reduce((n,x)=>n+Math.max(0,Number(x.balance??(Number(x.total||0)-Number(x.paidAmount||0)))),0);
+    const supplierDebt=d.invoices.filter(i=>!isInvoicePaid(i)).reduce((n,i)=>n+Math.max(0,Number(i.total||0)-Number(i.returnedAmount||0)-Number(i.paidAmount||0)-Number(i.creditApplied||0)),0);
+    const stockUnits=d.products.reduce((n,x)=>n+Number(x.stock||0),0);
+    const lowStock=d.products.filter(x=>Number(x.stock||0)<=5).length;
+    const reminders=dueInvoices(d.invoices);
+    const days=Array.from({length:7},(_,i)=>{const dt=new Date();dt.setDate(dt.getDate()-(6-i));const key=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(dt);return {key,label:new Intl.DateTimeFormat('id-ID',{weekday:'short',timeZone:'Asia/Jakarta'}).format(dt),total:d.sales.filter(x=>x.date===key).reduce((n,x)=>n+Number(x.total||0)-Number(x.returnedAmount||0),0)};});
+    const maxDay=Math.max(1,...days.map(x=>x.total));
+    const bars=days.map(x=>'<div class="dash-bar-col"><div class="dash-bar-value">'+(x.total?fmt(x.total):'')+'</div><div class="dash-bar-track"><div class="dash-bar" style="height:'+Math.max(4,Math.round(x.total/maxDay*100))+'%"></div></div><div class="dash-bar-label">'+esc(x.label)+'</div></div>').join('');
+    const recentSales=d.sales.map(x=>({kind:'Penjualan',number:x.saleNumber||'Penjualan',name:x.customerName||'Pelanggan umum',date:x.date,total:Number(x.total||0)-Number(x.returnedAmount||0),icon:'🛒'}));
+    const recentPurchases=d.purchases.map(x=>({kind:'Pembelian',number:x.purchaseNumber||'Pembelian',name:x.supplierName||'Supplier',date:x.date,total:Number(x.total||0),icon:'📦'}));
+    const recent=[...recentSales,...recentPurchases].sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))).slice(0,5);
+    const recentRows=recent.map(x=>'<tr><td><b>'+x.icon+' '+esc(x.number)+'</b><div class="muted">'+esc(formatIndoDate(x.date))+'</div></td><td>'+esc(x.name)+'</td><td class="amount">'+fmt(x.total)+'</td></tr>');
+    const reminderBlock=reminders.length
+      ? '<button class="dash-alert" data-page="invoices"><span>🔔</span><span><b>'+reminders.length+' tagihan perlu diperhatikan</b><small>Jatuh tempo dalam 7 hari atau sudah terlambat</small></span><strong>Periksa →</strong></button>'
+      : '';
+    content='<section class="dash-hero"><div class="dash-hero-top"><div class="dash-brand-mark">S</div><div><div class="dash-eyebrow">SMART BUSINESS PLATFORM</div><h1>Selamat datang, Bos!</h1><p>'+esc(d.profile)+' · Satu platform untuk semua bisnis Anda.</p></div></div><div class="dash-hero-actions"><button class="btn dash-primary" data-action="new-sale">＋ Penjualan</button><button class="btn dash-glass" data-action="new-purchase">＋ Pembelian</button></div><div class="dash-wave" aria-hidden="true"></div></section>'+
+      '<div class="dash-section-title"><div><h2>Ringkasan bisnis</h2><span>'+esc(formatIndoDate(todayKey))+'</span></div><span class="dash-live"><i></i> Data perangkat</span></div>'+
+      '<div class="dash-stats">'+
+      '<div class="dash-stat dash-stat-blue"><span>Penjualan hari ini</span><strong>'+fmt(todaySales)+'</strong><small>↗ Penjualan bulan ini: '+fmt(monthSales)+'</small></div>'+
+      '<div class="dash-stat dash-stat-green"><span>Pembelian hari ini</span><strong>'+fmt(todayPurchases)+'</strong><small>Transaksi pembelian</small></div>'+
+      '<div class="dash-stat dash-stat-orange"><span>Piutang pelanggan</span><strong>'+fmt(receivables)+'</strong><small>Sisa pembayaran</small></div>'+
+      '<div class="dash-stat dash-stat-purple"><span>Utang supplier</span><strong>'+fmt(supplierDebt)+'</strong><small>Tagihan belum lunas</small></div>'+
+      '<div class="dash-stat dash-stat-cyan"><span>Stok barang</span><strong>'+stockUnits.toLocaleString("id-ID")+' item</strong><small>'+d.products.length+' produk terdaftar</small></div>'+
+      '<div class="dash-stat dash-stat-rose"><span>Stok menipis</span><strong>'+lowStock+' produk</strong><small>Perlu pemeriksaan</small></div></div>'+
+      reminderBlock+
+      '<div class="dash-lower"><section class="card dash-chart-card"><div class="dash-section-title"><div><h2>Grafik penjualan</h2><span>7 hari terakhir</span></div><button class="text-link" data-page="reports">Laporan →</button></div><div class="dash-chart">'+bars+'</div></section>'+
+      '<section class="card dash-shortcut-card"><div class="dash-section-title"><div><h2>Menu utama</h2><span>Semua kebutuhan usaha</span></div><button class="text-link" data-page="masters">Data →</button></div><div class="dash-shortcuts">'+
+      '<button class="shortcut-blue" data-page="masters"><span>👥</span>Pelanggan</button><button class="shortcut-green" data-page="suppliers"><span>🤝</span>Supplier</button><button class="shortcut-orange" data-page="masters"><span>📦</span>Produk</button><button class="shortcut-pink" data-page="sales"><span>🛒</span>Transaksi</button><button class="shortcut-teal" data-page="stock"><span>▣</span>Persediaan</button><button class="shortcut-gold" data-page="cashflow"><span>💰</span>Keuangan</button><button class="shortcut-violet" data-page="reports"><span>📊</span>Laporan</button><button class="shortcut-slate" data-page="settings"><span>⚙️</span>Pengaturan</button></div></section></div>'+
+      '<section class="card dash-recent-card"><div class="dash-section-title"><div><h2>Aktivitas terbaru</h2><span>Penjualan dan pembelian terakhir</span></div><button class="text-link" data-page="sales">Lihat transaksi →</button></div>'+table(['Transaksi / Tanggal','Pelanggan / Supplier','Total'],recentRows,'Belum ada aktivitas transaksi.')+'</section>'+
+      '<div class="dash-feature-strip"><div><b>Bisnis lebih terarah.</b><span>Backup data, laporan, pengelolaan stok, dan kontrol keuangan dalam satu aplikasi.</span></div><button data-action="backup">Backup sekarang ↗</button></div>';
   } else if (page === 'masters') {
     const customers=await S.listPromoCustomers();
     const products=await S.listPromoProducts();
