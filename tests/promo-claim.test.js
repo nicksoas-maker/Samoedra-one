@@ -472,6 +472,12 @@ assert.ok(validateBackupPayload(salesBackup).sales.some(x=>x.id===sale.id),'Back
 assert.ok(validateBackupPayload(salesBackup).salesReturns.some(x=>x.id===salesReturn.return.id),'Backup harus menyimpan retur penjualan');
 const brokenReturnQty=structuredClone(salesBackup);brokenReturnQty.data.salesReturnItems[0].quantity=99;
 assert.throws(()=>validateBackupPayload(brokenReturnQty),/Rincian retur penjualan|Jumlah retur melebihi/,'Backup harus menolak jumlah retur yang tidak cocok dengan nota');
+const unpaidSale=await S.createSale({customerId:salesCustomer.id,date:'2026-12-05',paidAmount:0,items:[{productId:salesProduct.id,quantity:1}]});
+const unpaidSaleItem=(await S.listSaleItems()).find(x=>x.saleId===unpaidSale.id);
+const unpaidReturn=await S.createSalesReturn({saleId:unpaidSale.id,date:'2026-12-05',items:[{saleItemId:unpaidSaleItem.id,quantity:1}]});
+assert.equal(unpaidReturn.return.refundAmount,0,'Retur nota belum dibayar cukup mengurangi piutang tanpa arus kas keluar');
+assert.equal(unpaidReturn.sale.balance,0,'Retur harus mengurangi piutang pelanggan secara benar');
+assert.equal((await S.listCashflows()).filter(x=>x.referenceType==='sales_return'&&x.amount>0).length,1,'Retur tanpa pengembalian uang tidak membuat arus kas keluar');
 const duplicateReturnItem=(await S.listSaleItems()).find(x=>x.saleId===sale.id);
 await assert.rejects(S.createSalesReturn({saleId:sale.id,date:'2026-12-05',items:[{saleItemId:duplicateReturnItem.id,quantity:1},{saleItemId:duplicateReturnItem.id,quantity:1}]}),/Jumlah retur melebihi/,'Baris retur ganda tidak boleh melampaui jumlah nota');
 const legacyV6=structuredClone(salesBackup);legacyV6.schemaVersion=6;legacyV6.version=6;delete legacyV6.data.salesReturns;delete legacyV6.data.salesReturnItems;const legacySale=legacyV6.data.sales.find(x=>x.id===sale.id);delete legacySale.returnedAmount;delete legacySale.refundedAmount;delete legacySale.returnedCostTotal;legacySale.balance=legacySale.total-legacySale.paidAmount;legacySale.profit=legacySale.total-legacySale.costTotal;
