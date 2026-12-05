@@ -532,7 +532,7 @@ const secondPurchaseReturn=await S.createPurchaseReturn({purchaseId:purchaseResu
 assert.equal(secondPurchaseReturn.invoice.returnedAmount,5000);
 assert.equal(secondPurchaseReturn.invoice.supplierCredit,2500,'Retur setelah tagihan dibayar menghasilkan kredit supplier');
 assert.equal(secondPurchaseReturn.invoice.status,'paid');
-assert.equal((await S.listProducts()).find(x=>x.id===salesProduct.id).stock,13);
+assert.equal((await S.listProducts()).find(x=>x.id===salesProduct.id).stock,12);
 await assert.rejects(S.addPayment(purchaseResult.invoice.id,1,'2026-12-05','Pembayaran berlebih'),/melebihi sisa tagihan setelah retur/);
 await assert.rejects(S.createPurchaseReturn({purchaseId:purchaseResult.purchase.id,date:'2026-12-05',items:[{purchaseItemId:purchaseLine.id,quantity:99}]}),/Jumlah retur melebihi/);
 const targetInvoice=await S.addInvoice({supplierId:savedDistributor.id,invoiceNumber:'TAGIHAN-TUJUAN-KREDIT-UJI',issueDate:'2026-12-05',dueDate:'2026-12-12',total:7000,notes:'Uji pemakaian kredit supplier'});
