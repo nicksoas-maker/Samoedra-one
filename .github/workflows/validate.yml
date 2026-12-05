@@ -29,5 +29,7 @@ jobs:
         run: node --experimental-default-type=module tests/promo-claim.test.js
       - name: Test print and mobile UI wiring
         run: node --experimental-default-type=module tests/ui-print.test.js
+      - name: Test sales, purchase, stock, payment and return integrity
+        run: node --experimental-default-type=module tests/sales-stock.test.js
       - name: Validate Cloudflare Worker bundle without deploying
         run: npx --yes wrangler@4 deploy --dry-run --outdir /tmp/samoedra-one-worker-build
