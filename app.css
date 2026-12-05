@@ -669,3 +669,21 @@ body{letter-spacing:-.01em}
  .s31-compact-menu-card{min-height:84px}
  .s31-compact-menu-icon{width:40px;height:40px}
 }
+
+
+/* V2.41 — large, clear dashboard menu icons */
+.s31-compact-menu-grid{gap:10px}
+.s31-compact-menu-card{min-height:112px;padding:10px 4px;gap:8px;border-radius:16px}
+.s31-compact-menu-icon{width:58px;height:58px;flex:0 0 58px;border-radius:17px}
+.s31-compact-menu-icon svg{width:38px;height:38px;stroke-width:2.1}
+.s31-compact-menu-card b{font-size:10.5px;line-height:1.25}
+@media(max-width:380px){
+ .s31-compact-menu-grid{gap:8px}
+ .s31-compact-menu-card{min-height:105px;padding:8px 2px;gap:7px}
+ .s31-compact-menu-icon{width:54px;height:54px;flex-basis:54px;border-radius:16px}
+ .s31-compact-menu-icon svg{width:35px;height:35px}
+}
+@media(max-width:340px){
+ .s31-compact-menu-icon{width:49px;height:49px;flex-basis:49px}
+ .s31-compact-menu-icon svg{width:32px;height:32px}
+}
