@@ -27,7 +27,54 @@ export async function init(){
 export const listSuppliers=()=>db.all('suppliers');export const listInvoices=()=>db.all('invoices');export const listPayments=()=>db.all('invoicePayments');export const listCashflows=()=>db.all('cashflows');
 export async function addSupplier(name,phone='',notes=''){name=name.trim();if(!name)throw Error('Nama supplier wajib diisi');if((await listSuppliers()).some(s=>s.name.toLowerCase()===name.toLowerCase()))throw Error('Supplier sudah terdaftar');const row={id:id(),name,phone,notes,createdAt:new Date().toISOString()};await db.put('suppliers',row);return row;}
 export async function addInvoice(v){const suppliers=await listSuppliers();if(!suppliers.some(s=>s.id===v.supplierId))throw Error('Pilih supplier');const rawNum=(v.invoiceNumber||'').trim();const number=rawNum||`TAG-${Date.now().toString(36).toUpperCase()}`;if(rawNum&&(await listInvoices()).some(x=>x.supplierId===v.supplierId&&x.invoiceNumber.toLowerCase()===number.toLowerCase()))throw Error('Nomor faktur sudah ada untuk supplier ini');const total=Number(v.total);if(!Number.isSafeInteger(total)||total<=0||total>100000000000)throw Error('Nominal faktur tidak valid');const row={id:id(),supplierId:v.supplierId,invoiceNumber:number,issueDate:v.issueDate,dueDate:v.dueDate,total,paidAmount:0,status:'unpaid',notes:v.notes||'',createdAt:new Date().toISOString()};await db.put('invoices',row);return row;}
-export async function addPayment(invoiceId,amount,date=today(),note=''){const n=Number(amount);if(!Number.isSafeInteger(n)||n<=0)throw Error('Nominal pembayaran tidak valid');const inv=(await listInvoices()).find(x=>x.id===invoiceId);if(!inv)throw Error('Faktur tidak ditemukan');if(n>inv.total-inv.paidAmount)throw Error('Pembayaran melebihi sisa tagihan');const p={id:id(),invoiceId,amount:n,paymentDate:date,note,createdAt:new Date().toISOString(),voided:false};const c={id:id(),type:'expense',category:'Pembayaran supplier',description:`Pembayaran ${inv.invoiceNumber}`,amount:n,date,referenceType:'invoice_payment',referenceId:p.id};p.cashflowId=c.id;const next={...inv,paidAmount:inv.paidAmount+n,status:inv.paidAmount+n>=inv.total?'paid':'partial'};const database=await db.openDB();if(!database){await db.putManyAtomic([{store:'invoices',row:next},{store:'invoicePayments',row:p},{store:'cashflows',row:c}]);return p;}return new Promise((resolve,reject)=>{try{const tx=database.transaction(['invoices','invoicePayments','cashflows'],'readwrite');tx.objectStore('invoices').put(next);tx.objectStore('invoicePayments').put(p);tx.objectStore('cashflows').put(c);tx.oncomplete=()=>resolve(p);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error('Transaksi pembayaran dibatalkan.'));}catch(err){reject(err);}});}
+async function addPaymentUnlocked(invoiceId,amount,date=today(),note=''){
+ const n=Number(amount);
+ if(!Number.isSafeInteger(n)||n<=0)throw Error('Nominal pembayaran tidak valid');
+ const p={id:id(),invoiceId,amount:n,paymentDate:date,note,createdAt:new Date().toISOString(),voided:false};
+ const c={id:id(),type:'expense',category:'Pembayaran supplier',description:'Pembayaran faktur',amount:n,date,referenceType:'invoice_payment',referenceId:p.id};
+ p.cashflowId=c.id;
+ const database=await db.openDB();
+ if(!database){
+  const inv=(await listInvoices()).find(x=>x.id===invoiceId);
+  if(!inv)throw Error('Faktur tidak ditemukan');
+  if(n>inv.total-inv.paidAmount)throw Error('Pembayaran melebihi sisa tagihan');
+  c.description=`Pembayaran ${inv.invoiceNumber}`;
+  const next={...inv,paidAmount:inv.paidAmount+n,status:inv.paidAmount+n>=inv.total?'paid':'partial'};
+  await db.putManyAtomic([{store:'invoices',row:next},{store:'invoicePayments',row:p},{store:'cashflows',row:c}]);
+  return p;
+ }
+ return new Promise((resolve,reject)=>{
+  try{
+   const tx=database.transaction(['invoices','invoicePayments','cashflows'],'readwrite');
+   const request=tx.objectStore('invoices').get(invoiceId);
+   request.onsuccess=()=>{
+    const inv=request.result;
+    if(!inv){try{tx.abort();}catch(_){}reject(Error('Faktur tidak ditemukan'));return;}
+    if(n>inv.total-inv.paidAmount){try{tx.abort();}catch(_){}reject(Error('Pembayaran melebihi sisa tagihan'));return;}
+    c.description=`Pembayaran ${inv.invoiceNumber}`;
+    const paid=inv.paidAmount+n;
+    tx.objectStore('invoices').put({...inv,paidAmount:paid,status:paid>=inv.total?'paid':'partial'});
+    tx.objectStore('invoicePayments').put(p);
+    tx.objectStore('cashflows').put(c);
+   };
+   request.onerror=()=>{try{tx.abort();}catch(_){}reject(request.error||Error('Gagal membaca faktur'));};
+   tx.oncomplete=()=>resolve(p);
+   tx.onerror=()=>reject(tx.error||Error('Transaksi pembayaran gagal.'));
+   tx.onabort=()=>reject(tx.error||Error('Transaksi pembayaran dibatalkan.'));
+  }catch(err){reject(err);}
+ });
+}
+let paymentMutationQueue=Promise.resolve();
+function withPaymentMutationLock(task){
+ if(typeof navigator!=='undefined'&&navigator.locks&&typeof navigator.locks.request==='function')
+  return navigator.locks.request('samoedra-one-invoice-payment',{mode:'exclusive'},task);
+ const result=paymentMutationQueue.then(task,task);
+ paymentMutationQueue=result.catch(()=>{});
+ return result;
+}
+export function addPayment(invoiceId,amount,date=today(),note=''){
+ return withPaymentMutationLock(()=>addPaymentUnlocked(invoiceId,amount,date,note));
+}
 export async function addCashflow(type,category,description,amount,date){const n=Number(amount);if(!Number.isSafeInteger(n)||n<=0)throw Error('Nominal tidak valid');const row={id:id(),type,category,description,amount:n,date,referenceType:'manual',referenceId:null};await db.put('cashflows',row);return row;}
 export async function removeSupplier(sid){if((await listInvoices()).some(i=>i.supplierId===sid))throw Error('Supplier memiliki faktur dan tidak dapat dihapus');await db.remove('suppliers',sid);}
 export async function removeInvoice(iid){if((await listPayments()).some(p=>p.invoiceId===iid&&!p.voided))throw Error('Faktur memiliki riwayat pembayaran dan tidak dapat dihapus');await db.remove('invoices',iid);}
