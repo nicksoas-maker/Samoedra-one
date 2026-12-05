@@ -183,6 +183,17 @@ export const listSales=()=>db.all('sales');
 export const listSaleItems=()=>db.all('saleItems');
 export const listSalePayments=()=>db.all('salePayments');
 export const listStockMovements=()=>db.all('stockMovements');
+async function adjustStockUnlocked(values){
+ const product=(await listProducts()).find(x=>x.id===values.productId);if(!product)throw Error('Produk tidak ditemukan');
+ const quantity=Number(values.quantity);if(!Number.isSafeInteger(quantity)||quantity===0)throw Error('Jumlah penyesuaian harus bilangan bulat dan tidak boleh nol');
+ const date=values.date||today();if(!validIsoDate(date))throw Error('Tanggal penyesuaian tidak valid');
+ const current=Number(product.stock||0),next=current+quantity;if(!Number.isSafeInteger(next)||next<0)throw Error('Stok akhir tidak boleh kurang dari nol');
+ const note=String(values.note||'').trim();if(!note)throw Error('Alasan penyesuaian wajib diisi');
+ const movement={id:id(),productId:product.id,type:'adjustment',quantity,date,note,createdAt:new Date().toISOString()};
+ await db.putManyAtomic([{store:'promoProducts',row:{...product,stock:next,updatedAt:new Date().toISOString()}},{store:'stockMovements',row:movement}]);
+ return {product:{...product,stock:next},movement};
+}
+export function adjustStock(values){return withSaleMutationLock(()=>adjustStockUnlocked(values));}
 let saleMutationQueue=Promise.resolve();
 function withSaleMutationLock(task){if(typeof navigator!=='undefined'&&navigator.locks&&typeof navigator.locks.request==='function')return navigator.locks.request('samoedra-one-sales-stock',{mode:'exclusive'},task);const result=saleMutationQueue.then(task,task);saleMutationQueue=result.catch(()=>{});return result;}
 async function createSaleUnlocked(values){
