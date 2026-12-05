@@ -305,14 +305,14 @@ async function render() {
     const customers=await S.listPromoCustomers();
     const products=await S.listPromoProducts();
     const suppliers=await S.listSuppliers();
-    const customerRows=customers.slice().sort((a,b)=>a.name.localeCompare(b.name,'id')).map(x=>'<tr><td><b>'+esc(x.name)+'</b></td><td><button class="btn danger small" data-del-customer="'+esc(x.id)+'">Hapus</button></td></tr>');
+    const customerRows=customers.slice().sort((a,b)=>a.name.localeCompare(b.name,'id')).map(x=>'<tr><td><b>'+esc(x.name)+'</b><div class="muted">'+esc(x.phone||'-')+(x.address?' • '+esc(x.address):'')+'</div></td><td><button class="btn danger small" data-del-customer="'+esc(x.id)+'">Hapus</button></td></tr>');
     const supplierMap=new Map(suppliers.map(x=>[x.id,x.name]));
-    const productRows=products.slice().sort((a,b)=>a.name.localeCompare(b.name,'id')).map(x=>'<tr><td><b>'+esc(x.name)+'</b></td><td>'+esc(supplierMap.get(x.distributorId)||x.distributorName||'-')+'</td><td><button class="btn danger small" data-del-product="'+esc(x.id)+'">Hapus</button></td></tr>');
+    const productRows=products.slice().sort((a,b)=>a.name.localeCompare(b.name,'id')).map(x=>'<tr><td><b>'+esc(x.name)+'</b><div class="muted">'+esc(x.sku||'-')+'</div></td><td>'+esc(supplierMap.get(x.distributorId)||x.distributorName||'-')+'</td><td>'+Number(x.stock||0)+' '+esc(x.unit||'pcs')+'</td><td>'+fmt(x.sellPrice||0)+'</td><td><button class="btn danger small" data-del-product="'+esc(x.id)+'">Hapus</button></td></tr>');
     content='<div class="welcome"><div><h1>Database Usaha</h1><div class="muted">Master pelanggan dan produk yang tersimpan di perangkat ini.</div></div></div>'+
       '<div class="section card"><div class="section-head"><h2>Pelanggan</h2><button class="btn gold small" data-action="new-master-customer">+ Pelanggan</button></div>'+table(['Nama pelanggan','Aksi'],customerRows,'Belum ada pelanggan. Tambahkan data pelanggan pertama.')+'</div>'+
       '<div class="section card"><div class="section-head"><h2>Produk</h2><button class="btn gold small" data-action="new-master-product">+ Produk</button></div>'+
-      '<div class="muted" style="margin-bottom:10px">Setiap produk terhubung dengan satu supplier. Data supplier dikelola pada menu Supplier.</div>'+table(['Nama produk','Supplier','Aksi'],productRows,'Belum ada produk. Tambahkan produk dan hubungkan ke supplier.')+'</div>'+
-      '<div class="section notice">Master data ini digunakan bersama fitur Promo Claim yang sudah ada. Modul penjualan dan stok umum akan dibangun pada tahap berikutnya; belum tersedia pada tahap ini.</div>';
+      '<div class="muted" style="margin-bottom:10px">Setiap produk terhubung dengan satu supplier. Data supplier dikelola pada menu Supplier.</div>'+table(['Produk / SKU','Supplier','Stok','Harga jual','Aksi'],productRows,'Belum ada produk. Tambahkan produk dan hubungkan ke supplier.')+'</div>'+
+      '<div class="section notice">Master data pelanggan dan produk digunakan bersama modul penjualan serta Promo Claim. Stok akan berkurang otomatis saat penjualan dicatat.</div>';
   } else if (page === 'sales') {
     const saleItems=await S.listSaleItems();
     const totalSales=d.sales.reduce((n,x)=>n+Number(x.total||0),0);
