@@ -1,8 +1,9 @@
 import * as S from './store.js';
 import { requestPersistentStorage, getStorageMode } from './storage-idb.js';
 import { exportBackupPayload, restoreBackupPayload } from './backup-engine.js';
+import { exportMasterCSV, importMasterCSV } from './master-transfer.js';
 
-const APP_VERSION = 'V2.11';
+const APP_VERSION = 'V2.12';
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -378,8 +379,18 @@ async function render() {
         </div>
       </div>
       <div class="section card">
+        <h3>Impor &amp; Ekspor Master Data (Excel)</h3>
+        <p class="muted">Gunakan CSV UTF-8 yang dapat dibuka dan disimpan melalui Microsoft Excel. Impor menambahkan data baru, tidak menghapus atau menimpa data yang sudah ada. Relasi produk ke distributor ikut dijaga.</p>
+        <div class="actions">
+          <button class="btn gold" data-action="export-masters">Ekspor master ke CSV</button>
+          <button class="btn light" data-action="import-masters">Impor CSV dari Excel</button>
+          <input id="masterImportFile" type="file" accept=".csv,text/csv" hidden>
+        </div>
+        <div class="muted" style="margin-top:8px">Kolom template: jenis,nama,distributor. Jenis: supplier, pelanggan, distributor, produk. Untuk produk, isi nama distributornya.</div>
+      </div>
+      <div class="section card">
         <h3>Backup &amp; pemulihan</h3>
-        <p class="muted">Backup menyimpan data supplier, tagihan, pembayaran, dan arus kas dalam file JSON.</p>
+        <p class="muted">Backup lengkap seluruh database SAMOEDRA ONE dalam file JSON. Pemulihan mengganti seluruh data lokal, bukan menggabungkan.</p>
         <div class="actions">
           <button class="btn gold" data-action="backup">Unduh backup JSON</button>
           <button class="btn light" data-action="restore">Pulihkan backup</button>
@@ -617,6 +628,17 @@ async function action(a) {
     URL.revokeObjectURL(url);
     toast('Backup diunduh');
   }
+  if (a === 'export-masters') {
+    const blob = new Blob([await exportMasterCSV()], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `SAMOEDRA-ONE-MASTER-${today()}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+    toast('Ekspor master data berhasil');
+  }
+  if (a === 'import-masters') $('#masterImportFile').click();
   if (a === 'restore') $('#restoreFile').click();
   if (a === 'close') {
     modal = null;
@@ -801,6 +823,18 @@ document.addEventListener('input', (e) => {
 });
 
 document.addEventListener('change', async (e) => {
+  if (e.target.id === 'masterImportFile' && e.target.files[0]) {
+    try {
+      const file = e.target.files[0];
+      if (!/\\.csv$/i.test(file.name)) throw new Error('Pilih file CSV hasil ekspor Excel.');
+      const result = await importMasterCSV(await file.text());
+      toast(`Impor selesai: ${result.added} data baru, ${result.skipped} duplikat dilewati.`);
+      await render();
+    } catch (x) {
+      toast(x.message || 'Impor master data gagal.');
+    }
+    e.target.value = '';
+  }
   if (e.target.id === 'restoreFile' && e.target.files[0]) {
     try {
       const raw = JSON.parse(await e.target.files[0].text());
