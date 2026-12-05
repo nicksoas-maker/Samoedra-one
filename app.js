@@ -443,9 +443,21 @@ async function action(a) {
     const customers=await S.listPromoCustomers(),brands=await S.listPromoBrands();
     const customerOptions=customers.map(x=>'<option value="'+esc(x.name)+'"></option>').join('');
     const brandOptions=brands.map(x=>'<option value="'+esc(x.name)+'"></option>').join('');
-    modalForm('Catat hadiah promo pelanggan', '<div class="formgrid"><div class="field"><label>Nama toko / pelanggan</label><input name="shop" list="promoCustomersList" required autocomplete="off"><datalist id="promoCustomersList">'+customerOptions+'</datalist></div><div class="field"><label>Merek</label><input name="brand" list="promoBrandsList" required autocomplete="off"><datalist id="promoBrandsList">'+brandOptions+'</datalist></div>'+field('Distributor tujuan','distributor','text',false)+field('Tanggal diterima','collectionDate','date',true,'value="'+today()+'"')+field('Nominal hadiah uang (Rp)','cashAmount','number',false,'min="0" step="1" value="0"')+'<div class="field full"><label>Hadiah barang (satu jenis per baris: nama=jumlah satuan)</label><textarea name="itemsText" rows="4" placeholder="Aquviva=7 botol&#10;Teh Pucuk=2 karton&#10;Produk lain=3 pack"></textarea><small class="muted">Satuan bisa botol, karton, pack, atau satuan lain.</small></div><div class="field full"><label>Catatan</label><textarea name="notes" rows="2"></textarea></div></div>',
+    const unitOptions='<option value="botol">Botol</option><option value="pack">Pack</option><option value="karton">Karton</option>';
+    const itemRows=Array.from({length:5},(_,i)=>'<div class="section" style="border:1px solid var(--line);border-radius:10px;padding:10px"><b>Barang '+(i+1)+'</b><div class="formgrid">'+field('Nama barang','goods_name_'+i,'text',false,'placeholder="Contoh: Aquviva"')+field('Jumlah','goods_qty_'+i,'number',false,'min="1" step="1" placeholder="0"')+selectField('Satuan','goods_unit_'+i,unitOptions)+'</div></div>').join('');
+    modalForm('Catat hadiah promo pelanggan', '<div class="formgrid"><div class="field"><label>Nama toko / pelanggan</label><input name="shop" list="promoCustomersList" required autocomplete="off"><datalist id="promoCustomersList">'+customerOptions+'</datalist></div><div class="field"><label>Merek</label><input name="brand" list="promoBrandsList" required autocomplete="off"><datalist id="promoBrandsList">'+brandOptions+'</datalist></div>'+field('Distributor tujuan','distributor','text',false)+field('Tanggal diterima','collectionDate','date',true,'value="'+today()+'"')+field('Nominal hadiah uang (Rp)','cashAmount','number',false,'min="0" step="1" value="0"')+'<div class="field full"><label>Hadiah barang</label><small class="muted">Isi nama dan jumlah barang. Pilih satuan Botol, Pack, atau Karton pada setiap barang.</small></div>'+itemRows+'<div class="field full"><label>Catatan</label><textarea name="notes" rows="2"></textarea></div></div>',
       f => {
-        const items=parseNameQuantityLines(f.get('itemsText'),'Hadiah barang');
+        const items=[];
+        for(let i=0;i<5;i++){
+          const name=String(f.get('goods_name_'+i)||'').trim();
+          const rawQty=String(f.get('goods_qty_'+i)||'').trim();
+          if(!name&&!rawQty)continue;
+          const quantity=Number(rawQty);
+          if(!name||!Number.isSafeInteger(quantity)||quantity<=0)throw new Error('Barang '+(i+1)+': isi nama dan jumlah dengan benar.');
+          const unit=String(f.get('goods_unit_'+i)||'');
+          if(!['botol','pack','karton'].includes(unit))throw new Error('Barang '+(i+1)+': pilih satuan Botol, Pack, atau Karton.');
+          items.push({name,quantity,unit});
+        }
         return S.addPromoEntry({shop:f.get('shop'),brand:f.get('brand'),distributor:f.get('distributor'),collectionDate:f.get('collectionDate'),cashAmount:f.get('cashAmount')||0,items,notes:f.get('notes')});
       });
   }
