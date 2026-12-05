@@ -245,6 +245,7 @@ async function redeemPromoBatchUnlocked(v) {
  if(!allocations.length)throw Error('Pilih minimal satu hadiah yang diserahkan atau pengganti yang diterima');
  const batchId=id(),date=v.redemptionDate||today(),distributor=String(v.distributor||'').trim();
  if(!distributor)throw Error('Nama distributor wajib diisi');
+ const distributorRow=await ensurePromoDistributor(distributor);
  const conflicting=allocations.find(x=>x.distributor&&x.distributor.toLowerCase()!==distributor.toLowerCase());
  if(conflicting)throw Error('Hadiah dari '+conflicting.shop+' tercatat untuk distributor '+conflicting.distributor+'. Pisahkan penukaran berdasarkan distributor.');
  if(!validPromoDate(date))throw Error('Tanggal penukaran tidak valid');
@@ -252,7 +253,13 @@ async function redeemPromoBatchUnlocked(v) {
  for(const a of allocations){for(const x of a.itemsHanded){const k=itemKey(x),old=allItems.get(k);if(old)old.quantity+=x.quantity;else allItems.set(k,{...x});}for(const x of a.replacementItems){const k=itemKey(x),old=allReplacement.get(k);if(old)old.quantity+=x.quantity;else allReplacement.set(k,{...x});}}
  const redemption={id:batchId,batchId,distributor,redemptionDate:date,shop:allocations.length===1?allocations[0].shop:allocations.length+' toko',brand:[...new Set(allocations.map(x=>x.brand))].join(', '),cashHanded:totalCash,cashReplacement:totalReplacement,itemsHanded:[...allItems.values()],replacementItems:[...allReplacement.values()],allocations,notes:String(v.notes||''),createdAt:new Date().toISOString()};
  const writes=[{store:'promoRedemptions',row:redemption}];
- for(const a of allocations){const e=entries.find(x=>x.id===a.entryId),next={...e,distributor,redeemedCash:(e.redeemedCash||0)+a.cashHanded,redeemedItems:[...(e.redeemedItems||[]).map(x=>({...x}))]};for(const x of a.itemsHanded){const old=next.redeemedItems.find(y=>itemKey(y)===itemKey(x));if(old)old.quantity+=x.quantity;else next.redeemedItems.push({...x});}writes.push({store:'promoEntries',row:next});}
+ for(const a of allocations){
+  const e=entries.find(x=>x.id===a.entryId);
+  const productRow=await ensurePromoProduct(e.product||e.brand,distributorRow.id);
+  const next={...e,product:e.product||e.brand,productId:productRow?.id||e.productId||null,distributorId:distributorRow.id,distributor,redeemedCash:(e.redeemedCash||0)+a.cashHanded,redeemedItems:[...(e.redeemedItems||[]).map(x=>({...x}))]};
+  for(const x of a.itemsHanded){const old=next.redeemedItems.find(y=>itemKey(y)===itemKey(x));if(old)old.quantity+=x.quantity;else next.redeemedItems.push({...x});}
+  writes.push({store:'promoEntries',row:next});
+ }
  await db.putManyAtomic(writes);return redemption;
 }
 
