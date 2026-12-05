@@ -472,7 +472,7 @@ assert.ok(validateBackupPayload(salesBackup).sales.some(x=>x.id===sale.id),'Back
 assert.ok(validateBackupPayload(salesBackup).salesReturns.some(x=>x.id===salesReturn.return.id),'Backup harus menyimpan retur penjualan');
 const duplicateReturnItem=(await S.listSaleItems()).find(x=>x.saleId===sale.id);
 await assert.rejects(S.createSalesReturn({saleId:sale.id,date:'2026-12-05',items:[{saleItemId:duplicateReturnItem.id,quantity:1},{saleItemId:duplicateReturnItem.id,quantity:1}]}),/Jumlah retur melebihi/,'Baris retur ganda tidak boleh melampaui jumlah nota');
-const legacyV6=structuredClone(salesBackup);legacyV6.schemaVersion=6;legacyV6.version=6;delete legacyV6.data.salesReturns;delete legacyV6.data.salesReturnItems;
+const legacyV6=structuredClone(salesBackup);legacyV6.schemaVersion=6;legacyV6.version=6;delete legacyV6.data.salesReturns;delete legacyV6.data.salesReturnItems;const legacySale=legacyV6.data.sales.find(x=>x.id===sale.id);delete legacySale.returnedAmount;delete legacySale.refundedAmount;delete legacySale.returnedCostTotal;legacySale.balance=legacySale.total-legacySale.paidAmount;legacySale.profit=legacySale.total-legacySale.costTotal;
 assert.deepEqual(validateBackupPayload(legacyV6).salesReturns,[],'Backup versi 6 harus tetap dapat dipulihkan setelah penambahan retur');
 const purchaseResult=await S.createPurchase({supplierId:savedDistributor.id,date:'2026-12-05',dueDate:'2026-12-12',invoiceNumber:'FAKTUR-PEMBELIAN-UJI',items:[{productId:salesProduct.id,quantity:5,unitCost:2500}]});
 assert.equal(purchaseResult.purchase.total,12500);
