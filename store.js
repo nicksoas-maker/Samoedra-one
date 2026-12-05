@@ -120,7 +120,8 @@ export async function addCashflow(type,category,description,amount,date=today())
 export function removeSupplier(sid){
  return withSaleMutationLock(async()=>{
   if((await listInvoices()).some(i=>i.supplierId===sid))throw Error('Supplier masih memiliki faktur dan tidak dapat dihapus');
-  if((await listPromoProducts()).some(p=>p.distributorId===sid)||(await listPromoEntries()).some(e=>e.distributorId===sid))throw Error('Supplier masih terhubung dengan produk atau riwayat Promo Claim dan tidak dapat dihapus');
+  const [products,entries,redemptions]=await Promise.all([listPromoProducts(),listPromoEntries(),listPromoRedemptions()]);
+  if(products.some(p=>p.distributorId===sid)||entries.some(e=>e.distributorId===sid)||redemptions.some(r=>r.distributorId===sid))throw Error('Supplier masih terhubung dengan produk atau riwayat Promo Claim dan tidak dapat dihapus');
   await db.remove('suppliers',sid);
  });
 }
@@ -486,9 +487,10 @@ export function removePromoProduct(productId){
   const product=(await listPromoProducts()).find(x=>x.id===productId);
   if(!product)throw Error('Produk tidak ditemukan');
   const used=(await listPromoEntries()).some(x=>x.productId===productId||(String(x.product||x.brand||'').trim().toLocaleLowerCase('id-ID')===String(product.name||'').trim().toLocaleLowerCase('id-ID')&&String(x.distributorId||'')===String(product.distributorId||'')));
-  const usedInSales=(await listSaleItems()).some(x=>x.productId===productId);
-  const hasStockHistory=(await listStockMovements()).some(x=>x.productId===productId);
-  if(used||usedInSales||hasStockHistory||Number(product.stock||0)>0)throw Error('Produk masih memiliki stok atau riwayat transaksi/mutasi dan tidak dapat dihapus');
+  const [saleItems,purchaseItems,salesReturnItems,purchaseReturnItems,stockMovements]=await Promise.all([listSaleItems(),listPurchaseItems(),listSalesReturnItems(),listPurchaseReturnItems(),listStockMovements()]);
+  const usedInTransactions=[...saleItems,...purchaseItems,...salesReturnItems,...purchaseReturnItems].some(x=>x.productId===productId);
+  const hasStockHistory=stockMovements.some(x=>x.productId===productId);
+  if(used||usedInTransactions||hasStockHistory||Number(product.stock||0)>0)throw Error('Produk masih memiliki stok atau riwayat transaksi/mutasi dan tidak dapat dihapus');
   await db.remove('promoProducts',productId);
  });
 }
