@@ -452,11 +452,13 @@ export function addCustomer(name,phone='',address='',notes=''){
   const row={id:id(),name,phone:String(phone||'').trim(),address:String(address||'').trim(),notes:String(notes||'').trim(),createdAt:new Date().toISOString()};await db.put('promoCustomers',row);return row;
  });
 }
-export async function updateCustomer(customerId,values){
- const old=(await listCustomers()).find(x=>x.id===customerId);if(!old)throw Error('Pelanggan tidak ditemukan');
- const name=String(values.name||'').trim();if(!name)throw Error('Nama pelanggan wajib diisi');
- if((await listCustomers()).some(x=>x.id!==customerId&&String(x.name||'').trim().toLocaleLowerCase('id-ID')===name.toLocaleLowerCase('id-ID')))throw Error('Nama pelanggan sudah digunakan');
- const row={...old,name,phone:String(values.phone||'').trim(),address:String(values.address||'').trim(),notes:String(values.notes||'').trim()};await db.put('promoCustomers',row);return row;
+export function updateCustomer(customerId,values){
+ return withSaleMutationLock(async()=>{
+  const old=(await listCustomers()).find(x=>x.id===customerId);if(!old)throw Error('Pelanggan tidak ditemukan');
+  const name=String(values.name||'').trim();if(!name)throw Error('Nama pelanggan wajib diisi');
+  if((await listCustomers()).some(x=>x.id!==customerId&&String(x.name||'').trim().toLocaleLowerCase('id-ID')===name.toLocaleLowerCase('id-ID')))throw Error('Nama pelanggan sudah digunakan');
+  const row={...old,name,phone:String(values.phone||'').trim(),address:String(values.address||'').trim(),notes:String(values.notes||'').trim()};await db.put('promoCustomers',row);return row;
+ });
 }
 export function addPromoCustomer(name){
  return withSaleMutationLock(async()=>{
@@ -513,14 +515,16 @@ export async function addProduct(values){
  const writes=[{store:'promoProducts',row}];if(stock>0)writes.push({store:'stockMovements',row:{id:id(),productId:row.id,type:'adjustment',quantity:stock,date:today(),note:'Stok awal',createdAt:new Date().toISOString()}});
  await db.putManyAtomic(writes);return row;
 }
-export async function updateProduct(productId,values){
- const old=(await listProducts()).find(x=>x.id===productId);if(!old)throw Error('Produk tidak ditemukan');
- const name=String(values.name||'').trim();if(!name)throw Error('Nama produk wajib diisi');
- const supplierId=String(values.supplierId||old.distributorId||''),supplier=(await listSuppliers()).find(x=>x.id===supplierId);if(!supplier)throw Error('Pilih supplier produk');
- const duplicate=(await listProducts()).some(x=>x.id!==productId&&x.distributorId===supplierId&&String(x.name||'').trim().toLocaleLowerCase('id-ID')===name.toLocaleLowerCase('id-ID'));if(duplicate)throw Error('Produk sudah terdaftar pada supplier ini');
- const unit=String(values.unit||old.unit||'pcs').trim();if(!unit||unit.length>30)throw Error('Satuan produk tidak valid');
- const stock=Number(old.stock??0),costPrice=validNonNegativeMoney(values.costPrice??old.costPrice??0,'Harga modal'),sellPrice=validNonNegativeMoney(values.sellPrice??old.sellPrice??0,'Harga jual');
- const row={...old,name,distributorId:supplierId,distributorName:supplier.name,sku:String(values.sku??old.sku??'').trim(),unit,costPrice,sellPrice,stock,updatedAt:new Date().toISOString()};await db.put('promoProducts',row);return row;
+export function updateProduct(productId,values){
+ return withSaleMutationLock(async()=>{
+  const old=(await listProducts()).find(x=>x.id===productId);if(!old)throw Error('Produk tidak ditemukan');
+  const name=String(values.name||'').trim();if(!name)throw Error('Nama produk wajib diisi');
+  const supplierId=String(values.supplierId||old.distributorId||''),supplier=(await listSuppliers()).find(x=>x.id===supplierId);if(!supplier)throw Error('Pilih supplier produk');
+  const duplicate=(await listProducts()).some(x=>x.id!==productId&&x.distributorId===supplierId&&String(x.name||'').trim().toLocaleLowerCase('id-ID')===name.toLocaleLowerCase('id-ID'));if(duplicate)throw Error('Produk sudah terdaftar pada supplier ini');
+  const unit=String(values.unit||old.unit||'pcs').trim();if(!unit||unit.length>30)throw Error('Satuan produk tidak valid');
+  const stock=Number(old.stock??0),costPrice=validNonNegativeMoney(values.costPrice??old.costPrice??0,'Harga modal'),sellPrice=validNonNegativeMoney(values.sellPrice??old.sellPrice??0,'Harga jual');
+  const row={...old,name,distributorId:supplierId,distributorName:supplier.name,sku:String(values.sku??old.sku??'').trim(),unit,costPrice,sellPrice,stock,updatedAt:new Date().toISOString()};await db.put('promoProducts',row);return row;
+ });
 }
 export async function adjustProductStock(productId,quantityDelta,note='Penyesuaian stok'){
  const delta=Number(quantityDelta);if(!Number.isSafeInteger(delta)||delta===0)throw Error('Perubahan stok harus bilangan bulat bukan nol');
