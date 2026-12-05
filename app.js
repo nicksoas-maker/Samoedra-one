@@ -386,9 +386,10 @@ function parseNameQuantityLines(raw,label='Daftar hadiah') {
     if(!value)continue;
     const p=value.lastIndexOf('=');
     if(p<=0)throw new Error(label+' baris '+(index+1)+' harus memakai format nama=jumlah');
-    const name=value.slice(0,p).trim(),quantity=Number(value.slice(p+1).trim());
-    if(!name||!Number.isSafeInteger(quantity)||quantity<=0)throw new Error(label+' baris '+(index+1)+' tidak valid');
-    result.push({name,quantity});
+    const name=value.slice(0,p).trim(),right=value.slice(p+1).trim(),match=right.match(/^(\\d+)(?:\\s+(.+))?$/);
+    const quantity=match?Number(match[1]):NaN,unit=(match?.[2]||'pcs').trim();
+    if(!name||!unit||!Number.isSafeInteger(quantity)||quantity<=0)throw new Error(label+' baris '+(index+1)+' tidak valid. Gunakan nama=jumlah satuan');
+    result.push({name,quantity,unit});
   }
   return result;
 }
@@ -422,7 +423,10 @@ async function action(a) {
   }
 
   if (a === 'new-promo') {
-    modalForm('Catat hadiah promo', '<div class="formgrid">'+field('Nama toko','shop')+field('Merek','brand')+field('Distributor tujuan (opsional)','distributor','text',false)+field('Tanggal diterima','collectionDate','date',true,'value="'+today()+'"')+field('Total hadiah uang (Rp)','cashAmount','number',false,'min="0" step="1" value="0"')+'<div class="field full"><label>Hadiah barang (satu jenis per baris: nama=jumlah)</label><textarea name="itemsText" rows="4" placeholder="Botol Aquviva 700ml=7&#10;Gelas=3"></textarea></div><div class="field full"><label>Catatan</label><textarea name="notes" rows="2"></textarea></div></div>',
+    const customers=await S.listPromoCustomers(),brands=await S.listPromoBrands();
+    const customerOptions=customers.map(x=>'<option value="'+esc(x.name)+'"></option>').join('');
+    const brandOptions=brands.map(x=>'<option value="'+esc(x.name)+'"></option>').join('');
+    modalForm('Catat hadiah promo pelanggan', '<div class="formgrid"><div class="field"><label>Nama toko / pelanggan</label><input name="shop" list="promoCustomersList" required autocomplete="off"><datalist id="promoCustomersList">'+customerOptions+'</datalist></div><div class="field"><label>Merek</label><input name="brand" list="promoBrandsList" required autocomplete="off"><datalist id="promoBrandsList">'+brandOptions+'</datalist></div>'+field('Distributor tujuan','distributor','text',false)+field('Tanggal diterima','collectionDate','date',true,'value="'+today()+'"')+field('Nominal hadiah uang (Rp)','cashAmount','number',false,'min="0" step="1" value="0"')+'<div class="field full"><label>Hadiah barang (satu jenis per baris: nama=jumlah satuan)</label><textarea name="itemsText" rows="4" placeholder="Aquviva=7 botol&#10;Teh Pucuk=2 karton&#10;Produk lain=3 pack"></textarea><small class="muted">Satuan bisa botol, karton, pack, atau satuan lain.</small></div><div class="field full"><label>Catatan</label><textarea name="notes" rows="2"></textarea></div></div>',
       f => {
         const items=parseNameQuantityLines(f.get('itemsText'),'Hadiah barang');
         return S.addPromoEntry({shop:f.get('shop'),brand:f.get('brand'),distributor:f.get('distributor'),collectionDate:f.get('collectionDate'),cashAmount:f.get('cashAmount')||0,items,notes:f.get('notes')});
@@ -564,6 +568,14 @@ document.addEventListener('click', async (e) => {
   const a = aEl?.dataset.action;
   if (a) return action(a);
 
+
+  const customerStatusEl=findAttrTarget(e,'data-toggle-promo-status');
+  if(customerStatusEl){
+    const id=customerStatusEl.getAttribute('data-toggle-promo-status');
+    const next=customerStatusEl.getAttribute('data-next-status');
+    try{await S.setPromoCustomerStatus(id,next);await render();toast('Status pelanggan: '+next);}catch(err){toast(err.message||'Gagal mengubah status');}
+    return;
+  }
 
   const promoEl=findAttrTarget(e,'data-redeem-promo');
   if(promoEl){
