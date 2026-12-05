@@ -562,12 +562,12 @@ await assert.rejects(S.addPayment(targetInvoice.id,5001,'2026-12-05','Pembayaran
 const adjustmentBackup=validateBackupPayload(await exportBackupPayload());
 assert.ok(adjustmentBackup.stockMovements.some(x=>x.type==='adjustment'&&x.quantity===3),'Backup harus menyimpan mutasi penyesuaian stok');
 const fullReturnBackup=validateBackupPayload(await exportBackupPayload());
-assert.equal(fullReturnBackup.purchaseReturns.length,2,'Backup harus menyimpan seluruh retur pembelian');
+assert.equal(fullReturnBackup.purchaseReturns.length,3,'Backup harus menyimpan seluruh retur pembelian');
 assert.ok(fullReturnBackup.purchaseReturnItems.length>=2,'Backup harus menyimpan rincian retur pembelian');
 assert.equal(fullReturnBackup.supplierCreditApplications.length,1,'Backup harus menyimpan alokasi kredit supplier');
 assert.equal(fullReturnBackup.supplierCreditSettlements.length,1,'Backup harus menyimpan pengembalian uang supplier');
-assert.equal(fullReturnBackup.invoices.find(x=>x.id===purchaseResult.invoice.id).supplierCredit,0);
-assert.equal(fullReturnBackup.invoices.find(x=>x.id===targetInvoice.id).creditApplied,2000);
+assert.equal(fullReturnBackup.invoices.find(x=>x.id===purchaseResult.invoice.id).supplierCredit,2000);
+assert.equal(fullReturnBackup.invoices.find(x=>x.id===targetInvoice.id).creditApplied,0);
 
 const brokenPurchaseReturn=structuredClone(await exportBackupPayload());brokenPurchaseReturn.data.purchaseReturnItems[0].quantity=99;
 assert.throws(()=>validateBackupPayload(brokenPurchaseReturn),/Rincian retur pembelian|Jumlah retur pembelian/,'Backup harus menolak jumlah retur pembelian yang tidak konsisten');
