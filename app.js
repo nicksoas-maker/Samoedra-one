@@ -411,11 +411,19 @@ async function render() {
     const productTotals=new Map();
     for(const item of saleItems){const key=item.productName||'Produk';const current=productTotals.get(key)||{quantity:0,total:0};current.quantity+=Number(item.quantity||0);current.total+=Number(item.lineTotal||0);productTotals.set(key,current);}
     const productRows=[...productTotals.entries()].sort((x,y)=>y[1].total-x[1].total).slice(0,8).map(([name,v])=>'<tr><td>'+esc(name)+'</td><td>'+v.quantity+'</td><td class="amount">'+fmt(v.total)+'</td></tr>');
+    const receivableGroups=new Map();
+    for(const sale of d.sales){const balance=Math.max(0,Number(sale.balance??(Number(sale.total||0)-Number(sale.paidAmount||0))));if(balance<=0)continue;const key=sale.customerName||'Pelanggan tidak diketahui';const current=receivableGroups.get(key)||{count:0,balance:0,oldest:sale.date};current.count++;current.balance+=balance;if(String(sale.date||'')<current.oldest)current.oldest=sale.date;receivableGroups.set(key,current);}
+    const receivableRows=[...receivableGroups.entries()].sort((x,y)=>y[1].balance-x[1].balance).slice(0,10).map(([name,v])=>'<tr><td>'+esc(name)+'</td><td>'+v.count+' nota</td><td>'+esc(formatIndoDate(v.oldest))+'</td><td class="amount">'+fmt(v.balance)+'</td></tr>');
+    const cashCategoryGroups=new Map();
+    for(const flow of d.cashflows){const key=String(flow.category||'Tanpa kategori');const current=cashCategoryGroups.get(key)||{income:0,expense:0};if(flow.type==='income')current.income+=Number(flow.amount||0);else if(flow.type==='expense')current.expense+=Number(flow.amount||0);cashCategoryGroups.set(key,current);}
+    const cashCategoryRows=[...cashCategoryGroups.entries()].sort((x,y)=>(y[1].income+y[1].expense)-(x[1].income+x[1].expense)).slice(0,12).map(([name,v])=>'<tr><td>'+esc(name)+'</td><td class="amount">'+fmt(v.income)+'</td><td class="amount">'+fmt(v.expense)+'</td></tr>');
     content='<div class="welcome"><div><h1>Laporan usaha</h1><div class="muted">Penjualan, laba kotor, pembelian, stok, dan arus kas</div></div><button class="btn light" data-action="print-page">Cetak / PDF</button></div>'+
       '<div class="grid">'+stat('Omzet penjualan',fmt(salesTotal),'Nilai seluruh nota penjualan')+stat('Laba kotor',fmt(grossProfit),'Omzet dikurangi harga modal')+stat('Piutang pelanggan',fmt(customerReceivables),'Sisa pembayaran penjualan')+stat('Pembelian supplier',fmt(purchaseTotal),'Akumulasi penerimaan barang')+
       stat('Nilai stok',fmt(inventoryValue),'Perkiraan stok × harga modal')+stat('Tagihan supplier',fmt(open),'Sisa kewajiban supplier')+stat('Arus kas masuk',fmt(inc),'Pemasukan yang sudah diterima')+stat('Arus kas keluar',fmt(exp),'Pengeluaran yang sudah dibayar')+'</div>'+
       '<div class="section"><h2>Akumulasi pembelian per supplier</h2>'+table(['Supplier','Total pembelian'],supplierRows,'Belum ada data pembelian.')+'</div>'+
       '<div class="section"><h2>Produk terlaris berdasarkan omzet</h2>'+table(['Produk','Jumlah terjual','Omzet'],productRows,'Belum ada data penjualan.')+'</div>'+
+      '<div class="section"><h2>Daftar piutang pelanggan</h2>'+table(['Pelanggan','Nota terbuka','Transaksi tertua','Sisa piutang'],receivableRows,'Tidak ada piutang pelanggan.')+'</div>'+
+      '<div class="section"><h2>Arus kas per kategori</h2>'+table(['Kategori','Kas masuk','Kas keluar'],cashCategoryRows,'Belum ada transaksi kas.')+'</div>'+
       '<div class="section notice">Laba kotor adalah omzet dikurangi harga modal yang tercatat saat penjualan. Belum dikurangi biaya operasional, pajak, retur, atau penyesuaian lain. Laporan mengikuti transaksi yang sudah dimasukkan.</div>';
   } else if (page === 'settings') {
     const cfg = d.reminderCfg;
