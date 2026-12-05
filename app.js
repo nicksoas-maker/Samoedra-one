@@ -63,10 +63,10 @@ function daysUntilDue(dueDate) {
   return Math.round((dueUtc - baseUtc) / 86400000);
 }
 
-function availableSupplierCredit(supplierId,returns,applications){
+function availableSupplierCredit(supplierId,returns,applications,settlements){
  const rows=returns.filter(r=>r.supplierId===supplierId).sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.createdAt).localeCompare(String(b.createdAt)));
  const previous=new Map();let total=0;
- for(const r of rows){let added=Number.isSafeInteger(r.supplierCreditAdded)?r.supplierCreditAdded:Math.max(0,Number(r.supplierCredit||0)-(previous.get(r.invoiceId)||0));previous.set(r.invoiceId,Math.max(previous.get(r.invoiceId)||0,Number(r.supplierCredit||0)));const used=applications.filter(x=>x.purchaseReturnId===r.id).reduce((n,x)=>n+Number(x.amount||0),0);total+=Math.max(0,added-used);}
+ for(const r of rows){let added=Number.isSafeInteger(r.supplierCreditAdded)?r.supplierCreditAdded:Math.max(0,Number(r.supplierCredit||0)-(previous.get(r.invoiceId)||0));previous.set(r.invoiceId,Math.max(previous.get(r.invoiceId)||0,Number(r.supplierCredit||0)));const used=applications.filter(x=>x.purchaseReturnId===r.id).reduce((n,x)=>n+Number(x.amount||0),0)+settlements.filter(x=>x.purchaseReturnId===r.id).reduce((n,x)=>n+Number(x.amount||0),0);total+=Math.max(0,added-used);}
  return total;
 }
 function isInvoicePaid(i) {
@@ -151,11 +151,11 @@ function status(i) {
 }
 
 async function data() {
-  const [suppliers, invoices, payments, cashflows, profile, reminderCfg, recipients, sales, customers, products, purchases, salesReturns, purchaseReturns, supplierCreditApplications] = await Promise.all([
+  const [suppliers, invoices, payments, cashflows, profile, reminderCfg, recipients, sales, customers, products, purchases, salesReturns, purchaseReturns, supplierCreditApplications, supplierCreditSettlements] = await Promise.all([
     S.listSuppliers(), S.listInvoices(), S.listPayments(), S.listCashflows(), S.profile(),
-    S.getReminderConfig(), S.listRecipients(), S.listSales(), S.listCustomers(), S.listProducts(), S.listPurchases(), S.listSalesReturns(), S.listPurchaseReturns(), S.listSupplierCreditApplications()
+    S.getReminderConfig(), S.listRecipients(), S.listSales(), S.listCustomers(), S.listProducts(), S.listPurchases(), S.listSalesReturns(), S.listPurchaseReturns(), S.listSupplierCreditApplications(), S.listSupplierCreditSettlements()
   ]);
-  return { suppliers, invoices, payments, cashflows, profile, reminderCfg, recipients, sales, customers, products, purchases, salesReturns, purchaseReturns, supplierCreditApplications };
+  return { suppliers, invoices, payments, cashflows, profile, reminderCfg, recipients, sales, customers, products, purchases, salesReturns, purchaseReturns, supplierCreditApplications, supplierCreditSettlements };
 }
 
 function table(headers, rows, empty = 'Belum ada data.') {
@@ -286,7 +286,7 @@ async function render() {
       const s = d.suppliers.find((x) => x.id === i.supplierId);
       const [badgeLabel, badgeCls] = reminderMeta(i.daysLeft, false);
       const rem = Math.max(0, Number(i.total) - Number(i.returnedAmount||0) - Number(i.paidAmount) - Number(i.creditApplied||0));
-        const availableCredit=availableSupplierCredit(i.supplierId,d.purchaseReturns,d.supplierCreditApplications);
+        const availableCredit=availableSupplierCredit(i.supplierId,d.purchaseReturns,d.supplierCreditApplications,d.supplierCreditSettlements);
       const waUrl = supplierWhatsAppUrl(s?.phone, buildReminderMessage(i, s));
       const waAction = waUrl ? `<a class="btn light small" href="${waUrl}" target="_blank" rel="noopener noreferrer">WhatsApp</a>` : `<button class="btn light small" data-preview-reminder="${i.id}">Pesan</button>`;
       return `<tr>
@@ -394,7 +394,7 @@ async function render() {
           <td>${fmt(i.paidAmount)}</td>
           <td class="amount">${fmt(rem)}</td>
           <td><span class="badge ${status(i)[1]}">${status(i)[0]}</span></td>
-          <td><div class="actions">${!paid ? `<button class="btn small" data-pay="${i.id}">Bayar</button><button class="btn light small" data-preview-reminder="${i.id}">Pesan</button>` : '<span class="muted">Pengingat stop</span>'}${!paid&&availableCredit>0?` <button class="btn light small" data-action="apply-supplier-credit" data-invoice-id="${i.id}">Gunakan kredit (${fmt(availableCredit)})</button>`:''} <button class="btn danger small" data-del-invoice="${i.id}">Hapus</button></div></td>
+          <td><div class="actions">${!paid ? `<button class="btn small" data-pay="${i.id}">Bayar</button><button class="btn light small" data-preview-reminder="${i.id}">Pesan</button>` : '<span class="muted">Pengingat stop</span>'}${!paid&&availableCredit>0?` <button class="btn light small" data-action="apply-supplier-credit" data-invoice-id="${i.id}">Gunakan kredit (${fmt(availableCredit)})</button>`:''}${Number(i.supplierCredit||0)>0?` <button class="btn light small" data-action="settle-supplier-credit" data-invoice-id="${i.id}">Terima uang (${fmt(i.supplierCredit)})</button>`:''} <button class="btn danger small" data-del-invoice="${i.id}">Hapus</button></div></td>
         </tr>`;
       });
 
@@ -675,12 +675,21 @@ async function action(a, trigger) {
     const form='<div class="notice">Pembelian '+esc(purchase.purchaseNumber)+' • '+esc(purchase.supplierName)+'<br>Nilai retur memakai harga modal pada nota pembelian. Stok akan berkurang. Jika tagihan sudah dibayar, kelebihannya menjadi kredit supplier.</div><div class="section">'+rows+'</div><div class="field"><label>Tanggal retur</label><input name="date" type="date" required value="'+today()+'"></div><div class="field"><label>Alasan / catatan</label><input name="notes" maxlength="180"></div>';
     modalForm('Retur pembelian ke supplier',form,f=>{const chosen=original.map((item,index)=>({purchaseItemId:item.id,quantity:Number(f.get('return_qty_'+index)||0)})).filter(x=>x.quantity>0);if(!chosen.length)throw Error('Isi jumlah minimal satu barang yang diretur');return S.createPurchaseReturn({purchaseId,date:f.get('date'),notes:f.get('notes'),items:chosen});});
   }
+  if (a === 'settle-supplier-credit') {
+    const invoiceId=trigger?.dataset.invoiceId;
+    const invoice=(await S.listInvoices()).find(x=>x.id===invoiceId);
+    if(!invoice){toast('Faktur asal kredit tidak ditemukan');return;}
+    const available=Number(invoice.supplierCredit||0);
+    if(available<=0){toast('Tidak ada saldo kredit supplier untuk dikembalikan');return;}
+    const form='<div class="notice">Supplier: '+esc((await S.listSuppliers()).find(x=>x.id===invoice.supplierId)?.name||'-')+'<br>Saldo kredit yang akan dikembalikan: '+fmt(available)+'<br>Uang yang diterima akan otomatis masuk ke arus kas sebagai pemasukan.</div><div class="formgrid">'+field('Nominal uang diterima (Rp)','amount','number',true,'min="1" max="'+available+'" step="1" value="'+available+'"')+field('Tanggal diterima','date','date',true,'value="'+today()+'"')+'</div><div class="field"><label>Catatan</label><input name="note" maxlength="180"></div>';
+    modalForm('Terima pengembalian uang supplier',form,f=>S.settleSupplierCredit({invoiceId,amount:f.get('amount'),date:f.get('date'),note:f.get('note')}));
+  }
   if (a === 'apply-supplier-credit') {
     const invoiceId=trigger?.dataset.invoiceId;
     const invoice=(await S.listInvoices()).find(x=>x.id===invoiceId);
     if(!invoice){toast('Faktur tujuan tidak ditemukan');return;}
-    const returns=await S.listPurchaseReturns(),applications=await S.listSupplierCreditApplications();
-    const available=availableSupplierCredit(invoice.supplierId,returns,applications);
+    const returns=await S.listPurchaseReturns(),applications=await S.listSupplierCreditApplications(),settlements=await S.listSupplierCreditSettlements();
+    const available=availableSupplierCredit(invoice.supplierId,returns,applications,settlements);
     const open=Number(invoice.total)-Number(invoice.returnedAmount||0)-Number(invoice.paidAmount||0)-Number(invoice.creditApplied||0);
     const max=Math.min(available,open);
     if(max<=0){toast('Tidak ada kredit supplier yang dapat digunakan');return;}
