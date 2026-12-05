@@ -403,7 +403,7 @@ function parseNameQuantityLines(raw,label='Daftar hadiah') {
     if(!value)continue;
     const p=value.lastIndexOf('=');
     if(p<=0)throw new Error(label+' baris '+(index+1)+' harus memakai format nama=jumlah');
-    const name=value.slice(0,p).trim(),right=value.slice(p+1).trim(),match=right.match(/^(\\d+)(?:\\s+(.+))?$/);
+    const name=value.slice(0,p).trim(),right=value.slice(p+1).trim(),match=right.match(/^(\d+)(?:\s+(.+))?$/);
     const quantity=match?Number(match[1]):NaN,unit=(match?.[2]||'pcs').trim();
     if(!name||!unit||!Number.isSafeInteger(quantity)||quantity<=0)throw new Error(label+' baris '+(index+1)+' tidak valid. Gunakan nama=jumlah satuan');
     result.push({name,quantity,unit});
