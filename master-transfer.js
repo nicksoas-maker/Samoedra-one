@@ -37,6 +37,8 @@ function parseCSV(text) {
   if (row.some(x => clean(x))) rows.push(row);
   if (!rows.length) throw new Error('File CSV kosong.');
   const headers = rows.shift().map(x => key(x).replace(/^\uFEFF/, ''));
+  const aliases = { type: 'jenis', name: 'nama' };
+  for (let i = 0; i < headers.length; i++) headers[i] = aliases[headers[i]] || headers[i];
   const required = ['jenis', 'nama', 'distributor'];
   if (!required.every(x => headers.includes(x))) throw new Error('Kolom wajib: jenis,nama,distributor. Unduh template dari SAMOEDRA ONE.');
   return rows.map((values, index) => {
