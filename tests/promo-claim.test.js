@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { exportBackupPayload, validateBackupPayload } from '../backup-engine.js';
+import { exportMasterCSV, importMasterCSV } from '../master-transfer.js';
 
 class MemoryStorage {
   #data = new Map();
@@ -482,4 +483,24 @@ await assert.rejects(S.adjustStock({productId:salesProduct.id,quantity:-99,date:
 await assert.rejects(S.adjustStock({productId:salesProduct.id,quantity:1,date:'2026-12-05',note:''}),/Alasan penyesuaian wajib diisi/);
 const adjustmentBackup=validateBackupPayload(await exportBackupPayload());
 assert.ok(adjustmentBackup.stockMovements.some(x=>x.type==='adjustment'&&x.quantity===3),'Backup harus menyimpan mutasi penyesuaian stok');
+const csvImport=`jenis,nama,supplier,no_hp,alamat,catatan,kode_produk,satuan,stok,harga_modal,harga_jual
+supplier,Supplier CSV Uji,,,,,,,,
+pelanggan,Toko CSV Uji,,081299998888,Jalan CSV,Langganan,,,,
+produk,Air Mineral CSV 600ml,Supplier CSV Uji,,,,SKU-CSV-600,botol,25,2500,4000
+`;
+const csvResult=await importMasterCSV(csvImport);
+assert.equal(csvResult.suppliers,1);
+assert.equal(csvResult.customers,1);
+assert.equal(csvResult.products,1);
+const csvProduct=(await S.listProducts()).find(x=>x.name==='Air Mineral CSV 600ml');
+assert.equal(csvProduct.stock,25);
+assert.equal(csvProduct.costPrice,2500);
+assert.equal(csvProduct.sellPrice,4000);
+assert.equal(csvProduct.sku,'SKU-CSV-600');
+const csvCustomer=(await S.listCustomers()).find(x=>x.name==='Toko CSV Uji');
+assert.equal(csvCustomer.phone,'081299998888');
+assert.equal(csvCustomer.address,'Jalan CSV');
+const exportedMasters=await exportMasterCSV();
+assert.match(exportedMasters,/harga_modal/);
+assert.match(exportedMasters,/SKU-CSV-600/);
 console.log('Promo Claim data tests: PASS');
