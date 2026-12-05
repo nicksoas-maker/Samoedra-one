@@ -7,6 +7,12 @@ const today=()=>{
 };
 export const money=n=>new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(Number(n)||0);
 export const dateNow=today;
+function validIsoDate(value){
+ const v=String(value||'');
+ if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(v))return false;
+ const d=new Date(v+'T00:00:00Z');
+ return !Number.isNaN(d.getTime())&&d.toISOString().slice(0,10)===v;
+}
 export async function init(){
  const m=await db.all('meta');
  if(!m.some(x=>x.key==='businessName'))await db.put('meta',{id:'profile',key:'businessName',value:'BERKAH SAMOEDRA ALAM'});
@@ -26,7 +32,7 @@ export async function init(){
 }
 export const listSuppliers=()=>db.all('suppliers');export const listInvoices=()=>db.all('invoices');export const listPayments=()=>db.all('invoicePayments');export const listCashflows=()=>db.all('cashflows');
 export async function addSupplier(name,phone='',notes=''){name=name.trim();if(!name)throw Error('Nama supplier wajib diisi');if((await listSuppliers()).some(s=>s.name.toLowerCase()===name.toLowerCase()))throw Error('Supplier sudah terdaftar');const row={id:id(),name,phone,notes,createdAt:new Date().toISOString()};await db.put('suppliers',row);return row;}
-export async function addInvoice(v){const suppliers=await listSuppliers();if(!suppliers.some(s=>s.id===v.supplierId))throw Error('Pilih supplier');const rawNum=(v.invoiceNumber||'').trim();const number=rawNum||`TAG-${Date.now().toString(36).toUpperCase()}`;if(rawNum&&(await listInvoices()).some(x=>x.supplierId===v.supplierId&&x.invoiceNumber.toLowerCase()===number.toLowerCase()))throw Error('Nomor faktur sudah ada untuk supplier ini');const total=Number(v.total);if(!Number.isSafeInteger(total)||total<=0||total>100000000000)throw Error('Nominal faktur tidak valid');const row={id:id(),supplierId:v.supplierId,invoiceNumber:number,issueDate:v.issueDate,dueDate:v.dueDate,total,paidAmount:0,status:'unpaid',notes:v.notes||'',createdAt:new Date().toISOString()};await db.put('invoices',row);return row;}
+export async function addInvoice(v){const suppliers=await listSuppliers();if(!suppliers.some(s=>s.id===v.supplierId))throw Error('Pilih supplier');if(!validIsoDate(v.issueDate)||!validIsoDate(v.dueDate))throw Error('Tanggal faktur atau jatuh tempo tidak valid');if(v.dueDate<v.issueDate)throw Error('Tanggal jatuh tempo tidak boleh sebelum tanggal faktur');const rawNum=(v.invoiceNumber||'').trim();const number=rawNum||`TAG-${Date.now().toString(36).toUpperCase()}`;if(rawNum&&(await listInvoices()).some(x=>x.supplierId===v.supplierId&&x.invoiceNumber.toLowerCase()===number.toLowerCase()))throw Error('Nomor faktur sudah ada untuk supplier ini');const total=Number(v.total);if(!Number.isSafeInteger(total)||total<=0||total>100000000000)throw Error('Nominal faktur tidak valid');const row={id:id(),supplierId:v.supplierId,invoiceNumber:number,issueDate:v.issueDate,dueDate:v.dueDate,total,paidAmount:0,status:'unpaid',notes:v.notes||'',createdAt:new Date().toISOString()};await db.put('invoices',row);return row;}
 async function addPaymentUnlocked(invoiceId,amount,date=today(),note=''){
  const n=Number(amount);
  if(!Number.isSafeInteger(n)||n<=0)throw Error('Nominal pembayaran tidak valid');
