@@ -1,0 +1,19 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const [app, css, index, sw] = await Promise.all([
+  readFile(new URL('../app.js', import.meta.url), 'utf8'),
+  readFile(new URL('../app.css', import.meta.url), 'utf8'),
+  readFile(new URL('../index.html', import.meta.url), 'utf8'),
+  readFile(new URL('../sw.js', import.meta.url), 'utf8')
+]);
+
+assert.match(app, /const APP_VERSION = 'V2\.17';/);
+assert.match(app, /data-action="print-page"/);
+assert.match(app, /if \(a === 'print-page'\) \{ window\.print\(\); return; \}/);
+assert.match(css, /@media print\s*\{/);
+assert.match(css, /\.bottomnav[^}]*display:none/s);
+assert.match(index, /SAMOEDRA ONE V2\.17/);
+assert.match(index, /name="theme-color" content="#087fc1"/);
+assert.match(sw, /samoedra-one-flat-v28/);
+console.log('Print and mobile UI tests: PASS');
