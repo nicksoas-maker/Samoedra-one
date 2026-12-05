@@ -1,14 +1,14 @@
 import * as db from './storage-idb.js';
-const STORES=['meta','suppliers','invoices','invoicePayments','cashflows','promoEntries','promoRedemptions','promoCustomers','promoBrands','promoDistributors','promoProducts'];
+const STORES=['meta','suppliers','invoices','invoicePayments','cashflows','promoEntries','promoRedemptions','promoCustomers','promoBrands','promoDistributors','promoProducts','sales','saleItems','salePayments','stockMovements'];
 export async function exportBackupPayload(){
  const data=await db.snapshot();
  // Backward-compatible backup: expose the shared supplier master as promo distributors too.
  const distributorRows=new Map();
  for(const x of [...(data.promoDistributors||[]),...(data.suppliers||[])])if(x&&x.id)distributorRows.set(x.id,{id:x.id,name:x.name,createdAt:x.createdAt||new Date().toISOString()});
  data.promoDistributors=[...distributorRows.values()];
- return {appName:'SAMOEDRA ONE',version:5,schemaVersion:4,exportedAt:new Date().toISOString(),businessName:data.meta.find(x=>x.key==='businessName')?.value||'BERKAH SAMOEDRA ALAM',data};
+ return {appName:'SAMOEDRA ONE',version:5,schemaVersion:5,exportedAt:new Date().toISOString(),businessName:data.meta.find(x=>x.key==='businessName')?.value||'BERKAH SAMOEDRA ALAM',data};
 }
-export function validateBackupPayload(raw){if(!raw||raw.appName!=='SAMOEDRA ONE'||![1,2,3,4].includes(raw.schemaVersion)||!raw.data)throw Error('File backup bukan SAMOEDRA ONE yang kompatibel');const d={};for(const s of STORES){d[s]=Array.isArray(raw.data[s])?raw.data[s]:((raw.schemaVersion<3&&(s==='promoCustomers'||s==='promoBrands'))||(raw.schemaVersion<4&&(s==='promoDistributors'||s==='promoProducts'))||(raw.schemaVersion===1&&(s==='promoEntries'||s==='promoRedemptions'))?[]:null);if(!Array.isArray(d[s]))throw Error(`Data ${s} tidak valid`);}const ids={};for(const s of STORES){ids[s]=new Set();for(const x of d[s]){if(!x||typeof x.id!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(x.id)||ids[s].has(x.id))throw Error(`ID ${s} tidak valid atau ganda`);ids[s].add(x.id);}}for(const i of d.invoices){if(!ids.suppliers.has(i.supplierId)||!Number.isSafeInteger(i.total)||i.total<=0||!Number.isSafeInteger(i.paidAmount)||i.paidAmount<0||i.paidAmount>i.total)throw Error('Data faktur tidak konsisten');}for(const p of d.invoicePayments){if(!ids.invoices.has(p.invoiceId)||!Number.isSafeInteger(p.amount)||p.amount<=0)throw Error('Riwayat pembayaran tidak valid');}for(const c of d.cashflows){if(!Number.isSafeInteger(c.amount)||c.amount<=0)throw Error('Arus kas tidak valid');}
+export function validateBackupPayload(raw){if(!raw||raw.appName!=='SAMOEDRA ONE'||![1,2,3,4,5].includes(raw.schemaVersion)||!raw.data)throw Error('File backup bukan SAMOEDRA ONE yang kompatibel');const d={};for(const s of STORES){d[s]=Array.isArray(raw.data[s])?raw.data[s]:((raw.schemaVersion<3&&(s==='promoCustomers'||s==='promoBrands'))||(raw.schemaVersion<4&&(s==='promoDistributors'||s==='promoProducts'))||(raw.schemaVersion===1&&(s==='promoEntries'||s==='promoRedemptions'))||(raw.schemaVersion<5&&['sales','saleItems','salePayments','stockMovements'].includes(s))?[]:null);if(!Array.isArray(d[s]))throw Error(`Data ${s} tidak valid`);}const ids={};for(const s of STORES){ids[s]=new Set();for(const x of d[s]){if(!x||typeof x.id!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(x.id)||ids[s].has(x.id))throw Error(`ID ${s} tidak valid atau ganda`);ids[s].add(x.id);}}for(const i of d.invoices){if(!ids.suppliers.has(i.supplierId)||!Number.isSafeInteger(i.total)||i.total<=0||!Number.isSafeInteger(i.paidAmount)||i.paidAmount<0||i.paidAmount>i.total)throw Error('Data faktur tidak konsisten');}for(const p of d.invoicePayments){if(!ids.invoices.has(p.invoiceId)||!Number.isSafeInteger(p.amount)||p.amount<=0)throw Error('Riwayat pembayaran tidak valid');}for(const c of d.cashflows){if(!Number.isSafeInteger(c.amount)||c.amount<=0)throw Error('Arus kas tidak valid');}
 for(const p of d.promoEntries){
  if(typeof p.shop!=='string'||!p.shop.trim()||typeof p.brand!=='string'||!p.brand.trim())throw Error('Asal toko atau merek hadiah promo tidak valid');
  if(typeof p.collectionDate!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(p.collectionDate)||!Number.isFinite(Date.parse(p.collectionDate+'T00:00:00Z'))||new Date(p.collectionDate+'T00:00:00Z').toISOString().slice(0,10)!==p.collectionDate)throw Error('Tanggal hadiah promo di backup tidak valid');
@@ -41,5 +41,23 @@ for(const r of d.promoRedemptions){
 for(const s of ['promoCustomers','promoBrands','promoDistributors','promoProducts'])for(const x of d[s])if(typeof x.name!=='string'||!x.name.trim())throw Error('Database master '+s+' tidak valid');
 for(const p of d.promoProducts)if(typeof p.distributorId!=='string'||(!ids.promoDistributors.has(p.distributorId)&&!ids.suppliers.has(p.distributorId)))throw Error('Relasi produk dan distributor pada backup tidak valid');
 for(const e of d.promoEntries){if(e.distributorId&&!ids.promoDistributors.has(e.distributorId)&&!ids.suppliers.has(e.distributorId))throw Error('Distributor hadiah promo tidak ditemukan');if(e.productId&&!ids.promoProducts.has(e.productId))throw Error('Produk hadiah promo tidak ditemukan');if(e.productId&&e.distributorId&&d.promoProducts.find(p=>p.id===e.productId)?.distributorId!==e.distributorId)throw Error('Produk tidak sesuai dengan distributor pada hadiah promo');}
+
+for(const p of d.promoProducts){
+ if(p.stock!==undefined&&(!Number.isSafeInteger(p.stock)||p.stock<0))throw Error('Stok produk pada backup tidak valid');
+ if(p.costPrice!==undefined&&(!Number.isSafeInteger(p.costPrice)||p.costPrice<0))throw Error('Harga modal produk pada backup tidak valid');
+ if(p.sellPrice!==undefined&&(!Number.isSafeInteger(p.sellPrice)||p.sellPrice<0))throw Error('Harga jual produk pada backup tidak valid');
+}
+for(const s of d.sales){
+ if(typeof s.saleNumber!=='string'||!s.saleNumber.trim()||!ids.promoCustomers.has(s.customerId)||!Number.isSafeInteger(s.total)||s.total<=0||!Number.isSafeInteger(s.paidAmount)||s.paidAmount<0||s.paidAmount>s.total||typeof s.date!=='string'||!/^\\d{4}-\\d{2}-\\d{2}$/.test(s.date))throw Error('Data penjualan pada backup tidak valid');
+}
+for(const i of d.saleItems){
+ if(!ids.sales.has(i.saleId)||!ids.promoProducts.has(i.productId)||!Number.isSafeInteger(i.quantity)||i.quantity<=0||!Number.isSafeInteger(i.unitPrice)||i.unitPrice<0||!Number.isSafeInteger(i.lineTotal)||i.lineTotal<0)throw Error('Rincian penjualan pada backup tidak valid');
+}
+for(const p of d.salePayments){
+ if(!ids.sales.has(p.saleId)||!Number.isSafeInteger(p.amount)||p.amount<=0)throw Error('Pembayaran penjualan pada backup tidak valid');
+}
+for(const m of d.stockMovements){
+ if(!ids.promoProducts.has(m.productId)||!Number.isSafeInteger(m.quantity)||m.quantity===0||!['sale','purchase','adjustment','return'].includes(m.type))throw Error('Mutasi stok pada backup tidak valid');
+}
 return d;}
 export async function restoreBackupPayload(raw){const data=validateBackupPayload(raw);await db.replaceAllAtomic(data);}
