@@ -12,7 +12,7 @@ const [app, store, css, index, sw] = await Promise.all([
 assert.match(app, /const APP_VERSION = 'V2.31';/);
 assert.match(app, /s31-feature-metric/);
 assert.match(app, /s31-menu-grid/);
-assert.match(app, /Aktivitas terbaru/);
+assert.match(app, /Aktivitas transaksi/);
 assert.match(css, /s31-hero/);
 assert.ok(app.includes("if (!/\\.csv$/i.test(file.name))"), 'CSV import accepts .csv filenames');
 assert.match(app, /data-action="print-page"/);
