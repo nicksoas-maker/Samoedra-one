@@ -160,6 +160,43 @@ export async function getReminderConfig(){
   }, row?.value||{});
 }
 
+export const listSales=()=>db.all('sales');
+export const listSaleItems=()=>db.all('saleItems');
+export const listSalePayments=()=>db.all('salePayments');
+export const listStockMovements=()=>db.all('stockMovements');
+let saleMutationQueue=Promise.resolve();
+function withSaleMutationLock(task){if(typeof navigator!=='undefined'&&navigator.locks&&typeof navigator.locks.request==='function')return navigator.locks.request('samoedra-one-sales-stock',{mode:'exclusive'},task);const result=saleMutationQueue.then(task,task);saleMutationQueue=result.catch(()=>{});return result;}
+async function createSaleUnlocked(values){
+ const customer=(await listCustomers()).find(x=>x.id===values.customerId);if(!customer)throw Error('Pilih pelanggan');
+ const date=values.date||today();if(!validIsoDate(date))throw Error('Tanggal penjualan tidak valid');
+ if(!Array.isArray(values.items)||!values.items.length)throw Error('Tambahkan minimal satu produk');
+ const products=await listProducts(),items=[],writes=[],seen=new Map();let total=0,costTotal=0;
+ for(const raw of values.items){
+  const product=products.find(x=>x.id===raw.productId);if(!product)throw Error('Produk tidak ditemukan');
+  const quantity=Number(raw.quantity);if(!Number.isSafeInteger(quantity)||quantity<=0)throw Error('Jumlah produk harus bilangan bulat lebih dari nol');
+  const current=seen.get(product.id)||0;seen.set(product.id,current+quantity);
+  const unitPrice=raw.unitPrice===undefined?Number(product.sellPrice||0):Number(raw.unitPrice);if(!Number.isSafeInteger(unitPrice)||unitPrice<0)throw Error('Harga jual tidak valid');
+  const costPrice=Number(product.costPrice||0),lineTotal=quantity*unitPrice,lineCost=quantity*costPrice;if(!Number.isSafeInteger(lineTotal)||!Number.isSafeInteger(lineCost))throw Error('Nilai transaksi terlalu besar');
+  total+=lineTotal;costTotal+=lineCost;items.push({id:id(),productId:product.id,productName:product.name,supplierId:product.distributorId,supplierName:product.distributorName||'',quantity,unit:product.unit||'pcs',unitPrice,costPrice,lineTotal,lineCost});
+ }
+ for(const [productId,quantity] of seen){const product=products.find(x=>x.id===productId),stock=Number(product.stock||0);if(quantity>stock)throw Error('Stok '+product.name+' tidak cukup. Tersedia '+stock+' '+(product.unit||'pcs'));writes.push({store:'promoProducts',row:{...product,stock:stock-quantity,updatedAt:new Date().toISOString()}});}
+ if(!Number.isSafeInteger(total)||total<=0)throw Error('Total penjualan harus lebih dari nol');
+ const paidAmount=Number(values.paidAmount??total);if(!Number.isSafeInteger(paidAmount)||paidAmount<0||paidAmount>total)throw Error('Nominal pembayaran tidak valid atau melebihi total');
+ const saleId=id(),saleNumber='SO-'+date.replace(/-/g,'')+'-'+saleId.slice(0,6).toUpperCase();
+ const sale={id:saleId,saleNumber,customerId:customer.id,customerName:customer.name,date,total,costTotal,profit:total-costTotal,paidAmount,balance:total-paidAmount,status:paidAmount>=total?'paid':paidAmount>0?'partial':'unpaid',notes:String(values.notes||'').trim(),createdAt:new Date().toISOString()};
+ writes.push({store:'sales',row:sale});for(const item of items)writes.push({store:'saleItems',row:{...item,saleId}});
+ for(const [productId,quantity] of seen)writes.push({store:'stockMovements',row:{id:id(),productId,type:'sale',quantity:-quantity,date,note:'Penjualan '+saleNumber,referenceId:saleId,createdAt:new Date().toISOString()}});
+ if(paidAmount>0){const payment={id:id(),saleId,amount:paidAmount,paymentDate:date,note:'Pembayaran saat penjualan',createdAt:new Date().toISOString()};writes.push({store:'salePayments',row:payment});writes.push({store:'cashflows',row:{id:id(),type:'income',category:'Penjualan',description:'Penjualan '+saleNumber+' - '+customer.name,amount:paidAmount,date,referenceType:'sale_payment',referenceId:payment.id}});}
+ await db.putManyAtomic(writes);return sale;
+}
+export function createSale(values){return withSaleMutationLock(()=>createSaleUnlocked(values));}
+async function addSalePaymentUnlocked(saleId,amount,date=today(),note=''){
+ const n=Number(amount);if(!Number.isSafeInteger(n)||n<=0)throw Error('Nominal pembayaran tidak valid');if(!validIsoDate(date))throw Error('Tanggal pembayaran tidak valid');
+ const sale=(await listSales()).find(x=>x.id===saleId);if(!sale)throw Error('Penjualan tidak ditemukan');if(n>Number(sale.total)-Number(sale.paidAmount))throw Error('Pembayaran melebihi sisa piutang');
+ const payment={id:id(),saleId,amount:n,paymentDate:date,note:String(note||'').trim(),createdAt:new Date().toISOString()},paid=Number(sale.paidAmount)+n;
+ await db.putManyAtomic([{store:'sales',row:{...sale,paidAmount:paid,balance:Number(sale.total)-paid,status:paid>=sale.total?'paid':'partial'}},{store:'salePayments',row:payment},{store:'cashflows',row:{id:id(),type:'income',category:'Pelunasan penjualan',description:'Pembayaran '+sale.saleNumber,amount:n,date,referenceType:'sale_payment',referenceId:payment.id}}]);return payment;
+}
+export function addSalePayment(saleId,amount,date=today(),note=''){return withSaleMutationLock(()=>addSalePaymentUnlocked(saleId,amount,date,note));}
 export async function saveReminderConfig(cfg){
   const cur=await getReminderConfig();
   const next={
@@ -202,6 +239,18 @@ export async function syncInvoicesToWorker(){
 export const listPromoEntries=()=>db.all('promoEntries');
 export const listPromoRedemptions=()=>db.all('promoRedemptions');
 export const listPromoCustomers=()=>db.all('promoCustomers');
+export const listCustomers=()=>listPromoCustomers();
+export async function addCustomer(name,phone='',address='',notes=''){
+ name=String(name||'').trim();if(!name)throw Error('Nama pelanggan wajib diisi');if(name.length>120)throw Error('Nama pelanggan maksimal 120 karakter');
+ const rows=await listCustomers();if(rows.some(x=>String(x.name||'').trim().toLocaleLowerCase('id-ID')===name.toLocaleLowerCase('id-ID')))throw Error('Pelanggan sudah terdaftar');
+ const row={id:id(),name,phone:String(phone||'').trim(),address:String(address||'').trim(),notes:String(notes||'').trim(),createdAt:new Date().toISOString()};await db.put('promoCustomers',row);return row;
+}
+export async function updateCustomer(customerId,values){
+ const old=(await listCustomers()).find(x=>x.id===customerId);if(!old)throw Error('Pelanggan tidak ditemukan');
+ const name=String(values.name||'').trim();if(!name)throw Error('Nama pelanggan wajib diisi');
+ if((await listCustomers()).some(x=>x.id!==customerId&&String(x.name||'').trim().toLocaleLowerCase('id-ID')===name.toLocaleLowerCase('id-ID')))throw Error('Nama pelanggan sudah digunakan');
+ const row={...old,name,phone:String(values.phone||'').trim(),address:String(values.address||'').trim(),notes:String(values.notes||'').trim()};await db.put('promoCustomers',row);return row;
+}
 export async function addPromoCustomer(name){
  const clean=String(name||'').trim();
  if(!clean)throw Error('Nama pelanggan wajib diisi');
@@ -235,6 +284,34 @@ async function ensurePromoDistributor(name){
  const old=(await listPromoDistributors()).find(x=>x.name.toLowerCase()===clean.toLowerCase());
  if(old)return old;
  return addSupplier(clean);
+}
+export const listProducts=()=>listPromoProducts();
+function validNonNegativeMoney(value,label){const n=Number(value);if(!Number.isSafeInteger(n)||n<0||n>100000000000)throw Error(label+' tidak valid');return n;}
+export async function addProduct(values){
+ const name=String(values.name||'').trim(),supplierId=String(values.supplierId||'');if(!name)throw Error('Nama produk wajib diisi');
+ const supplier=(await listSuppliers()).find(x=>x.id===supplierId);if(!supplier)throw Error('Pilih supplier produk');
+ const unit=String(values.unit||'pcs').trim();if(!unit||unit.length>30)throw Error('Satuan produk tidak valid');
+ const stock=Number(values.stock??0);if(!Number.isSafeInteger(stock)||stock<0)throw Error('Stok awal harus berupa bilangan bulat nol atau lebih');
+ const costPrice=validNonNegativeMoney(values.costPrice??0,'Harga modal'),sellPrice=validNonNegativeMoney(values.sellPrice??0,'Harga jual');
+ const product=await addPromoProduct(name,supplierId);const row={...product,sku:String(values.sku||'').trim(),unit,stock,costPrice,sellPrice,updatedAt:new Date().toISOString()};
+ const writes=[{store:'promoProducts',row}];if(stock>0)writes.push({store:'stockMovements',row:{id:id(),productId:row.id,type:'adjustment',quantity:stock,date:today(),note:'Stok awal',createdAt:new Date().toISOString()}});
+ await db.putManyAtomic(writes);return row;
+}
+export async function updateProduct(productId,values){
+ const old=(await listProducts()).find(x=>x.id===productId);if(!old)throw Error('Produk tidak ditemukan');
+ const name=String(values.name||'').trim();if(!name)throw Error('Nama produk wajib diisi');
+ const supplierId=String(values.supplierId||old.distributorId||''),supplier=(await listSuppliers()).find(x=>x.id===supplierId);if(!supplier)throw Error('Pilih supplier produk');
+ const duplicate=(await listProducts()).some(x=>x.id!==productId&&x.distributorId===supplierId&&String(x.name||'').trim().toLocaleLowerCase('id-ID')===name.toLocaleLowerCase('id-ID'));if(duplicate)throw Error('Produk sudah terdaftar pada supplier ini');
+ const unit=String(values.unit||old.unit||'pcs').trim();if(!unit||unit.length>30)throw Error('Satuan produk tidak valid');
+ const stock=Number(old.stock??0),costPrice=validNonNegativeMoney(values.costPrice??old.costPrice??0,'Harga modal'),sellPrice=validNonNegativeMoney(values.sellPrice??old.sellPrice??0,'Harga jual');
+ const row={...old,name,distributorId:supplierId,distributorName:supplier.name,sku:String(values.sku??old.sku??'').trim(),unit,costPrice,sellPrice,stock,updatedAt:new Date().toISOString()};await db.put('promoProducts',row);return row;
+}
+export async function adjustProductStock(productId,quantityDelta,note='Penyesuaian stok'){
+ const delta=Number(quantityDelta);if(!Number.isSafeInteger(delta)||delta===0)throw Error('Perubahan stok harus bilangan bulat bukan nol');
+ const product=(await listProducts()).find(x=>x.id===productId);if(!product)throw Error('Produk tidak ditemukan');
+ const next=Number(product.stock||0)+delta;if(next<0)throw Error('Stok tidak mencukupi');
+ const row={...product,stock:next,updatedAt:new Date().toISOString()};
+ await db.putManyAtomic([{store:'promoProducts',row},{store:'stockMovements',row:{id:id(),productId,type:'adjustment',quantity:delta,date:today(),note:String(note||'Penyesuaian stok').trim(),createdAt:new Date().toISOString()}}]);return row;
 }
 export async function addPromoProduct(name,distributorId){
  const clean=String(name||'').trim();
