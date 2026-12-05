@@ -355,7 +355,7 @@ const importedProduct = (await S.listPromoProducts()).find(x => x.name === 'Minu
 assert.equal(importedProduct.distributorId, importedDistributor.id);
 const sameTransfer = await transfer.importMasterCSV(transferCSV);
 assert.equal(sameTransfer.added, 0, 'Impor ulang tidak boleh menggandakan master');
-const semicolonImport = await transfer.importMasterCSV('type;name;distributor\\r\\nsupplier;Supplier Excel Lokal;');
+const semicolonImport = await transfer.importMasterCSV('type;name;distributor\r\nsupplier;Supplier Excel Lokal;');
 assert.equal(semicolonImport.suppliers, 1, 'CSV pemisah titik koma dari Excel harus didukung');
 const exportedMasterCSV = await transfer.exportMasterCSV();
 assert.ok(exportedMasterCSV.startsWith('\uFEFF"jenis","nama","distributor"'));
