@@ -466,6 +466,11 @@ function selectField(label, name, options) {
   return `<div class="field"><label>${label}</label><select name="${name}" required>${options}</select></div>`;
 }
 
+function promoGoodsRow(index) {
+  const unitOptions='<option value="">Satuan</option><option value="botol">Botol</option><option value="pack">Pack</option><option value="karton">Karton</option>';
+  return '<div data-goods-row="'+index+'" class="section" style="border:1px solid var(--line);border-radius:10px;padding:9px;margin:6px 0"><div class="formgrid">'+field('Nama barang','goods_name_'+index,'text',false,'placeholder="Contoh: Air mineral"')+field('Jumlah','goods_qty_'+index,'number',false,'min="1" step="1" placeholder="0"')+selectField('Satuan','goods_unit_'+index,unitOptions)+'</div></div>';
+}
+
 async function action(a) {
   const d = await data();
 
@@ -501,34 +506,26 @@ async function action(a) {
   }
   if (a === 'new-promo') {
     const customers=await S.listPromoCustomers(),distributors=await S.listPromoDistributors(),products=await S.listPromoProducts();
-    if(!distributors.length){toast('Tambahkan distributor terlebih dahulu');return;}
     const customerOptions=customers.map(x=>'<option value="'+esc(x.name)+'"></option>').join('');
-    const distributorOptions=distributors.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join('');
-    const firstDistributor=distributors[0].id;
-    const productOptions=products.map(x=>'<option value="'+x.id+'" data-distributor="'+x.distributorId+'">'+esc(x.name)+'</option>').join('');
-    const unitOptions='<option value="">Pilih satuan</option><option value="botol">Botol</option><option value="pack">Pack</option><option value="karton">Karton</option>';
-    const itemRows=Array.from({length:5},(_,i)=>'<div class="section" style="border:1px solid var(--line);border-radius:10px;padding:10px"><b>Barang '+(i+1)+'</b><div class="formgrid">'+field('Nama barang','goods_name_'+i,'text',false,'placeholder="Contoh: Aquviva"')+field('Jumlah','goods_qty_'+i,'number',false,'min="1" step="1" placeholder="0"')+selectField('Satuan','goods_unit_'+i,unitOptions)+'</div></div>').join('');
-    const formHtml='<div class="formgrid"><div class="field"><label>Nama toko / pelanggan</label><input name="shop" list="promoCustomersList" required autocomplete="off"><datalist id="promoCustomersList">'+customerOptions+'</datalist></div>'+selectField('Distributor','distributorId',distributorOptions)+'<div class="field full"><label>Produk</label><select name="productId" id="promoProductSelect" required>'+products.filter(x=>x.distributorId===firstDistributor).map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join('')+'</select></div>'+field('Tanggal diterima','collectionDate','date',true,'value="'+today()+'"')+field('Nominal hadiah uang (Rp)','cashAmount','number',false,'min="0" step="1" value="0"')+'<div class="field full"><label>Hadiah barang</label><small class="muted">Isi nama barang, jumlah, lalu pilih satuan Botol, Pack, atau Karton.</small></div>'+itemRows+'<div class="field full"><label>Catatan</label><textarea name="notes" rows="2"></textarea></div></div>';
+    const distributorOptions=distributors.map(x=>'<option value="'+esc(x.name)+'"></option>').join('');
+    const productOptions=products.map(x=>'<option value="'+esc(x.name)+'"></option>').join('');
+    const goodsRow=promoGoodsRow(0);
+    const formHtml='<div class="formgrid"><div class="field"><label>Nama toko / pelanggan</label><input name="shop" list="promoCustomersList" required autocomplete="off"><datalist id="promoCustomersList">'+customerOptions+'</datalist></div><div class="field"><label>Distributor</label><input name="distributor" list="promoDistributorsList" required autocomplete="off" placeholder="Pilih atau ketik distributor baru"><datalist id="promoDistributorsList">'+distributorOptions+'</datalist><small class="muted">Nama baru otomatis masuk database.</small></div><div class="field full"><label>Produk</label><input name="product" list="promoProductsList" required autocomplete="off" placeholder="Pilih atau ketik produk baru"><datalist id="promoProductsList">'+productOptions+'</datalist><small class="muted">Produk otomatis disimpan di bawah distributor yang dipilih.</small></div>'+field('Tanggal diterima','collectionDate','date',true,'value="'+today()+'"')+field('Nominal hadiah uang (Rp)','cashAmount','number',false,'min="0" step="1" value="0"')+'<div class="field full"><label>Hadiah barang</label><small class="muted">Isi hanya jika ada hadiah barang. Tambah baris bila diperlukan.</small></div><div class="field full" id="promoGoodsRows" data-next-index="1">'+goodsRow+'</div><div class="field full"><button class="btn light small" type="button" data-add-promo-goods>+ Tambah Barang</button></div><div class="field full"><label>Catatan</label><textarea name="notes" rows="2"></textarea></div></div>';
     modalForm('Catat hadiah promo pelanggan',formHtml,
       f => {
         const items=[];
-        for(let i=0;i<5;i++){
+        const goodsRows=[...$('#entryForm').querySelectorAll('[data-goods-row]')];
+        for(const row of goodsRows){
+          const i=row.dataset.goodsRow;
           const name=String(f.get('goods_name_'+i)||'').trim(),rawQty=String(f.get('goods_qty_'+i)||'').trim();
           if(!name&&!rawQty)continue;
           const quantity=Number(rawQty),unit=String(f.get('goods_unit_'+i)||'');
-          if(!name||!Number.isSafeInteger(quantity)||quantity<=0)throw new Error('Barang '+(i+1)+': isi nama dan jumlah dengan benar.');
-          if(!['botol','pack','karton'].includes(unit))throw new Error('Barang '+(i+1)+': pilih satuan Botol, Pack, atau Karton.');
+          if(!name||!Number.isSafeInteger(quantity)||quantity<=0)throw new Error('Barang '+(Number(i)+1)+': isi nama dan jumlah dengan benar.');
+          if(!['botol','pack','karton'].includes(unit))throw new Error('Barang '+(Number(i)+1)+': pilih satuan Botol, Pack, atau Karton.');
           items.push({name,quantity,unit});
         }
-        const product=products.find(x=>x.id===f.get('productId'));
-        return S.addPromoEntry({shop:f.get('shop'),product:product?.name,productId:f.get('productId'),distributorId:f.get('distributorId'),distributor:distributors.find(x=>x.id===f.get('distributorId'))?.name,collectionDate:f.get('collectionDate'),cashAmount:f.get('cashAmount')||0,items,notes:f.get('notes')});
+        return S.addPromoEntry({shop:f.get('shop'),product:f.get('product'),distributor:f.get('distributor'),collectionDate:f.get('collectionDate'),cashAmount:f.get('cashAmount')||0,items,notes:f.get('notes')});
       });
-    const distributorSelect=$('#modal select[name="distributorId"]'),productSelect=$('#modal select[name="productId"]');
-    if(distributorSelect&&productSelect)distributorSelect.addEventListener('change',()=>{
-      const selected=distributorSelect.value;
-      productSelect.innerHTML=products.filter(x=>x.distributorId===selected).map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join('');
-      if(!productSelect.options.length)toast('Belum ada produk untuk distributor ini. Tambahkan produk terlebih dahulu.');
-    });
   }
 
   if (a === 'new-supplier') {
@@ -660,6 +657,16 @@ document.addEventListener('click', async (e) => {
     }
     await render();
     toast(syncMessage);
+    return;
+  }
+  const addPromoGoodsEl=findAttrTarget(e,'data-add-promo-goods');
+  if(addPromoGoodsEl){
+    const wrap=$('#promoGoodsRows');
+    if(wrap){
+      const index=Number(wrap.dataset.nextIndex||1);
+      wrap.insertAdjacentHTML('beforeend',promoGoodsRow(index));
+      wrap.dataset.nextIndex=String(index+1);
+    }
     return;
   }
   const aEl = findAttrTarget(e, 'data-action');
