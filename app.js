@@ -396,11 +396,15 @@ async function render() {
 
     content = `<div class="welcome"><div><h1>Arus kas</h1><div class="muted">Catatan pemasukan dan pengeluaran</div></div><button class="btn gold" data-action="new-cashflow">+ Catat kas</button></div>${table(['Tanggal', 'Jenis', 'Kategori', 'Keterangan', 'Nominal'], rows, 'Belum ada catatan kas.')}`;
   } else if (page === 'reports') {
-    const inc = d.cashflows.filter((x) => x.type === 'income').reduce((a, x) => a + x.amount, 0);
-    const exp = d.cashflows.filter((x) => x.type === 'expense').reduce((a, x) => a + x.amount, 0);
+    const inc = d.cashflows.filter((x) => x.type === 'income').reduce((a, x) => a + Number(x.amount || 0), 0);
+    const exp = d.cashflows.filter((x) => x.type === 'expense').reduce((a, x) => a + Number(x.amount || 0), 0);
     const open = d.invoices.reduce((a, x) => a + Math.max(0, Number(x.total) - Number(x.paidAmount)), 0);
-
-    content = `<div class="welcome"><div><h1>Laporan</h1><div class="muted">Ringkasan berdasarkan transaksi yang dicatat</div></div></div><div class="grid">${stat('Total pemasukan', fmt(inc), 'Semua catatan pemasukan')}${stat('Total pengeluaran', fmt(exp), 'Termasuk pembayaran supplier')}${stat('Selisih kas', fmt(inc - exp), 'Pemasukan − pengeluaran')}${stat('Sisa tagihan supplier', fmt(open), 'Belum termasuk kewajiban yang belum dicatat')}</div><div class="section notice">Laporan ini berdasarkan data yang dimasukkan ke aplikasi. Pastikan seluruh transaksi sudah dicatat agar hasilnya akurat.</div>`;
+    const salesTotal=d.sales.reduce((n,x)=>n+Number(x.total||0),0);
+    const salesCost=d.sales.reduce((n,x)=>n+Number(x.costTotal||0),0);
+    const grossProfit=d.sales.reduce((n,x)=>n+Number(x.profit??(Number(x.total||0)-Number(x.costTotal||0))),0);
+    const customerReceivables=d.sales.reduce((n,x)=>n+Math.max(0,Number(x.balance??(Number(x.total||0)-Number(x.paidAmount||0)))),0);
+    const purchaseTotal=d.purchases.reduce((n,x)=>n+Number(x.total||0),0);
+    content = `<div class="welcome"><div><h1>Laporan Usaha</h1><div class="muted">Ringkasan kas, penjualan, margin kotor, pembelian, dan piutang</div></div><button class="btn light" data-action="print-page">Cetak / PDF</button></div><div class="section"><h2>Arus kas</h2><div class="grid">${stat('Kas masuk', fmt(inc), 'Uang yang benar-benar diterima')}${stat('Kas keluar', fmt(exp), 'Pengeluaran yang dicatat')}${stat('Selisih kas', fmt(inc - exp), 'Kas masuk − kas keluar')}${stat('Utang supplier', fmt(open), 'Sisa seluruh tagihan supplier')}</div></div><div class="section"><h2>Perdagangan</h2><div class="grid">${stat('Nilai penjualan',fmt(salesTotal),'Total nota penjualan')}${stat('Harga pokok penjualan',fmt(salesCost),'Berdasarkan harga modal saat transaksi')}${stat('Laba kotor',fmt(grossProfit),'Penjualan − harga pokok; belum dikurangi biaya operasional')}${stat('Piutang pelanggan',fmt(customerReceivables),'Sisa pembayaran dari pelanggan')}${stat('Total pembelian',fmt(purchaseTotal),'Akumulasi pembelian tercatat')}</div></div><div class="section notice">Laba kotor bukan laba bersih. Laporan ini belum mengurangi seluruh biaya operasional, pajak, retur, atau penyesuaian yang belum dicatat. Angka mengikuti transaksi yang tersimpan di perangkat ini.</div>`;
   } else if (page === 'settings') {
     const cfg = d.reminderCfg;
     content = `<div class="welcome"><div><h1>Pengaturan & Backup</h1><div class="muted">Kelola identitas usaha, penerima WhatsApp, server pengingat, dan backup</div></div></div>
