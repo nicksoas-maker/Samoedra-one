@@ -63,10 +63,10 @@ export async function init(){
 }
 export const listSuppliers=()=>db.all('suppliers');export const listInvoices=()=>db.all('invoices');export const listPayments=()=>db.all('invoicePayments');export const listCashflows=()=>db.all('cashflows');
 export async function addSupplier(name,phone='',notes=''){
- name=String(name||'').trim();if(!name)throw Error('Nama distributor / supplier wajib diisi');
+ name=String(name||'').trim();if(!name)throw Error('Nama supplier wajib diisi');
  if(name.length>120)throw Error('Nama maksimal 120 karakter');
  const old=(await listSuppliers()).find(s=>String(s.name||'').trim().toLocaleLowerCase('id-ID')===name.toLocaleLowerCase('id-ID'));
- if(old)throw Error('Distributor / supplier sudah terdaftar');
+ if(old)throw Error('Supplier sudah terdaftar');
  const row={id:id(),name,phone:String(phone||'').trim(),notes:String(notes||'').trim(),createdAt:new Date().toISOString()};
  await db.put('suppliers',row);return row;
 }
@@ -349,7 +349,7 @@ export async function addPromoProduct(name,distributorId){
  const clean=String(name||'').trim();
  if(!clean)throw Error('Nama produk wajib diisi');
  const distributor=(await listPromoDistributors()).find(x=>x.id===distributorId);
- if(!distributor)throw Error('Pilih distributor produk');
+ if(!distributor)throw Error('Pilih supplier produk');
  const old=(await listPromoProducts()).find(x=>x.distributorId===distributorId&&x.name.toLowerCase()===clean.toLowerCase());
  if(old)throw Error('Produk sudah terdaftar pada distributor ini');
  const row={id:id(),name:clean,distributorId,distributorName:distributor.name,createdAt:new Date().toISOString()};
@@ -396,7 +396,7 @@ export async function addPromoEntry(v){
  let distributor=String(v.distributor||'').trim(),distributorId=String(v.distributorId||'');
  if(!shop||!brand)throw Error('Nama toko dan produk wajib diisi');
  let distributorRow=distributorId?(await listPromoDistributors()).find(x=>x.id===distributorId):null;
- if(distributorId&&!distributorRow)throw Error('Distributor tidak ditemukan');
+ if(distributorId&&!distributorRow)throw Error('Supplier tidak ditemukan');
  if(distributorRow)distributor=distributorRow.name;
  if(distributor&&!distributorRow)distributorRow=await ensurePromoDistributor(distributor);
  let productRow=v.productId?(await listPromoProducts()).find(x=>x.id===v.productId):null;
