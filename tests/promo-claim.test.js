@@ -334,4 +334,30 @@ const corruptFallbackDb = await import('../storage-idb.js?corrupt-fallback-test'
 await assert.rejects(corruptFallbackDb.all('meta'), /Data lokal meta rusak/);
 localStorage.removeItem(corruptFallbackKey);
 
+// Impor/ekspor master data CSV yang kompatibel dengan Excel.
+const transfer = await import('../master-transfer.js');
+const transferCSV = [
+  'jenis,nama,distributor',
+  'supplier,"Supplier Impor, Baru",',
+  'pelanggan,"Toko ""Sinar"" Baru",',
+  'distributor,"Distributor Impor",',
+  'produk,"Minuman, Rasa ""Madu""","Distributor Impor"'
+].join('\\r\\n');
+const transferResult = await transfer.importMasterCSV(transferCSV);
+assert.equal(transferResult.suppliers, 1);
+assert.equal(transferResult.customers, 1);
+assert.equal(transferResult.distributors, 1);
+assert.equal(transferResult.products, 1);
+const importedSupplier = (await S.listSuppliers()).find(x => x.name === 'Supplier Impor, Baru');
+assert.ok(importedSupplier);
+const importedDistributor = (await S.listPromoDistributors()).find(x => x.name === 'Distributor Impor');
+const importedProduct = (await S.listPromoProducts()).find(x => x.name === 'Minuman, Rasa "Madu"');
+assert.equal(importedProduct.distributorId, importedDistributor.id);
+const sameTransfer = await transfer.importMasterCSV(transferCSV);
+assert.equal(sameTransfer.added, 0, 'Impor ulang tidak boleh menggandakan master');
+const exportedMasterCSV = await transfer.exportMasterCSV();
+assert.ok(exportedMasterCSV.startsWith('\\uFEFF"jenis","nama","distributor"'));
+await assert.rejects(transfer.importMasterCSV('jenis,nama,distributor\\r\\nproduk,Produk Tanpa Distributor,Tidak Ada'), /belum terdaftar/);
+assert.ok((await S.listProducts?.() || []).length >= 0);
+
 console.log('Promo Claim data tests: PASS');
