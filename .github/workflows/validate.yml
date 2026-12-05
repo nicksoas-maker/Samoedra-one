@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, "feature/v2.6-multi-whatsapp", "feature/promo-claim-v1", "feature/v2.8-promo-business-flow", "fix/v2.8-unit-remaining-check"]
+    branches: [main, "feature/v2.6-multi-whatsapp", "feature/promo-claim-v1", "feature/v2.8-promo-business-flow", "fix/v2.8-unit-remaining-check", "feature/ocean-blue-mobile-foundation"]
 
 jobs:
   javascript-and-worker-build:
@@ -27,5 +27,7 @@ jobs:
           done
       - name: Test Promo Claim data integrity
         run: node --experimental-default-type=module tests/promo-claim.test.js
+      - name: Test print and mobile UI wiring
+        run: node --experimental-default-type=module tests/ui-print.test.js
       - name: Validate Cloudflare Worker bundle without deploying
         run: npx --yes wrangler@4 deploy --dry-run --outdir /tmp/samoedra-one-worker-build
