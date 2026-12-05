@@ -81,9 +81,9 @@ async function addPaymentUnlocked(invoiceId,amount,date=today(),note=''){
  if(!database){
   const inv=(await listInvoices()).find(x=>x.id===invoiceId);
   if(!inv)throw Error('Faktur tidak ditemukan');
-  if(n>inv.total-Number(inv.returnedAmount||0)-inv.paidAmount)throw Error('Pembayaran melebihi sisa tagihan setelah retur');
+  if(n>inv.total-Number(inv.returnedAmount||0)-inv.paidAmount-Number(inv.creditApplied||0))throw Error('Pembayaran melebihi sisa tagihan setelah retur');
   c.description=`Pembayaran ${inv.invoiceNumber}`;
-  const next={...inv,paidAmount:inv.paidAmount+n,status:inv.paidAmount+n>=inv.total-Number(inv.returnedAmount||0)?'paid':'partial'};
+  const next={...inv,paidAmount:inv.paidAmount+n,status:inv.paidAmount+n+Number(inv.creditApplied||0)>=inv.total-Number(inv.returnedAmount||0)?'paid':'partial'};
   await db.putManyAtomic([{store:'invoices',row:next},{store:'invoicePayments',row:p},{store:'cashflows',row:c}]);
   return p;
  }
@@ -97,7 +97,7 @@ async function addPaymentUnlocked(invoiceId,amount,date=today(),note=''){
     if(n>inv.total-Number(inv.returnedAmount||0)-inv.paidAmount){try{tx.abort();}catch(_){}reject(Error('Pembayaran melebihi sisa tagihan setelah retur'));return;}
     c.description=`Pembayaran ${inv.invoiceNumber}`;
     const paid=inv.paidAmount+n;
-    tx.objectStore('invoices').put({...inv,paidAmount:paid,status:paid>=inv.total-Number(inv.returnedAmount||0)?'paid':'partial'});
+    tx.objectStore('invoices').put({...inv,paidAmount:paid,status:paid+Number(inv.creditApplied||0)>=inv.total-Number(inv.returnedAmount||0)?'paid':'partial'});
     tx.objectStore('invoicePayments').put(p);
     tx.objectStore('cashflows').put(c);
    };
@@ -207,15 +207,49 @@ async function createPurchaseReturnUnlocked(values){
  const oldReturned=Number(purchase.returnedAmount||0),newReturned=oldReturned+returnTotal;
  const invoiceReturned=Number(invoice.returnedAmount||0)+returnTotal;
  if(invoiceReturned>Number(invoice.total))throw Error('Nilai retur melebihi nilai faktur supplier');
- const supplierCredit=Math.max(0,Number(invoice.paidAmount||0)-(Number(invoice.total)-invoiceReturned));
+ const grossCredit=Math.max(0,Number(invoice.paidAmount||0)-(Number(invoice.total)-invoiceReturned));
+ const oldGrossCredit=Math.max(0,Number(invoice.paidAmount||0)-(Number(invoice.total)-Number(invoice.returnedAmount||0)));
+ const supplierCreditAdded=Math.max(0,grossCredit-oldGrossCredit);
+ const supplierCredit=Math.max(0,Number(invoice.supplierCredit||0)+supplierCreditAdded);
  const nextPurchase={...purchase,returnedAmount:newReturned,updatedAt:new Date().toISOString()};
- const nextInvoice={...invoice,returnedAmount:invoiceReturned,supplierCredit, status:Number(invoice.paidAmount||0)>=Number(invoice.total)-invoiceReturned?'paid':Number(invoice.paidAmount||0)>0?'partial':'unpaid',updatedAt:new Date().toISOString()};
+ const nextInvoice={...invoice,returnedAmount:invoiceReturned,supplierCredit, status:Number(invoice.paidAmount||0)+Number(invoice.creditApplied||0)>=Number(invoice.total)-invoiceReturned?'paid':Number(invoice.paidAmount||0)>0||Number(invoice.creditApplied||0)>0?'partial':'unpaid',updatedAt:new Date().toISOString()};
  const returnId=id(),returnNumber='RB-'+date.replace(/-/g,'')+'-'+returnId.slice(0,6).toUpperCase();
- const ret={id:returnId,returnNumber,purchaseId:purchase.id,purchaseNumber:purchase.purchaseNumber,supplierId:purchase.supplierId,supplierName:purchase.supplierName,invoiceId:invoice.id,date,total:returnTotal,notes:String(values.notes||'').trim(),supplierCredit,createdAt:new Date().toISOString()};
+ const ret={id:returnId,returnNumber,purchaseId:purchase.id,purchaseNumber:purchase.purchaseNumber,supplierId:purchase.supplierId,supplierName:purchase.supplierName,invoiceId:invoice.id,date,total:returnTotal,notes:String(values.notes||'').trim(),supplierCredit:grossCredit,supplierCreditAdded,createdAt:new Date().toISOString()};
  await db.putManyAtomic([{store:'purchases',row:nextPurchase},{store:'invoices',row:nextInvoice},{store:'purchaseReturns',row:ret},...requested.map(row=>({store:'purchaseReturnItems',row:{...row,returnId}})),...stockWrites,...movementWrites]);
  return {return:ret,purchase:nextPurchase,invoice:nextInvoice,items:requested};
 }
 export function createPurchaseReturn(values){return withSaleMutationLock(()=>createPurchaseReturnUnlocked(values));}
+export const listSupplierCreditApplications=()=>db.all('supplierCreditApplications');
+async function applySupplierCreditUnlocked(values){
+ const target=(await listInvoices()).find(x=>x.id===values.invoiceId);if(!target)throw Error('Faktur tujuan tidak ditemukan');
+ const date=values.date||today();if(!validIsoDate(date))throw Error('Tanggal penggunaan kredit tidak valid');
+ const amount=Number(values.amount);if(!Number.isSafeInteger(amount)||amount<=0)throw Error('Nominal kredit tidak valid');
+ const [returns,applications,invoices]=await Promise.all([listPurchaseReturns(),listSupplierCreditApplications(),listInvoices()]);
+ const open=Number(target.total)-Number(target.returnedAmount||0)-Number(target.paidAmount||0)-Number(target.creditApplied||0);
+ if(amount>open)throw Error('Penggunaan kredit melebihi sisa tagihan tujuan');
+ const credits=returns.filter(r=>r.supplierId===target.supplierId).sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.createdAt).localeCompare(String(b.createdAt)));
+ const allocations=[];let remaining=amount;
+ for(const ret of credits){
+  const used=applications.filter(x=>x.purchaseReturnId===ret.id).reduce((n,x)=>n+Number(x.amount||0),0);
+  const available=Math.max(0,Number(ret.supplierCreditAdded??ret.supplierCredit??0)-used);
+  const take=Math.min(available,remaining);if(take>0){allocations.push({ret,amount:take});remaining-=take;}if(remaining===0)break;
+ }
+ if(remaining>0)throw Error('Saldo kredit supplier tidak mencukupi');
+ const writes=[],sourceUpdates=new Map();
+ for(const allocation of allocations){
+  const source=invoices.find(x=>x.id===allocation.ret.invoiceId);if(!source)throw Error('Faktur asal kredit supplier tidak ditemukan');
+  const current=sourceUpdates.get(source.id)||{...source};
+  current.supplierCredit=Math.max(0,Number(current.supplierCredit||0)-allocation.amount);
+  sourceUpdates.set(source.id,current);
+  writes.push({store:'supplierCreditApplications',row:{id:id(),purchaseReturnId:allocation.ret.id,targetInvoiceId:target.id,supplierId:target.supplierId,amount:allocation.amount,date,note:String(values.note||'').trim(),createdAt:new Date().toISOString()}});
+ }
+ const nextTarget={...target,creditApplied:Number(target.creditApplied||0)+amount,status:Number(target.paidAmount||0)+Number(target.creditApplied||0)+amount>=Number(target.total)-Number(target.returnedAmount||0)?'paid':'partial',updatedAt:new Date().toISOString()};
+ writes.push({store:'invoices',row:nextTarget});
+ for(const row of sourceUpdates.values())writes.push({store:'invoices',row});
+ await db.putManyAtomic(writes);
+ return {invoice:nextTarget,applications:writes.filter(x=>x.store==='supplierCreditApplications').map(x=>x.row)};
+}
+export function applySupplierCredit(values){return withPaymentMutationLock(()=>applySupplierCreditUnlocked(values));}
 export const listSales=()=>db.all('sales');
 export const listSaleItems=()=>db.all('saleItems');
 export const listSalePayments=()=>db.all('salePayments');
