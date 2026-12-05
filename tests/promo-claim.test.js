@@ -302,7 +302,7 @@ assert.throws(() => validateBackupPayload(unsafeIdBackup), /ID promoEntries tida
 
 const backup = await exportBackupPayload();
 assert.ok(validateBackupPayload(backup).promoDistributors.some(x => x.id === sharedCreated.id), 'Backup harus membawa master distributor/supplier gabungan');
-assert.equal(backup.schemaVersion, 6);
+assert.equal(backup.schemaVersion, 7);
 assert.equal(validateBackupPayload(backup).promoEntries.length, (await S.listPromoEntries()).length);
 assert.ok(validateBackupPayload(backup).promoDistributors.length >= 2);
 assert.ok(validateBackupPayload(backup).promoProducts.length >= 2);
