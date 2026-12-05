@@ -12,6 +12,7 @@ on:
       - 'store.js'
       - 'storage-idb.js'
       - 'backup-engine.js'
+      - 'master-transfer.js'
       - 'sw.js'
       - 'wrangler.toml'
       - 'manifest.webmanifest'
