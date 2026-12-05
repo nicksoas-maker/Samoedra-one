@@ -470,6 +470,8 @@ const salesBackup=await exportBackupPayload();
 assert.equal(salesBackup.schemaVersion,7);
 assert.ok(validateBackupPayload(salesBackup).sales.some(x=>x.id===sale.id),'Backup harus menyimpan transaksi penjualan');
 assert.ok(validateBackupPayload(salesBackup).salesReturns.some(x=>x.id===salesReturn.return.id),'Backup harus menyimpan retur penjualan');
+const brokenReturnQty=structuredClone(salesBackup);brokenReturnQty.data.salesReturnItems[0].quantity=99;
+assert.throws(()=>validateBackupPayload(brokenReturnQty),/Rincian retur penjualan|Jumlah retur melebihi/,'Backup harus menolak jumlah retur yang tidak cocok dengan nota');
 const duplicateReturnItem=(await S.listSaleItems()).find(x=>x.saleId===sale.id);
 await assert.rejects(S.createSalesReturn({saleId:sale.id,date:'2026-12-05',items:[{saleItemId:duplicateReturnItem.id,quantity:1},{saleItemId:duplicateReturnItem.id,quantity:1}]}),/Jumlah retur melebihi/,'Baris retur ganda tidak boleh melampaui jumlah nota');
 const legacyV6=structuredClone(salesBackup);legacyV6.schemaVersion=6;legacyV6.version=6;delete legacyV6.data.salesReturns;delete legacyV6.data.salesReturnItems;const legacySale=legacyV6.data.sales.find(x=>x.id===sale.id);delete legacySale.returnedAmount;delete legacySale.refundedAmount;delete legacySale.returnedCostTotal;legacySale.balance=legacySale.total-legacySale.paidAmount;legacySale.profit=legacySale.total-legacySale.costTotal;
