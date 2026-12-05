@@ -83,7 +83,7 @@ async function addPaymentUnlocked(invoiceId,amount,date=today(),note=''){
   if(!inv)throw Error('Faktur tidak ditemukan');
   if(n>inv.total-Number(inv.returnedAmount||0)-inv.paidAmount)throw Error('Pembayaran melebihi sisa tagihan setelah retur');
   c.description=`Pembayaran ${inv.invoiceNumber}`;
-  const next={...inv,paidAmount:inv.paidAmount+n,status:inv.paidAmount+n>=inv.total?'paid':'partial'};
+  const next={...inv,paidAmount:inv.paidAmount+n,status:inv.paidAmount+n>=inv.total-Number(inv.returnedAmount||0)?'paid':'partial'};
   await db.putManyAtomic([{store:'invoices',row:next},{store:'invoicePayments',row:p},{store:'cashflows',row:c}]);
   return p;
  }
@@ -97,7 +97,7 @@ async function addPaymentUnlocked(invoiceId,amount,date=today(),note=''){
     if(n>inv.total-Number(inv.returnedAmount||0)-inv.paidAmount){try{tx.abort();}catch(_){}reject(Error('Pembayaran melebihi sisa tagihan setelah retur'));return;}
     c.description=`Pembayaran ${inv.invoiceNumber}`;
     const paid=inv.paidAmount+n;
-    tx.objectStore('invoices').put({...inv,paidAmount:paid,status:paid>=inv.total?'paid':'partial'});
+    tx.objectStore('invoices').put({...inv,paidAmount:paid,status:paid>=inv.total-Number(inv.returnedAmount||0)?'paid':'partial'});
     tx.objectStore('invoicePayments').put(p);
     tx.objectStore('cashflows').put(c);
    };
@@ -193,7 +193,7 @@ async function createPurchaseReturnUnlocked(values){
   const item=original.find(x=>x.id===raw.purchaseItemId);if(!item)throw Error('Barang retur tidak cocok dengan transaksi pembelian');
   const returned=already.filter(x=>x.purchaseItemId===item.id).reduce((n,x)=>n+Number(x.quantity||0),0),prior=requestedByItem.get(item.id)||0,quantity=Number(raw.quantity);
   if(!Number.isSafeInteger(quantity)||quantity<=0||quantity+prior>Number(item.quantity)-returned)throw Error('Jumlah retur melebihi sisa barang yang dibeli');
-  const lineTotal=quantity*Number(item.unitCost||0);if(!Number.isSafeInteger(lineTotal)||lineTotal<=0)throw Error('Nilai retur tidak valid');
+  const lineTotal=quantity*Number(item.unitCost||0);if(!Number.isSafeInteger(lineTotal)||lineTotal<0)throw Error('Nilai retur tidak valid');
   requestedByItem.set(item.id,prior+quantity);returnTotal+=lineTotal;
   requested.push({id:id(),purchaseItemId:item.id,productId:item.productId,productName:item.productName,quantity,unit:item.unit||'pcs',unitCost:item.unitCost,lineTotal});
   const product=products.find(p=>p.id===item.productId);if(!product)throw Error('Produk retur tidak ditemukan di master produk');
@@ -202,7 +202,7 @@ async function createPurchaseReturnUnlocked(values){
   if(existing)existing.row.stock-=quantity;else stockWrites.push({store:'promoProducts',row:{...product,stock:next,updatedAt:new Date().toISOString()}});
   movementWrites.push({store:'stockMovements',row:{id:id(),productId:item.productId,type:'purchase_return',quantity:-quantity,date,note:'Retur pembelian '+purchase.purchaseNumber,referenceId:purchase.id,createdAt:new Date().toISOString()}});
  }
- if(!Number.isSafeInteger(returnTotal)||returnTotal<=0||returnTotal>Number(purchase.total)-Number(purchase.returnedAmount||0))throw Error('Nilai retur melebihi sisa nilai pembelian');
+ if(!Number.isSafeInteger(returnTotal)||returnTotal<0||returnTotal>Number(purchase.total)-Number(purchase.returnedAmount||0))throw Error('Nilai retur melebihi sisa nilai pembelian');
  const invoice=invoices.find(x=>x.id===purchase.invoiceId);if(!invoice)throw Error('Tagihan supplier dari pembelian tidak ditemukan');
  const oldReturned=Number(purchase.returnedAmount||0),newReturned=oldReturned+returnTotal;
  const invoiceReturned=Number(invoice.returnedAmount||0)+returnTotal;
