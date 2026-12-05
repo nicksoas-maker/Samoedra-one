@@ -120,7 +120,11 @@ export function addPayment(invoiceId,amount,date=today(),note=''){
  return withPaymentMutationLock(()=>addPaymentUnlocked(invoiceId,amount,date,note));
 }
 export async function addCashflow(type,category,description,amount,date){const n=Number(amount);if(!Number.isSafeInteger(n)||n<=0)throw Error('Nominal tidak valid');const row={id:id(),type,category,description,amount:n,date,referenceType:'manual',referenceId:null};await db.put('cashflows',row);return row;}
-export async function removeSupplier(sid){if((await listInvoices()).some(i=>i.supplierId===sid))throw Error('Supplier memiliki faktur dan tidak dapat dihapus');await db.remove('suppliers',sid);}
+export async function removeSupplier(sid){
+ if((await listInvoices()).some(i=>i.supplierId===sid))throw Error('Distributor / supplier memiliki faktur dan tidak dapat dihapus');
+ if((await listPromoProducts()).some(p=>p.distributorId===sid)||(await listPromoEntries()).some(e=>e.distributorId===sid))throw Error('Distributor / supplier masih terhubung dengan produk atau riwayat Promo Claim dan tidak dapat dihapus');
+ await db.remove('suppliers',sid);
+}
 export async function removeInvoice(iid){if((await listPayments()).some(p=>p.invoiceId===iid))throw Error('Faktur memiliki riwayat pembayaran, termasuk yang dibatalkan, sehingga tidak dapat dihapus agar jejak transaksi tetap utuh');await db.remove('invoices',iid);}
 export async function profile(){return (await db.all('meta')).find(x=>x.key==='businessName')?.value||'BERKAH SAMOEDRA ALAM';}
 export async function saveProfile(name){if(!name.trim())throw Error('Nama usaha wajib diisi');await db.put('meta',{id:'profile',key:'businessName',value:name.trim()});}
