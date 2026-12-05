@@ -23,6 +23,19 @@ const sri = await S.addPromoEntry({
   collectionDate: '2026-12-01', cashAmount: 35000,
   items: [{ name: 'Botol Aquviva 700ml', quantity: 7 }]
 });
+const masterCheck = await S.addPromoEntry({
+  shop: 'Toko Database Uji', brand: 'Mayora Uji', distributor: 'Distributor Uji',
+  collectionDate: '2026-12-02', cashAmount: 5000,
+  items: [{ name: 'Aquviva', quantity: 7, unit: 'botol' }]
+});
+assert.equal(masterCheck.items[0].unit, 'botol');
+assert.equal(S.promoCustomerStatus(masterCheck), 'Belum Tukar');
+assert.ok((await S.listPromoCustomers()).some(x => x.name === 'Toko Database Uji'));
+assert.ok((await S.listPromoBrands()).some(x => x.name === 'Mayora Uji'));
+await S.setPromoCustomerStatus(masterCheck.id, 'Sudah Tukar');
+assert.equal(S.promoCustomerStatus((await S.listPromoEntries()).find(x => x.id === masterCheck.id)), 'Sudah Tukar');
+assert.equal(S.promoEntryStatus((await S.listPromoEntries()).find(x => x.id === masterCheck.id)), 'Belum ditukar');
+
 const maju = await S.addPromoEntry({
   shop: 'Toko Maju', brand: 'Le Minerale', distributor: 'Distributor A',
   collectionDate: '2026-12-02', cashAmount: 10000,
