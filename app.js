@@ -1048,7 +1048,7 @@ document.addEventListener('change', async (e) => {
   if (e.target.id === 'masterImportFile' && e.target.files[0]) {
     try {
       const file = e.target.files[0];
-      if (!/\\.csv$/i.test(file.name)) throw new Error('Pilih file CSV hasil ekspor Excel.');
+      if (!/\.csv$/i.test(file.name)) throw new Error('Pilih file CSV hasil ekspor Excel.');
       const result = await importMasterCSV(await file.text());
       toast(`Impor selesai: ${result.added} data baru, ${result.skipped} duplikat dilewati.`);
       await render();
