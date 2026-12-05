@@ -496,11 +496,12 @@ assert.equal(purchaseResult.purchase.total,12500);
 assert.equal(purchaseResult.invoice.total,12500);
 assert.equal(purchaseResult.invoice.status,'unpaid');
 const purchaseLine=(await S.listPurchaseItems()).find(x=>x.purchaseId===purchaseResult.purchase.id);
-assert.equal((await S.listProducts()).find(x=>x.id===salesProduct.id).stock,13);
 await S.adjustStock({productId:salesProduct.id,quantity:-12,date:'2026-12-05',note:'Uji stok minimum retur ganda'});
 await assert.rejects(S.createPurchaseReturn({purchaseId:purchaseResult.purchase.id,date:'2026-12-05',items:[{purchaseItemId:purchaseLine.id,quantity:1},{purchaseItemId:purchaseLine.id,quantity:1}]}),/Stok tidak cukup/);
 assert.equal((await S.listProducts()).find(x=>x.id===salesProduct.id).stock,1,'Retur multi-baris tidak boleh membuat stok negatif');
 await S.adjustStock({productId:salesProduct.id,quantity:12,date:'2026-12-05',note:'Pulihkan stok setelah uji'});
+
+assert.equal((await S.listProducts()).find(x=>x.id===salesProduct.id).stock,13);
 
 assert.equal((await S.listProducts()).find(x=>x.id===salesProduct.id).costPrice,2808);
 assert.ok((await S.listStockMovements()).some(x=>x.productId===salesProduct.id&&x.type==='purchase'&&x.quantity===5));
