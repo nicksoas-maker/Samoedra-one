@@ -458,4 +458,18 @@ await assert.rejects(S.addSalePayment(sale.id,1,'2026-12-05','kelebihan'),/meleb
 const salesBackup=await exportBackupPayload();
 assert.equal(salesBackup.schemaVersion,5);
 assert.ok(validateBackupPayload(salesBackup).sales.some(x=>x.id===sale.id),'Backup harus menyimpan transaksi penjualan');
+const purchaseResult=await S.createPurchase({supplierId:savedDistributor.id,date:'2026-12-05',dueDate:'2026-12-12',invoiceNumber:'FAKTUR-PEMBELIAN-UJI',items:[{productId:salesProduct.id,quantity:5,unitCost:2500}]});
+assert.equal(purchaseResult.purchase.total,12500);
+assert.equal(purchaseResult.invoice.total,12500);
+assert.equal(purchaseResult.invoice.status,'unpaid');
+assert.equal((await S.listProducts()).find(x=>x.id===salesProduct.id).stock,13);
+assert.equal((await S.listProducts()).find(x=>x.id===salesProduct.id).costPrice,2808);
+assert.ok((await S.listStockMovements()).some(x=>x.productId===salesProduct.id&&x.type==='purchase'&&x.quantity===5));
+assert.ok((await S.listPurchaseItems()).some(x=>x.purchaseId===purchaseResult.purchase.id));
+assert.ok((await S.listInvoices()).some(x=>x.id===purchaseResult.invoice.id&&x.purchaseId===purchaseResult.purchase.id));
+await assert.rejects(S.createPurchase({supplierId:savedDistributor.id,date:'2026-12-05',dueDate:'2026-12-04',items:[{productId:salesProduct.id,quantity:1,unitCost:1}]}),/jatuh tempo tidak valid/);
+await assert.rejects(S.createPurchase({supplierId:savedDistributor.id,date:'2026-12-05',dueDate:'2026-12-05',items:[{productId:salesProduct.id,quantity:1,unitCost:1},{productId:'produk-bukan-supplier',quantity:1,unitCost:1}]}),/Produk tidak terdaftar/);
+const purchaseBackup=await exportBackupPayload();
+assert.equal(purchaseBackup.schemaVersion,6);
+assert.ok(validateBackupPayload(purchaseBackup).purchases.some(x=>x.id===purchaseResult.purchase.id),'Backup harus menyimpan pembelian');
 console.log('Promo Claim data tests: PASS');
