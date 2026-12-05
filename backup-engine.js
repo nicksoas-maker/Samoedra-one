@@ -48,7 +48,7 @@ for(const p of d.promoProducts){
  if(p.sellPrice!==undefined&&(!Number.isSafeInteger(p.sellPrice)||p.sellPrice<0))throw Error('Harga jual produk pada backup tidak valid');
 }
 for(const s of d.sales){
- if(typeof s.saleNumber!=='string'||!s.saleNumber.trim()||!ids.promoCustomers.has(s.customerId)||!Number.isSafeInteger(s.total)||s.total<=0||!Number.isSafeInteger(s.paidAmount)||s.paidAmount<0||s.paidAmount>s.total||typeof s.date!=='string'||!/^\\d{4}-\\d{2}-\\d{2}$/.test(s.date))throw Error('Data penjualan pada backup tidak valid');
+ if(typeof s.saleNumber!=='string'||!s.saleNumber.trim()||!ids.promoCustomers.has(s.customerId)||!Number.isSafeInteger(s.total)||s.total<=0||!Number.isSafeInteger(s.paidAmount)||s.paidAmount<0||s.paidAmount>s.total||typeof s.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(s.date))throw Error('Data penjualan pada backup tidak valid');
 }
 for(const i of d.saleItems){
  if(!ids.sales.has(i.saleId)||!ids.promoProducts.has(i.productId)||!Number.isSafeInteger(i.quantity)||i.quantity<=0||!Number.isSafeInteger(i.unitPrice)||i.unitPrice<0||!Number.isSafeInteger(i.lineTotal)||i.lineTotal<0)throw Error('Rincian penjualan pada backup tidak valid');
