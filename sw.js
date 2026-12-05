@@ -1,4 +1,4 @@
-const CACHE = 'samoedra-one-flat-v22';
+const CACHE = 'samoedra-one-flat-v23';
 const SHELL = [
   './',
   './index.html',
@@ -6,7 +6,8 @@ const SHELL = [
   './app.js',
   './store.js',
   './storage-idb.js',
-  './backup-engine.js'
+  './backup-engine.js',
+  './master-transfer.js'
 ];
 const OPTIONAL_SHELL = [
   './manifest.webmanifest',
