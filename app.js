@@ -797,9 +797,6 @@ document.addEventListener('input', (e) => {
     for (const option of [...list.options]) {
       option.disabled = Boolean(selected) && String(option.dataset.distributor || '').toLocaleLowerCase('id-ID') !== selected;
     }
-    // Rebuild the datalist so browsers that ignore the disabled attribute still show only matching products.
-    const options = [...list.options].filter(option => !selected || String(option.dataset.distributor || '').toLocaleLowerCase('id-ID') === selected);
-    list.replaceChildren(...options);
   }
 });
 
