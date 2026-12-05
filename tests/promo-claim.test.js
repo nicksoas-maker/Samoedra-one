@@ -24,7 +24,6 @@ assert.equal((await S.listPromoProducts()).find(x => x.id === 'legacy-pucuk-id')
 assert.equal((await S.listPromoEntries()).find(x => x.id === 'legacy-entry-id').distributorId,migratedMayora.id,'Riwayat promo lama harus diarahkan ke master gabungan');
 const sharedCreated = await S.addSupplier('Wings Bersama');
 assert.equal((await S.listPromoDistributors()).find(x => x.id === sharedCreated.id).name,'Wings Bersama','Supplier baru otomatis tersedia sebagai distributor');
-assert.ok(validateBackupPayload(backup).promoDistributors.some(x => x.id === sharedCreated.id), 'Backup harus membawa master distributor/supplier gabungan');
 await assert.rejects(S.addPromoDistributor('wings bersama'),/sudah terdaftar/,'Distributor tidak boleh didaftarkan ulang sebagai supplier berbeda');
 
 
@@ -301,6 +300,7 @@ unsafeIdBackup.data.promoEntries[0].id = 'bad\"><img src=x onerror=alert(1)>';
 assert.throws(() => validateBackupPayload(unsafeIdBackup), /ID promoEntries tidak valid/);
 
 const backup = await exportBackupPayload();
+assert.ok(validateBackupPayload(backup).promoDistributors.some(x => x.id === sharedCreated.id), 'Backup harus membawa master distributor/supplier gabungan');
 assert.equal(backup.schemaVersion, 4);
 assert.equal(validateBackupPayload(backup).promoEntries.length, (await S.listPromoEntries()).length);
 assert.ok(validateBackupPayload(backup).promoDistributors.length >= 2);
