@@ -49,8 +49,8 @@ for(const p of d.promoProducts){
 }
 for(const s of d.sales){
  if(typeof s.saleNumber!=='string'||!s.saleNumber.trim()||!ids.promoCustomers.has(s.customerId)||!Number.isSafeInteger(s.total)||s.total<=0||!Number.isSafeInteger(s.paidAmount)||s.paidAmount<0||s.paidAmount>s.total||typeof s.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(s.date)||!Number.isFinite(Date.parse(s.date+'T00:00:00Z'))||new Date(s.date+'T00:00:00Z').toISOString().slice(0,10)!==s.date)throw Error('Data penjualan pada backup tidak valid');
- if(s.balance!==undefined&&(!Number.isSafeInteger(s.balance)||s.balance!==s.total-s.paidAmount))throw Error('Saldo piutang penjualan pada backup tidak konsisten');
- if(s.profit!==undefined&&(!Number.isSafeInteger(s.costTotal)||s.profit!==s.total-s.costTotal))throw Error('Perhitungan laba penjualan pada backup tidak konsisten');
+ if(s.balance!==undefined&&(!Number.isSafeInteger(s.balance)||s.balance!==s.total-s.paidAmount-Number(s.returnedAmount||0)+Number(s.refundedAmount||0)))throw Error('Saldo piutang penjualan pada backup tidak konsisten');
+ if(s.profit!==undefined&&(!Number.isSafeInteger(s.costTotal)||s.profit!==s.total-Number(s.returnedAmount||0)-(s.costTotal-Number(s.returnedCostTotal||0))))throw Error('Perhitungan laba penjualan pada backup tidak konsisten');
 }
 const saleItemTotals=new Map(),salePaymentTotals=new Map();
 for(const i of d.saleItems){
