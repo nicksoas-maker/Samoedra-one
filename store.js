@@ -186,7 +186,7 @@ async function createPurchaseReturnUnlocked(values){
  const purchase=(await listPurchases()).find(x=>x.id===values.purchaseId);if(!purchase)throw Error('Transaksi pembelian tidak ditemukan');
  const date=values.date||today();if(!validIsoDate(date)||date<purchase.date)throw Error('Tanggal retur pembelian tidak valid');
  if(!Array.isArray(values.items)||!values.items.length)throw Error('Pilih minimal satu barang yang dikembalikan');
- const [allItems,allReturns,allReturnItems,products,invoices]=await Promise.all([listPurchaseItems(),listPurchaseReturns(),listPurchaseReturnItems(),listProducts(),listInvoices()]);
+ const [allItems,allReturns,allReturnItems,products,invoices,applications]=await Promise.all([listPurchaseItems(),listPurchaseReturns(),listPurchaseReturnItems(),listProducts(),listInvoices(),listSupplierCreditApplications()]);
  const original=allItems.filter(x=>x.purchaseId===purchase.id);if(!original.length)throw Error('Rincian pembelian tidak ditemukan');
  const already=allReturnItems.filter(x=>allReturns.some(r=>r.id===x.returnId&&r.purchaseId===purchase.id));
  const requested=[],stockWrites=[],movementWrites=[],requestedByItem=new Map(),stockDeducted=new Map();let returnTotal=0;
@@ -209,15 +209,34 @@ async function createPurchaseReturnUnlocked(values){
  const oldReturned=Number(purchase.returnedAmount||0),newReturned=oldReturned+returnTotal;
  const invoiceReturned=Number(invoice.returnedAmount||0)+returnTotal;
  if(invoiceReturned>Number(invoice.total))throw Error('Nilai retur melebihi nilai faktur supplier');
- const grossCredit=Math.max(0,Number(invoice.paidAmount||0)-(Number(invoice.total)-invoiceReturned));
- const oldGrossCredit=Math.max(0,Number(invoice.paidAmount||0)-(Number(invoice.total)-Number(invoice.returnedAmount||0)));
+ const oldCreditApplied=Number(invoice.creditApplied||0);
+ const oldGrossCredit=Math.max(0,Number(invoice.paidAmount||0)+oldCreditApplied-(Number(invoice.total)-Number(invoice.returnedAmount||0)));
+ let creditToReverse=Math.min(returnTotal,oldCreditApplied);
+ const applicationWrites=[],sourceInvoiceUpdates=new Map();
+ for(const application of applications.filter(x=>x.targetInvoiceId===invoice.id).sort((x,y)=>String(y.date).localeCompare(String(x.date))||String(y.createdAt).localeCompare(String(x.createdAt)))){
+  const available=Math.max(0,Number(application.amount||0)-Number(application.reversedAmount||0)),take=Math.min(available,creditToReverse);
+  if(take<=0)continue;
+  applicationWrites.push({store:'supplierCreditApplications',row:{...application,reversedAmount:Number(application.reversedAmount||0)+take,updatedAt:new Date().toISOString()}});
+  const source=invoices.find(x=>x.id===application.sourceInvoiceId)||invoices.find(x=>x.id===allReturns.find(r=>r.id===application.purchaseReturnId)?.invoiceId);
+  if(!source)throw Error('Faktur asal kredit untuk pembalikan retur tidak ditemukan');
+  const updated=sourceInvoiceUpdates.get(source.id)||{...source};
+  updated.supplierCredit=Number(updated.supplierCredit||0)+take;
+  sourceInvoiceUpdates.set(source.id,updated);
+  creditToReverse-=take;
+  if(creditToReverse===0)break;
+ }
+ if(creditToReverse>0)throw Error('Riwayat kredit supplier tidak cukup untuk membalik pembayaran faktur ini');
+ const creditApplied=oldCreditApplied-Math.min(returnTotal,oldCreditApplied);
+ const grossCredit=Math.max(0,Number(invoice.paidAmount||0)+creditApplied-(Number(invoice.total)-invoiceReturned));
  const supplierCreditAdded=Math.max(0,grossCredit-oldGrossCredit);
- const supplierCredit=Math.max(0,Number(invoice.supplierCredit||0)+supplierCreditAdded);
+ let supplierCredit=Math.max(0,Number(invoice.supplierCredit||0)+supplierCreditAdded);
  const nextPurchase={...purchase,returnedAmount:newReturned,updatedAt:new Date().toISOString()};
- const nextInvoice={...invoice,returnedAmount:invoiceReturned,supplierCredit, status:Number(invoice.paidAmount||0)+Number(invoice.creditApplied||0)>=Number(invoice.total)-invoiceReturned?'paid':Number(invoice.paidAmount||0)>0||Number(invoice.creditApplied||0)>0?'partial':'unpaid',updatedAt:new Date().toISOString()};
+ const nextInvoice={...invoice,returnedAmount:invoiceReturned,creditApplied,supplierCredit,status:Number(invoice.paidAmount||0)+creditApplied>=Number(invoice.total)-invoiceReturned?'paid':Number(invoice.paidAmount||0)>0||creditApplied>0?'partial':'unpaid',updatedAt:new Date().toISOString()};
+ const sourceUpdate=sourceInvoiceUpdates.get(invoice.id);
+ if(sourceUpdate){supplierCredit=Number(sourceUpdate.supplierCredit||0)+supplierCreditAdded;nextInvoice.supplierCredit=supplierCredit;sourceInvoiceUpdates.delete(invoice.id);}
  const returnId=id(),returnNumber='RB-'+date.replace(/-/g,'')+'-'+returnId.slice(0,6).toUpperCase();
  const ret={id:returnId,returnNumber,purchaseId:purchase.id,purchaseNumber:purchase.purchaseNumber,supplierId:purchase.supplierId,supplierName:purchase.supplierName,invoiceId:invoice.id,date,total:returnTotal,notes:String(values.notes||'').trim(),supplierCredit:grossCredit,supplierCreditAdded,createdAt:new Date().toISOString()};
- await db.putManyAtomic([{store:'purchases',row:nextPurchase},{store:'invoices',row:nextInvoice},{store:'purchaseReturns',row:ret},...requested.map(row=>({store:'purchaseReturnItems',row:{...row,returnId}})),...stockWrites,...movementWrites]);
+ await db.putManyAtomic([{store:'purchases',row:nextPurchase},{store:'invoices',row:nextInvoice},{store:'purchaseReturns',row:ret},...applicationWrites,...[...sourceInvoiceUpdates.values()].map(row=>({store:'invoices',row})),...requested.map(row=>({store:'purchaseReturnItems',row:{...row,returnId}})),...stockWrites,...movementWrites]);
  return {return:ret,purchase:nextPurchase,invoice:nextInvoice,items:requested};
 }
 export function createPurchaseReturn(values){return withSaleMutationLock(()=>createPurchaseReturnUnlocked(values));}
@@ -239,7 +258,7 @@ async function applySupplierCreditUnlocked(values){
  const credits=returns.filter(r=>r.supplierId===target.supplierId).sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.createdAt).localeCompare(String(b.createdAt)));
  const allocations=[];let remaining=amount;
  for(const ret of credits){
-  const used=applications.filter(x=>x.purchaseReturnId===ret.id).reduce((n,x)=>n+Number(x.amount||0),0)+settlements.filter(x=>x.purchaseReturnId===ret.id).reduce((n,x)=>n+Number(x.amount||0),0);
+  const used=applications.filter(x=>x.purchaseReturnId===ret.id).reduce((n,x)=>n+Math.max(0,Number(x.amount||0)-Number(x.reversedAmount||0)),0)+settlements.filter(x=>x.purchaseReturnId===ret.id).reduce((n,x)=>n+Number(x.amount||0),0);
   const available=Math.max(0,creditAddedForReturn(ret,returns)-used);
   const take=Math.min(available,remaining);if(take>0){allocations.push({ret,amount:take});remaining-=take;}if(remaining===0)break;
  }
