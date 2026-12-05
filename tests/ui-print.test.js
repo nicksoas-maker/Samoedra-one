@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const [app, css, index, sw] = await Promise.all([
+const [app, store, css, index, sw] = await Promise.all([
   readFile(new URL('../app.js', import.meta.url), 'utf8'),
+  readFile(new URL('../store.js', import.meta.url), 'utf8'),
   readFile(new URL('../app.css', import.meta.url), 'utf8'),
   readFile(new URL('../index.html', import.meta.url), 'utf8'),
   readFile(new URL('../sw.js', import.meta.url), 'utf8')
@@ -20,7 +21,7 @@ assert.match(app, /data-action="new-purchase"/);
 assert.match(app, /data-action="return-purchase"/);
 assert.match(app, /data-action="apply-supplier-credit"/);
 assert.match(app, /data-action="settle-supplier-credit"/);
-assert.match(app, /Pembayaran melebihi sisa piutang setelah retur/);
+assert.match(store, /Pembayaran melebihi sisa piutang setelah retur/);
 assert.match(app, /S\.settleSupplierCredit\(/);
 assert.match(app, /S\.applySupplierCredit\(/);
 assert.match(app, /S\.createPurchaseReturn\(/);
