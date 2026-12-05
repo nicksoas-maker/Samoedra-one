@@ -148,7 +148,7 @@ export function promoEntryStatus(e){
  const cashTotal=Math.max(0,Number(e.cashAmount||0)),cashDone=Math.max(0,Number(e.redeemedCash||0));
  const allCash=cashDone>=cashTotal,allItems=[...totals].every(([k,q])=>(done.get(k)||0)>=q);
  const any=cashDone>0||[...done.values()].some(q=>q>0);
- return allCash&&allItems?'Sudah diajukan':any?'Sebagian diajukan':'Belum diajukan';
+ return allCash&&allItems?'Sudah ditukar':any?'Sebagian ditukar':'Belum ditukar';
 }
 async function redeemPromoEntryUnlocked(entryId,v){
  const rows=await listPromoEntries(),e=rows.find(x=>x.id===entryId);if(!e)throw Error('Catatan hadiah tidak ditemukan');
