@@ -351,7 +351,7 @@ async function render() {
     const emptyCount=products.filter(x=>Number(x.stock||0)<=0).length;
     const movementRows=movements.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||String(b.createdAt||'').localeCompare(String(a.createdAt||''))).slice(0,30).map(x=>{
       const product=products.find(p=>p.id===x.productId);
-      const type=x.type==='purchase'?'Barang masuk':x.type==='sale'?'Barang keluar':x.type==='return'?'Retur masuk':'Penyesuaian';
+      const type=x.type==='purchase'?'Barang masuk':x.type==='sale'?'Barang keluar':x.type==='return'?'Retur masuk':x.type==='purchase_return'?'Retur ke supplier':'Penyesuaian';
       const qty=Number(x.quantity||0);
       return '<tr><td>'+esc(formatIndoDate(x.date))+'</td><td>'+esc(product?.name||'Produk dihapus')+'</td><td>'+type+'</td><td class="amount">'+(qty>0?'+':'')+qty+' '+esc(product?.unit||'pcs')+'</td><td>'+esc(x.note||'-')+'</td></tr>';
     });
