@@ -73,7 +73,7 @@ export async function addSupplier(name,phone='',notes=''){
 export async function addInvoice(v){const suppliers=await listSuppliers();if(!suppliers.some(s=>s.id===v.supplierId))throw Error('Pilih supplier');if(!validIsoDate(v.issueDate)||!validIsoDate(v.dueDate))throw Error('Tanggal faktur atau jatuh tempo tidak valid');if(v.dueDate<v.issueDate)throw Error('Tanggal jatuh tempo tidak boleh sebelum tanggal faktur');const rawNum=(v.invoiceNumber||'').trim();const number=rawNum||`TAG-${Date.now().toString(36).toUpperCase()}`;if(rawNum&&(await listInvoices()).some(x=>x.supplierId===v.supplierId&&x.invoiceNumber.toLowerCase()===number.toLowerCase()))throw Error('Nomor faktur sudah ada untuk supplier ini');const total=Number(v.total);if(!Number.isSafeInteger(total)||total<=0||total>100000000000)throw Error('Nominal faktur tidak valid');const row={id:id(),supplierId:v.supplierId,invoiceNumber:number,issueDate:v.issueDate,dueDate:v.dueDate,total,paidAmount:0,status:'unpaid',notes:v.notes||'',createdAt:new Date().toISOString()};await db.put('invoices',row);return row;}
 async function addPaymentUnlocked(invoiceId,amount,date=today(),note=''){
  const n=Number(amount);
- if(!Number.isSafeInteger(n)||n<=0)throw Error('Nominal pembayaran tidak valid');
+ if(!Number.isSafeInteger(n)||n<=0)throw Error('Nominal pembayaran tidak valid');if(!validIsoDate(date))throw Error('Tanggal pembayaran tidak valid');
  const p={id:id(),invoiceId,amount:n,paymentDate:date,note,createdAt:new Date().toISOString(),voided:false};
  const c={id:id(),type:'expense',category:'Pembayaran supplier',description:'Pembayaran faktur',amount:n,date,referenceType:'invoice_payment',referenceId:p.id};
  p.cashflowId=c.id;
@@ -327,9 +327,9 @@ async function createSaleUnlocked(values){
 export function createSale(values){return withSaleMutationLock(()=>createSaleUnlocked(values));}
 async function addSalePaymentUnlocked(saleId,amount,date=today(),note=''){
  const n=Number(amount);if(!Number.isSafeInteger(n)||n<=0)throw Error('Nominal pembayaran tidak valid');if(!validIsoDate(date))throw Error('Tanggal pembayaran tidak valid');
- const sale=(await listSales()).find(x=>x.id===saleId);if(!sale)throw Error('Penjualan tidak ditemukan');if(n>Number(sale.total)-Number(sale.paidAmount))throw Error('Pembayaran melebihi sisa piutang');
- const payment={id:id(),saleId,amount:n,paymentDate:date,note:String(note||'').trim(),createdAt:new Date().toISOString()},paid=Number(sale.paidAmount)+n;
- await db.putManyAtomic([{store:'sales',row:{...sale,paidAmount:paid,balance:Number(sale.total)-paid,status:paid>=sale.total?'paid':'partial'}},{store:'salePayments',row:payment},{store:'cashflows',row:{id:id(),type:'income',category:'Pelunasan penjualan',description:'Pembayaran '+sale.saleNumber,amount:n,date,referenceType:'sale_payment',referenceId:payment.id}}]);return payment;
+ const sale=(await listSales()).find(x=>x.id===saleId);if(!sale)throw Error('Penjualan tidak ditemukan');const returned=Number(sale.returnedAmount||0),refunded=Number(sale.refundedAmount||0),balance=Number(sale.balance??(Number(sale.total)-returned-Number(sale.paidAmount||0)+refunded));if(n>balance)throw Error('Pembayaran melebihi sisa piutang setelah retur');
+ const payment={id:id(),saleId,amount:n,paymentDate:date,note:String(note||'').trim(),createdAt:new Date().toISOString()},paid=Number(sale.paidAmount)+n,newBalance=Number(sale.total)-returned-paid+refunded;
+ await db.putManyAtomic([{store:'sales',row:{...sale,paidAmount:paid,balance:newBalance,status:newBalance<=0?'paid':'partial',updatedAt:new Date().toISOString()}},{store:'salePayments',row:payment},{store:'cashflows',row:{id:id(),type:'income',category:'Pelunasan penjualan',description:'Pembayaran '+sale.saleNumber,amount:n,date,referenceType:'sale_payment',referenceId:payment.id}}]);return payment;
 }
 export function addSalePayment(saleId,amount,date=today(),note=''){return withSaleMutationLock(()=>addSalePaymentUnlocked(saleId,amount,date,note));}
 export const listSalesReturns=()=>db.all('salesReturns');
