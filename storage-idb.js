@@ -7,15 +7,26 @@ let cachedDB = null;
 let useFallbackStorage = false;
 
 function readFallback(store) {
-  try {
-    if (typeof localStorage === 'undefined') return [];
-    const raw = localStorage.getItem(LS_PREFIX + store);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch (_) {
-    return [];
+  if (typeof localStorage === 'undefined') {
+    throw new Error('Penyimpanan lokal tidak tersedia. Data tidak dianggap kosong dan tidak akan ditimpa.');
   }
+  let raw;
+  try {
+    raw = localStorage.getItem(LS_PREFIX + store);
+  } catch (_) {
+    throw new Error('Data lokal ' + store + ' tidak dapat dibaca. Jangan lanjutkan perubahan sebelum penyimpanan diperiksa.');
+  }
+  if (raw === null || raw === '') return [];
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (_) {
+    throw new Error('Data lokal ' + store + ' rusak dan tidak dapat dibaca. Data tidak dianggap kosong; pulihkan dari backup yang valid.');
+  }
+  if (!Array.isArray(parsed)) {
+    throw new Error('Format data lokal ' + store + ' tidak valid. Data tidak dianggap kosong; pulihkan dari backup yang valid.');
+  }
+  return parsed;
 }
 
 function writeFallback(store, rows) {
