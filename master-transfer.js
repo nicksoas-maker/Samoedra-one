@@ -9,14 +9,14 @@ function parseCSV(text) {
   let row = [], cell = '', quoted = false;
   const input = String(text ?? '').replace(/^\uFEFF/, '');
   let comma = 0, semicolon = 0, tab = 0, inHeaderQuote = false;
-  for (let i = 0; i < input.length && input[i] !== '\\n' && input[i] !== '\\r'; i++) {
+  for (let i = 0; i < input.length && input[i] !== '\n' && input[i] !== '\r'; i++) {
     if (input[i] === '"' && input[i + 1] === '"' && inHeaderQuote) { i++; continue; }
     if (input[i] === '"') inHeaderQuote = !inHeaderQuote;
     else if (!inHeaderQuote && input[i] === ',') comma++;
     else if (!inHeaderQuote && input[i] === ';') semicolon++;
-    else if (!inHeaderQuote && input[i] === '\\t') tab++;
+    else if (!inHeaderQuote && input[i] === '\t') tab++;
   }
-  const delimiter = semicolon > comma && semicolon >= tab ? ';' : tab > comma && tab > semicolon ? '\\t' : ',';
+  const delimiter = semicolon > comma && semicolon >= tab ? ';' : tab > comma && tab > semicolon ? '\t' : ',';
   for (let i = 0; i < input.length; i++) {
     const ch = input[i];
     if (quoted) {
@@ -24,7 +24,7 @@ function parseCSV(text) {
       else if (ch === '"') quoted = false;
       else cell += ch;
     } else if (ch === '"' && cell === '') quoted = true;
-    else if (ch === ',') { row.push(cell); cell = ''; }
+    else if (ch === delimiter) { row.push(cell); cell = ''; }
     else if (ch === '\n' || ch === '\r') {
       if (ch === '\r' && input[i + 1] === '\n') i++;
       row.push(cell); cell = '';
