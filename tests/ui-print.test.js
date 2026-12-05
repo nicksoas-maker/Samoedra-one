@@ -25,5 +25,5 @@ assert.match(css, /@media print\s*\{/);
 assert.match(css, /\.bottomnav[^}]*display:none/s);
 assert.match(index, /SAMOEDRA ONE V2\.17/);
 assert.match(index, /name="theme-color" content="#087fc1"/);
-assert.match(sw, /samoedra-one-flat-v28/);
+assert.match(sw, /samoedra-one-flat-v29/);
 console.log('Print and mobile UI tests: PASS');
