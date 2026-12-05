@@ -560,7 +560,7 @@ function promoGoodsRow(index) {
   return '<div data-goods-row="'+index+'" class="section" style="border:1px solid var(--line);border-radius:10px;padding:9px;margin:6px 0"><div class="formgrid">'+field('Nama barang','goods_name_'+index,'text',false,'maxlength="80" placeholder="Contoh: Air mineral"')+field('Jumlah','goods_qty_'+index,'number',false,'min="1" step="1" placeholder="0"')+selectField('Satuan','goods_unit_'+index,unitOptions)+'</div></div>';
 }
 
-async function action(a) {
+async function action(a, trigger) {
   const d = await data();
 
 
@@ -629,7 +629,7 @@ async function action(a) {
     modalForm('Tambah produk','<div class="formgrid">'+selectField('Supplier','supplierId',suppliers.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join(''))+field('Nama produk','name','text',true,'maxlength="100" placeholder="Contoh: Le Minerale 600 ml"')+field('Kode produk / SKU','sku','text',false,'maxlength="50"')+selectField('Satuan','unit','<option value="botol">Botol</option><option value="dus">Dus / Karton</option><option value="pak">Pak</option><option value="cup">Cup</option><option value="pcs">Pcs</option>')+field('Stok awal','stock','number',true,'min="0" step="1" value="0"')+field('Harga modal per satuan (Rp)','costPrice','number',true,'min="0" step="1" value="0"')+field('Harga jual per satuan (Rp)','sellPrice','number',true,'min="0" step="1" value="0"')+'</div>',f=>S.addProduct({name:f.get('name'),supplierId:f.get('supplierId'),sku:f.get('sku'),unit:f.get('unit'),stock:f.get('stock'),costPrice:f.get('costPrice'),sellPrice:f.get('sellPrice')}));
   }
   if (a === 'return-sale') {
-    const saleId=button.dataset.returnSale;
+    const saleId=trigger?.dataset.returnSale;
     const sale=(await S.listSales()).find(x=>x.id===saleId);
     if(!sale){toast('Nota penjualan tidak ditemukan');return;}
     const items=await S.listSaleItems(),returns=await S.listSalesReturns(),returnItems=await S.listSalesReturnItems();
@@ -829,7 +829,7 @@ document.addEventListener('click', async (e) => {
   const aEl = findAttrTarget(e, 'data-action');
   const a = aEl?.dataset.action;
   if (a === 'print-page') { window.print(); return; }
-  if (a) return action(a);
+  if (a) return action(a, aEl);
 
 
   const customerStatusEl=findAttrTarget(e,'data-toggle-promo-status');
