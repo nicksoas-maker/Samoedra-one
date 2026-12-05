@@ -64,7 +64,7 @@ for(const p of d.salePayments){
 }
 for(const s of d.sales){const paid=salePaymentTotals.get(s.id)||0;if(d.salePayments.some(p=>p.saleId===s.id)&&paid!==s.paidAmount)throw Error('Akumulasi pembayaran tidak sesuai dengan saldo penjualan pada backup');}
 for(const m of d.stockMovements){
- if(!ids.promoProducts.has(m.productId)||!Number.isSafeInteger(m.quantity)||m.quantity===0||!['sale','purchase','adjustment','return'].includes(m.type)||(m.date!==undefined&&(!/^\d{4}-\d{2}-\d{2}$/.test(m.date)||!Number.isFinite(Date.parse(m.date+'T00:00:00Z'))||new Date(m.date+'T00:00:00Z').toISOString().slice(0,10)!==m.date)))throw Error('Mutasi stok pada backup tidak valid');
+ if(!ids.promoProducts.has(m.productId)||!Number.isSafeInteger(m.quantity)||m.quantity===0||!['sale','purchase','adjustment','return','purchase_return'].includes(m.type)||(m.date!==undefined&&(!/^\d{4}-\d{2}-\d{2}$/.test(m.date)||!Number.isFinite(Date.parse(m.date+'T00:00:00Z'))||new Date(m.date+'T00:00:00Z').toISOString().slice(0,10)!==m.date)))throw Error('Mutasi stok pada backup tidak valid');
 }
 const purchaseItemTotals=new Map();
 for(const p of d.purchases){if(typeof p.purchaseNumber!=='string'||!p.purchaseNumber.trim())throw Error('Nomor pembelian pada backup tidak valid');if(!ids.suppliers.has(p.supplierId))throw Error('Supplier pembelian pada backup tidak ditemukan: '+String(p.supplierId));if(!Number.isSafeInteger(p.total)||p.total<=0)throw Error('Total pembelian pada backup tidak valid');if(typeof p.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(p.date)||!Number.isFinite(Date.parse(p.date+'T00:00:00Z'))||new Date(p.date+'T00:00:00Z').toISOString().slice(0,10)!==p.date)throw Error('Tanggal pembelian pada backup tidak valid: '+String(p.date));}
