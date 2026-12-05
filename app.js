@@ -275,28 +275,38 @@ async function render() {
   } else if (page === 'dashboard') {
     const todayKey=today(),monthKey=todayKey.slice(0,7);
     const todaySales=d.sales.filter(x=>x.date===todayKey).reduce((n,x)=>n+Number(x.total||0)-Number(x.returnedAmount||0),0);
+    const todayPurchases=d.purchases.filter(x=>x.date===todayKey).reduce((n,x)=>n+Number(x.total||0),0);
     const monthSales=d.sales.filter(x=>String(x.date||'').startsWith(monthKey)).reduce((n,x)=>n+Number(x.total||0)-Number(x.returnedAmount||0),0);
     const receivables=d.sales.reduce((n,x)=>n+Math.max(0,Number(x.balance??(Number(x.total||0)-Number(x.paidAmount||0)))),0);
+    const supplierDebt=d.invoices.filter(i=>!isInvoicePaid(i)).reduce((n,i)=>n+Math.max(0,Number(i.total||0)-Number(i.returnedAmount||0)-Number(i.paidAmount||0)-Number(i.creditApplied||0)),0);
     const stockUnits=d.products.reduce((n,x)=>n+Number(x.stock||0),0);
     const lowStock=d.products.filter(x=>Number(x.stock||0)<=5).length;
-    const recent=[...d.sales].sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,5);
+    const reminders=dueInvoices(d.invoices);
     const days=Array.from({length:7},(_,i)=>{const dt=new Date();dt.setDate(dt.getDate()-(6-i));const key=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(dt);return {key,label:new Intl.DateTimeFormat('id-ID',{weekday:'short',timeZone:'Asia/Jakarta'}).format(dt),total:d.sales.filter(x=>x.date===key).reduce((n,x)=>n+Number(x.total||0)-Number(x.returnedAmount||0),0)};});
     const maxDay=Math.max(1,...days.map(x=>x.total));
     const bars=days.map(x=>'<div class="dash-bar-col"><div class="dash-bar-value">'+(x.total?fmt(x.total):'')+'</div><div class="dash-bar-track"><div class="dash-bar" style="height:'+Math.max(4,Math.round(x.total/maxDay*100))+'%"></div></div><div class="dash-bar-label">'+esc(x.label)+'</div></div>').join('');
-    const recentRows=recent.map(x=>'<tr><td><b>'+esc(x.saleNumber||'Penjualan')+'</b><div class="muted">'+esc(formatIndoDate(x.date))+'</div></td><td>'+esc(x.customerName||'Pelanggan umum')+'</td><td class="amount">'+fmt(Number(x.total||0)-Number(x.returnedAmount||0))+'</td></tr>');
-    content='<section class="dash-hero"><div><div class="dash-eyebrow">BERKAH SAMOEDRA ALAM</div><h1>Selamat datang di SAMOEDRA ONE</h1><p>Kontrol usaha lebih mudah, cepat, dan terintegrasi.</p><div class="dash-hero-actions"><button class="btn dash-primary" data-action="new-sale">＋ Penjualan</button><button class="btn dash-glass" data-action="new-purchase">＋ Pembelian</button></div></div><div class="dash-orb" aria-hidden="true">S</div></section>'+
-      '<div class="dash-section-title"><div><h2>Ringkasan hari ini</h2><span>'+esc(formatIndoDate(todayKey))+'</span></div></div>'+
+    const recentSales=d.sales.map(x=>({kind:'Penjualan',number:x.saleNumber||'Penjualan',name:x.customerName||'Pelanggan umum',date:x.date,total:Number(x.total||0)-Number(x.returnedAmount||0),icon:'🛒'}));
+    const recentPurchases=d.purchases.map(x=>({kind:'Pembelian',number:x.purchaseNumber||'Pembelian',name:x.supplierName||'Supplier',date:x.date,total:Number(x.total||0),icon:'📦'}));
+    const recent=[...recentSales,...recentPurchases].sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))).slice(0,5);
+    const recentRows=recent.map(x=>'<tr><td><b>'+x.icon+' '+esc(x.number)+'</b><div class="muted">'+esc(formatIndoDate(x.date))+'</div></td><td>'+esc(x.name)+'</td><td class="amount">'+fmt(x.total)+'</td></tr>');
+    const reminderBlock=reminders.length
+      ? '<button class="dash-alert" data-page="invoices"><span>🔔</span><span><b>'+reminders.length+' tagihan perlu diperhatikan</b><small>Jatuh tempo dalam 7 hari atau sudah terlambat</small></span><strong>Periksa →</strong></button>'
+      : '';
+    content='<section class="dash-hero"><div class="dash-hero-top"><div class="dash-brand-mark">S</div><div><div class="dash-eyebrow">SMART BUSINESS PLATFORM</div><h1>Selamat datang, Bos!</h1><p>'+esc(d.profile)+' · Satu platform untuk semua bisnis Anda.</p></div></div><div class="dash-hero-actions"><button class="btn dash-primary" data-action="new-sale">＋ Penjualan</button><button class="btn dash-glass" data-action="new-purchase">＋ Pembelian</button></div><div class="dash-wave" aria-hidden="true"></div></section>'+
+      '<div class="dash-section-title"><div><h2>Ringkasan bisnis</h2><span>'+esc(formatIndoDate(todayKey))+'</span></div><span class="dash-live"><i></i> Data perangkat</span></div>'+
       '<div class="dash-stats">'+
-      '<div class="dash-stat dash-stat-blue"><span>Penjualan hari ini</span><strong>'+fmt(todaySales)+'</strong><small>Transaksi hari ini</small></div>'+
-      '<div class="dash-stat dash-stat-teal"><span>Penjualan bulan ini</span><strong>'+fmt(monthSales)+'</strong><small>Akumulasi bulan berjalan</small></div>'+
-      '<div class="dash-stat dash-stat-violet"><span>Piutang pelanggan</span><strong>'+fmt(receivables)+'</strong><small>Sisa pembayaran</small></div>'+
-      '<div class="dash-stat dash-stat-orange"><span>Persediaan</span><strong>'+stockUnits.toLocaleString("id-ID")+' item</strong><small>'+d.products.length+' jenis produk • '+lowStock+' stok menipis</small></div></div>'+
-      '<div class="dash-section-title"><div><h2>Akses cepat</h2><span>Fitur utama usaha</span></div></div>'+
-      '<div class="dash-shortcuts">'+
-      '<button data-page="sales"><span>🛒</span>Penjualan</button><button data-page="purchases"><span>🚚</span>Pembelian</button><button data-page="masters"><span>📦</span>Produk</button><button data-page="masters"><span>👥</span>Pelanggan</button><button data-page="suppliers"><span>🤝</span>Supplier</button><button data-page="invoices"><span>💳</span>Utang</button><button data-page="stock"><span>▥</span>Persediaan</button><button data-page="reports"><span>📊</span>Laporan</button></div>'+
-      '<div class="dash-lower"><section class="card dash-chart-card"><div class="dash-section-title"><div><h2>Grafik penjualan</h2><span>7 hari terakhir</span></div><button class="text-link" data-page="reports">Lihat laporan →</button></div><div class="dash-chart">'+bars+'</div></section>'+
-      '<section class="card dash-recent-card"><div class="dash-section-title"><div><h2>Transaksi terbaru</h2><span>Penjualan terakhir</span></div><button class="text-link" data-page="sales">Lihat semua →</button></div>'+table(['Nota / Tanggal','Pelanggan','Total'],recentRows,'Belum ada transaksi penjualan.')+'</section></div>'+
-      '<div class="dash-note">Data usaha tersimpan di perangkat ini. Lakukan backup secara berkala melalui menu Pengaturan.</div>';
+      '<div class="dash-stat dash-stat-blue"><span>Penjualan hari ini</span><strong>'+fmt(todaySales)+'</strong><small>↗ Penjualan bulan ini: '+fmt(monthSales)+'</small></div>'+
+      '<div class="dash-stat dash-stat-green"><span>Pembelian hari ini</span><strong>'+fmt(todayPurchases)+'</strong><small>Transaksi pembelian</small></div>'+
+      '<div class="dash-stat dash-stat-orange"><span>Piutang pelanggan</span><strong>'+fmt(receivables)+'</strong><small>Sisa pembayaran</small></div>'+
+      '<div class="dash-stat dash-stat-purple"><span>Utang supplier</span><strong>'+fmt(supplierDebt)+'</strong><small>Tagihan belum lunas</small></div>'+
+      '<div class="dash-stat dash-stat-cyan"><span>Stok barang</span><strong>'+stockUnits.toLocaleString("id-ID")+' item</strong><small>'+d.products.length+' produk terdaftar</small></div>'+
+      '<div class="dash-stat dash-stat-rose"><span>Stok menipis</span><strong>'+lowStock+' produk</strong><small>Perlu pemeriksaan</small></div></div>'+
+      reminderBlock+
+      '<div class="dash-lower"><section class="card dash-chart-card"><div class="dash-section-title"><div><h2>Grafik penjualan</h2><span>7 hari terakhir</span></div><button class="text-link" data-page="reports">Laporan →</button></div><div class="dash-chart">'+bars+'</div></section>'+
+      '<section class="card dash-shortcut-card"><div class="dash-section-title"><div><h2>Menu utama</h2><span>Semua kebutuhan usaha</span></div><button class="text-link" data-page="masters">Data →</button></div><div class="dash-shortcuts">'+
+      '<button class="shortcut-blue" data-page="masters"><span>👥</span>Pelanggan</button><button class="shortcut-green" data-page="suppliers"><span>🤝</span>Supplier</button><button class="shortcut-orange" data-page="masters"><span>📦</span>Produk</button><button class="shortcut-pink" data-page="sales"><span>🛒</span>Transaksi</button><button class="shortcut-teal" data-page="stock"><span>▣</span>Persediaan</button><button class="shortcut-gold" data-page="cashflow"><span>💰</span>Keuangan</button><button class="shortcut-violet" data-page="reports"><span>📊</span>Laporan</button><button class="shortcut-slate" data-page="settings"><span>⚙️</span>Pengaturan</button></div></section></div>'+
+      '<section class="card dash-recent-card"><div class="dash-section-title"><div><h2>Aktivitas terbaru</h2><span>Penjualan dan pembelian terakhir</span></div><button class="text-link" data-page="sales">Lihat transaksi →</button></div>'+table(['Transaksi / Tanggal','Pelanggan / Supplier','Total'],recentRows,'Belum ada aktivitas transaksi.')+'</section>'+
+      '<div class="dash-feature-strip"><div><b>Bisnis lebih terarah.</b><span>Backup data, laporan, pengelolaan stok, dan kontrol keuangan dalam satu aplikasi.</span></div><button data-action="backup">Backup sekarang ↗</button></div>';
   } else if (page === 'masters') {
     const customers=await S.listPromoCustomers();
     const products=await S.listPromoProducts();
