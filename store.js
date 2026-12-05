@@ -62,15 +62,17 @@ export async function init(){
  }
 }
 export const listSuppliers=()=>db.all('suppliers');export const listInvoices=()=>db.all('invoices');export const listPayments=()=>db.all('invoicePayments');export const listCashflows=()=>db.all('cashflows');
-export async function addSupplier(name,phone='',notes=''){
- name=String(name||'').trim();if(!name)throw Error('Nama supplier wajib diisi');
- if(name.length>120)throw Error('Nama maksimal 120 karakter');
- const old=(await listSuppliers()).find(s=>String(s.name||'').trim().toLocaleLowerCase('id-ID')===name.toLocaleLowerCase('id-ID'));
- if(old)throw Error('Supplier sudah terdaftar');
- const row={id:id(),name,phone:String(phone||'').trim(),notes:String(notes||'').trim(),createdAt:new Date().toISOString()};
- await db.put('suppliers',row);return row;
+export function addSupplier(name,phone='',notes=''){
+ return withSaleMutationLock(async()=>{
+  name=String(name||'').trim();if(!name)throw Error('Nama supplier wajib diisi');
+  if(name.length>120)throw Error('Nama maksimal 120 karakter');
+  const old=(await listSuppliers()).find(s=>String(s.name||'').trim().toLocaleLowerCase('id-ID')===name.toLocaleLowerCase('id-ID'));
+  if(old)throw Error('Supplier sudah terdaftar');
+  const row={id:id(),name,phone:String(phone||'').trim(),notes:String(notes||'').trim(),createdAt:new Date().toISOString()};
+  await db.put('suppliers',row);return row;
+ });
 }
-export async function addInvoice(v){const suppliers=await listSuppliers();if(!suppliers.some(s=>s.id===v.supplierId))throw Error('Pilih supplier');if(!validIsoDate(v.issueDate)||!validIsoDate(v.dueDate))throw Error('Tanggal faktur atau jatuh tempo tidak valid');if(v.dueDate<v.issueDate)throw Error('Tanggal jatuh tempo tidak boleh sebelum tanggal faktur');const rawNum=(v.invoiceNumber||'').trim();const number=rawNum||`TAG-${Date.now().toString(36).toUpperCase()}`;if(rawNum&&(await listInvoices()).some(x=>x.supplierId===v.supplierId&&x.invoiceNumber.toLowerCase()===number.toLowerCase()))throw Error('Nomor faktur sudah ada untuk supplier ini');const total=Number(v.total);if(!Number.isSafeInteger(total)||total<=0||total>100000000000)throw Error('Nominal faktur tidak valid');const row={id:id(),supplierId:v.supplierId,invoiceNumber:number,issueDate:v.issueDate,dueDate:v.dueDate,total,paidAmount:0,status:'unpaid',notes:v.notes||'',createdAt:new Date().toISOString()};await db.put('invoices',row);return row;}
+export function addInvoice(v){return withSaleMutationLock(async()=>{const suppliers=await listSuppliers();if(!suppliers.some(s=>s.id===v.supplierId))throw Error('Pilih supplier');if(!validIsoDate(v.issueDate)||!validIsoDate(v.dueDate))throw Error('Tanggal faktur atau jatuh tempo tidak valid');if(v.dueDate<v.issueDate)throw Error('Tanggal jatuh tempo tidak boleh sebelum tanggal faktur');const rawNum=String(v.invoiceNumber||'').trim();const number=rawNum||`TAG-${Date.now().toString(36).toUpperCase()}`;if(rawNum&&(await listInvoices()).some(x=>x.supplierId===v.supplierId&&String(x.invoiceNumber||'').toLowerCase()===number.toLowerCase()))throw Error('Nomor faktur sudah ada untuk supplier ini');const total=Number(v.total);if(!Number.isSafeInteger(total)||total<=0||total>100000000000)throw Error('Nominal faktur tidak valid');const row={id:id(),supplierId:v.supplierId,invoiceNumber:number,issueDate:v.issueDate,dueDate:v.dueDate,total,paidAmount:0,status:'unpaid',notes:String(v.notes||'').trim(),createdAt:new Date().toISOString()};await db.put('invoices',row);return row;});}
 async function addPaymentUnlocked(invoiceId,amount,date=today(),note=''){
  const n=Number(amount);
  if(!Number.isSafeInteger(n)||n<=0)throw Error('Nominal pembayaran tidak valid');if(!validIsoDate(date))throw Error('Tanggal pembayaran tidak valid');
@@ -114,10 +116,10 @@ function withPaymentMutationLock(task){
 export function addPayment(invoiceId,amount,date=today(),note=''){
  return withPaymentMutationLock(()=>addPaymentUnlocked(invoiceId,amount,date,note));
 }
-export async function addCashflow(type,category,description,amount,date){const n=Number(amount);if(!Number.isSafeInteger(n)||n<=0)throw Error('Nominal tidak valid');const row={id:id(),type,category,description,amount:n,date,referenceType:'manual',referenceId:null};await db.put('cashflows',row);return row;}
+export async function addCashflow(type,category,description,amount,date=today()){const n=Number(amount),kind=String(type||'');if(!['income','expense'].includes(kind))throw Error('Jenis arus kas tidak valid');if(!validIsoDate(date))throw Error('Tanggal arus kas tidak valid');if(!String(category||'').trim())throw Error('Kategori arus kas wajib diisi');if(!String(description||'').trim())throw Error('Keterangan arus kas wajib diisi');if(!Number.isSafeInteger(n)||n<=0)throw Error('Nominal tidak valid');const row={id:id(),type:kind,category:String(category).trim(),description:String(description).trim(),amount:n,date,referenceType:'manual',referenceId:null};await db.put('cashflows',row);return row;}
 export async function removeSupplier(sid){
- if((await listInvoices()).some(i=>i.supplierId===sid))throw Error('Distributor / supplier memiliki faktur dan tidak dapat dihapus');
- if((await listPromoProducts()).some(p=>p.distributorId===sid)||(await listPromoEntries()).some(e=>e.distributorId===sid))throw Error('Distributor / supplier masih terhubung dengan produk atau riwayat Promo Claim dan tidak dapat dihapus');
+ if((await listInvoices()).some(i=>i.supplierId===sid))throw Error('Supplier masih memiliki faktur dan tidak dapat dihapus');
+ if((await listPromoProducts()).some(p=>p.distributorId===sid)||(await listPromoEntries()).some(e=>e.distributorId===sid))throw Error('Supplier masih terhubung dengan produk atau riwayat Promo Claim dan tidak dapat dihapus');
  await db.remove('suppliers',sid);
 }
 export async function removeInvoice(iid){
