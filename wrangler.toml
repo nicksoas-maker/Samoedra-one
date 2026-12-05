@@ -1,4 +1,4 @@
-name = "samoedra-one-reminder-worker"
+name = "samoedra-one"
 main = "worker.js"
 compatibility_date = "2025-05-01"
 
