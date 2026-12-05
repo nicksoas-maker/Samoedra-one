@@ -602,6 +602,15 @@ assert.equal(csvCustomer.address,'Jalan CSV');
 const exportedMasters=await exportMasterCSV();
 assert.match(exportedMasters,/harga_modal/);
 assert.match(exportedMasters,/SKU-CSV-600/);
+const concurrentCsv=`jenis,nama,supplier,stok,harga_modal,harga_jual
+supplier,Supplier Import Serentak,,,,,
+produk,Produk Import Serentak,Supplier Import Serentak,7,1000,1500
+`;
+const concurrentImports=await Promise.all([importMasterCSV(concurrentCsv),importMasterCSV(concurrentCsv)]);
+assert.equal(concurrentImports.reduce((n,x)=>n+x.added,0),2,'Impor file yang sama bersamaan hanya boleh menambahkan master satu kali');
+const importedRaceProduct=(await S.listProducts()).find(x=>x.name==='Produk Import Serentak');
+assert.equal(importedRaceProduct.stock,7);
+assert.equal((await S.listStockMovements()).filter(x=>x.productId===importedRaceProduct.id&&x.note==='Stok awal dari impor Excel/CSV').reduce((n,x)=>n+x.quantity,0),7,'Stok awal tidak boleh tercatat dua kali saat impor bersamaan');
 // Master pelanggan dan produk juga harus terlindungi dari input ganda bersamaan.
 const raceSupplier = await S.addSupplier('Supplier Produk Race');
 const customerRace = await Promise.allSettled([
