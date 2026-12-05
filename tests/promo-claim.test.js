@@ -305,4 +305,24 @@ await assert.rejects(guardedDb.all('meta'), /tidak dapat dibuka/);
 if (previousIndexedDB === undefined) delete globalThis.indexedDB;
 else globalThis.indexedDB = previousIndexedDB;
 
+// Dua pembayaran bersamaan tidak boleh melunasi faktur melebihi nilai tagihan.
+const concurrentPaymentSupplier = await S.addSupplier('Supplier Uji Pembayaran Bersamaan');
+const concurrentPaymentInvoice = await S.addInvoice({
+  supplierId: concurrentPaymentSupplier.id,
+  invoiceNumber: 'INV-CONCURRENT-001',
+  issueDate: '2026-12-05',
+  dueDate: '2026-12-10',
+  total: 100000
+});
+const concurrentPayments = await Promise.allSettled([
+  S.addPayment(concurrentPaymentInvoice.id, 70000, '2026-12-05', 'uji bersamaan A'),
+  S.addPayment(concurrentPaymentInvoice.id, 70000, '2026-12-05', 'uji bersamaan B')
+]);
+assert.equal(concurrentPayments.filter(x => x.status === 'fulfilled').length, 1);
+assert.equal(concurrentPayments.filter(x => x.status === 'rejected').length, 1);
+const concurrentInvoiceSaved = (await S.listInvoices()).find(x => x.id === concurrentPaymentInvoice.id);
+assert.equal(concurrentInvoiceSaved.paidAmount, 70000, 'Total pembayaran tidak boleh melebihi nilai faktur');
+assert.equal((await S.listPayments()).filter(x => x.invoiceId === concurrentPaymentInvoice.id).length, 1);
+assert.equal((await S.listCashflows()).filter(x => x.referenceType === 'invoice_payment' && (await S.listPayments()).some(p => p.id === x.referenceId && p.invoiceId === concurrentPaymentInvoice.id)).length, 1);
+
 console.log('Promo Claim data tests: PASS');
