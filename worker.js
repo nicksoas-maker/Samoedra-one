@@ -33,24 +33,73 @@ export default {
         });
       }
 
-      const payload = await request.json().catch(() => null);
-      if (!payload || !Array.isArray(payload.invoices)) {
+      const declaredLength = Number(request.headers.get('Content-Length') || 0);
+      if (declaredLength > 1024 * 1024) {
+        return new Response(JSON.stringify({ error: 'Payload sinkronisasi terlalu besar (maksimal 1 MB)' }), {
+          status: 413,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
+      }
+      const rawBody = await request.text();
+      if (new TextEncoder().encode(rawBody).length > 1024 * 1024) {
+        return new Response(JSON.stringify({ error: 'Payload sinkronisasi terlalu besar (maksimal 1 MB)' }), {
+          status: 413,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
+      }
+      const payload = JSON.parse(rawBody || 'null');
+      if (!payload || !Array.isArray(payload.invoices) || !Array.isArray(payload.suppliers)) {
         return new Response(JSON.stringify({ error: 'Payload tidak valid' }), {
           status: 400,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' }
         });
       }
-
+      if (payload.invoices.length > 5000 || payload.suppliers.length > 1000) {
+        return new Response(JSON.stringify({ error: 'Jumlah data sinkronisasi melewati batas' }), {
+          status: 413,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
+      }
+      const suppliers = payload.suppliers
+        .filter((item) => item && typeof item.id === 'string' && typeof item.name === 'string' && item.name.trim())
+        .map((item) => ({ id: item.id, name: item.name.trim().slice(0, 120) }));
+      const supplierIds = new Set(suppliers.map((item) => item.id));
+      const invoices = [];
+      for (const item of payload.invoices) {
+        if (!item || typeof item.id !== 'string' || typeof item.supplierId !== 'string' ||
+            !supplierIds.has(item.supplierId) || typeof item.dueDate !== 'string' ||
+            !/^\d{4}-\d{2}-\d{2}$/.test(item.dueDate) ||
+            !Number.isSafeInteger(Number(item.total)) || Number(item.total) < 0 ||
+            !Number.isSafeInteger(Number(item.paidAmount || 0)) || Number(item.paidAmount || 0) < 0 ||
+            !Number.isSafeInteger(Number(item.returnedAmount || 0)) || Number(item.returnedAmount || 0) < 0 ||
+            !Number.isSafeInteger(Number(item.creditApplied || 0)) || Number(item.creditApplied || 0) < 0) {
+          return new Response(JSON.stringify({ error: 'Ada data tagihan yang tidak valid; sinkronisasi dibatalkan' }), {
+            status: 400,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+          });
+        }
+        invoices.push({
+          id: item.id,
+          supplierId: item.supplierId,
+          invoiceNumber: String(item.invoiceNumber || '-').slice(0, 120),
+          dueDate: item.dueDate,
+          total: Number(item.total),
+          paidAmount: Number(item.paidAmount || 0),
+          returnedAmount: Number(item.returnedAmount || 0),
+          creditApplied: Number(item.creditApplied || 0),
+          status: String(item.status || '').slice(0, 30)
+        });
+      }
       const state = {
         ownerWaPhone: normalizePhone(payload.ownerWaPhone || ''),
-        recipients: Array.isArray(payload.recipients) ? payload.recipients.map((item) => {
+        recipients: Array.isArray(payload.recipients) ? payload.recipients.slice(0, 100).map((item) => {
           const r = item && typeof item === 'object' ? item : {};
-          return { name: String(r.name || 'Penerima'), phone: normalizePhone(r.phone || '') };
+          return { name: String(r.name || 'Penerima').slice(0, 80), phone: normalizePhone(r.phone || '') };
         }).filter((r) => r.phone) : [],
         reminderEnabled: payload.reminderEnabled !== false,
-        syncedAt: payload.syncedAt || new Date().toISOString(),
-        suppliers: Array.isArray(payload.suppliers) ? payload.suppliers : [],
-        invoices: payload.invoices
+        syncedAt: new Date().toISOString(),
+        suppliers,
+        invoices
       };
 
       await env.REMINDER_KV.put('SAMOEDRA_STATE', JSON.stringify(state));
@@ -151,11 +200,12 @@ async function runScheduledReminders(env) {
   const supplierMap = new Map(suppliers.map((s) => [s.id, s]));
 
   for (const inv of invoices) {
-    const total = Number(inv.total || 0);
+    const total = Math.max(0, Number(inv.total || 0) - Number(inv.returnedAmount || 0));
     const paid = Number(inv.paidAmount || 0);
-    const remaining = total - paid;
+    const creditApplied = Number(inv.creditApplied || 0);
+    const remaining = Math.max(0, total - paid - creditApplied);
 
-    // 4. Pengingat otomatis berhenti ketika tagihan sudah lunas
+    // Pengingat berhenti setelah pembayaran, retur, dan kredit supplier melunasi tagihan.
     if (remaining <= 0 || inv.status === 'paid') continue;
 
     const daysLeft = diffDaysIso(todayStr, inv.dueDate);
