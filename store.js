@@ -188,7 +188,7 @@ async function createPurchaseReturnUnlocked(values){
  const [allItems,allReturns,allReturnItems,products,invoices]=await Promise.all([listPurchaseItems(),listPurchaseReturns(),listPurchaseReturnItems(),listProducts(),listInvoices()]);
  const original=allItems.filter(x=>x.purchaseId===purchase.id);if(!original.length)throw Error('Rincian pembelian tidak ditemukan');
  const already=allReturnItems.filter(x=>allReturns.some(r=>r.id===x.returnId&&r.purchaseId===purchase.id));
- const requested=[],stockWrites=[],movementWrites=[],requestedByItem=new Map();let returnTotal=0;
+ const requested=[],stockWrites=[],movementWrites=[],requestedByItem=new Map(),stockDeducted=new Map();let returnTotal=0;
  for(const raw of values.items){
   const item=original.find(x=>x.id===raw.purchaseItemId);if(!item)throw Error('Barang retur tidak cocok dengan transaksi pembelian');
   const returned=already.filter(x=>x.purchaseItemId===item.id).reduce((n,x)=>n+Number(x.quantity||0),0),prior=requestedByItem.get(item.id)||0,quantity=Number(raw.quantity);
@@ -197,9 +197,10 @@ async function createPurchaseReturnUnlocked(values){
   requestedByItem.set(item.id,prior+quantity);returnTotal+=lineTotal;
   requested.push({id:id(),purchaseItemId:item.id,productId:item.productId,productName:item.productName,quantity,unit:item.unit||'pcs',unitCost:item.unitCost,lineTotal});
   const product=products.find(p=>p.id===item.productId);if(!product)throw Error('Produk retur tidak ditemukan di master produk');
-  const next=Number(product.stock||0)-quantity;if(!Number.isSafeInteger(next)||next<0)throw Error('Stok tidak cukup untuk mengembalikan barang ini');
+  const alreadyDeducted=stockDeducted.get(product.id)||0,next=Number(product.stock||0)-alreadyDeducted-quantity;if(!Number.isSafeInteger(next)||next<0)throw Error('Stok tidak cukup untuk mengembalikan barang ini');
+  stockDeducted.set(product.id,alreadyDeducted+quantity);
   const existing=stockWrites.find(w=>w.row.id===product.id);
-  if(existing)existing.row.stock-=quantity;else stockWrites.push({store:'promoProducts',row:{...product,stock:next,updatedAt:new Date().toISOString()}});
+  if(existing)existing.row.stock=next;else stockWrites.push({store:'promoProducts',row:{...product,stock:next,updatedAt:new Date().toISOString()}});
   movementWrites.push({store:'stockMovements',row:{id:id(),productId:item.productId,type:'purchase_return',quantity:-quantity,date,note:'Retur pembelian '+purchase.purchaseNumber,referenceId:purchase.id,createdAt:new Date().toISOString()}});
  }
  if(!Number.isSafeInteger(returnTotal)||returnTotal<0||returnTotal>Number(purchase.total)-Number(purchase.returnedAmount||0))throw Error('Nilai retur melebihi sisa nilai pembelian');
