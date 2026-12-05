@@ -401,17 +401,17 @@ async function render() {
   } else if (page === 'reports') {
     const inc=d.cashflows.filter(x=>x.type==='income').reduce((n,x)=>n+Number(x.amount||0),0);
     const exp=d.cashflows.filter(x=>x.type==='expense').reduce((n,x)=>n+Number(x.amount||0),0);
-    const open=d.invoices.reduce((n,x)=>n+Math.max(0,Number(x.total)-Number(x.paidAmount)),0);
+    const open=d.invoices.reduce((n,x)=>n+Math.max(0,Number(x.total)-Number(x.returnedAmount||0)-Number(x.paidAmount)),0);
     const salesTotal=d.sales.reduce((n,x)=>n+Number(x.total||0)-Number(x.returnedAmount||0),0);
     const grossProfit=d.sales.reduce((n,x)=>n+Number(x.profit??(Number(x.total||0)-Number(x.costTotal||0))),0);
     const customerReceivables=d.sales.reduce((n,x)=>n+Math.max(0,Number(x.balance??(x.total-x.paidAmount))),0);
-    const purchaseTotal=d.purchases.reduce((n,x)=>n+Number(x.total||0),0);
+    const purchaseTotal=d.purchases.reduce((n,x)=>n+Number(x.total||0)-Number(x.returnedAmount||0),0);
     const inventoryValue=d.products.reduce((n,x)=>n+Number(x.stock||0)*Number(x.costPrice||0),0);
     const saleItems=await S.listSaleItems();
     const returnItems=await S.listSalesReturnItems();
     const returnedByItem=new Map();for(const item of returnItems)returnedByItem.set(item.saleItemId,(returnedByItem.get(item.saleItemId)||0)+Number(item.quantity||0));
     const supplierTotals=new Map();
-    for(const p of d.purchases){const k=p.supplierName||'Supplier tidak diketahui';supplierTotals.set(k,(supplierTotals.get(k)||0)+Number(p.total||0));}
+    for(const p of d.purchases){const k=p.supplierName||'Supplier tidak diketahui';supplierTotals.set(k,(supplierTotals.get(k)||0)+Number(p.total||0)-Number(p.returnedAmount||0));}
     const supplierRows=[...supplierTotals.entries()].sort((x,y)=>y[1]-x[1]).map(([name,total])=>'<tr><td>'+esc(name)+'</td><td class="amount">'+fmt(total)+'</td></tr>');
     const productTotals=new Map();
     for(const item of saleItems){const key=item.productName||'Produk',returned=returnedByItem.get(item.id)||0,remaining=Math.max(0,Number(item.quantity||0)-returned);const current=productTotals.get(key)||{quantity:0,total:0};current.quantity+=remaining;current.total+=remaining*Number(item.unitPrice||0);productTotals.set(key,current);}
