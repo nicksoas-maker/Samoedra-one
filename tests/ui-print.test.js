@@ -10,6 +10,12 @@ const [app, css, index, sw] = await Promise.all([
 
 assert.match(app, /const APP_VERSION = 'V2\.17';/);
 assert.match(app, /data-action="print-page"/);
+assert.match(app, /page === 'masters'/);
+assert.match(app, /data-action="new-master-customer"/);
+assert.match(app, /data-action="new-master-product"/);
+assert.match(app, /data-del-customer/);
+assert.match(app, /data-del-product/);
+assert.match(css, /\.bottomnav[^}]*overflow-x:auto/s);
 assert.match(app, /if \(a === 'print-page'\) \{ window\.print\(\); return; \}/);
 assert.match(css, /@media print\s*\{/);
 assert.match(css, /\.bottomnav[^}]*display:none/s);
