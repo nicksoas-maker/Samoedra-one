@@ -71,3 +71,10 @@ assert.match(css, /s31-compact-kpis/);
 assert.match(app, /CLAIM &amp; TUKAR|CLAIM & TUKAR/);
 assert.match(app, /PRODUK BIASA/);
 assert.match(app, /\\b\(\?:CLAIM\|TUKAR\)\\b/);
+
+assert.match(app, /const menu=\[\['sales','Penjualan','sales'\].*\['reports','Laporan','report'\]\];/);
+assert.match(css, /\.btn\{min-height:48px/);
+assert.match(css, /\.s31-compact-menu-card\{min-height:146px/);
+assert.match(css, /@media\(min-width:900px\)[\s\S]*\.bottomnav\{top:0;bottom:0;left:0/);
+assert.match(css, /@media\(max-width:899px\)[\s\S]*\.s31-compact-menu-grid\{grid-template-columns:repeat\(2/);
+console.log('Enterprise visual hierarchy checks: PASS');
