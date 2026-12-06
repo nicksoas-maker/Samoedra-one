@@ -1,6 +1,6 @@
 const DB_NAME = 'samoedra_one_db';
-const DB_VERSION = 10;
-const STORES = ['meta', 'suppliers', 'invoices', 'invoicePayments', 'cashflows', 'promoEntries', 'promoRedemptions', 'promoCustomers', 'promoBrands', 'promoDistributors', 'promoProducts', 'sales', 'saleItems', 'salePayments', 'stockMovements', 'purchases', 'purchaseItems', 'salesReturns', 'salesReturnItems', 'purchaseReturns', 'purchaseReturnItems', 'supplierCreditApplications', 'supplierCreditSettlements'];
+const DB_VERSION = 11;
+const STORES = ['meta', 'suppliers', 'invoices', 'invoicePayments', 'cashflows', 'promoEntries', 'promoRedemptions', 'promoCustomers', 'promoBrands', 'promoDistributors', 'promoProducts', 'sales', 'saleItems', 'salePayments', 'stockMovements', 'purchases', 'purchaseItems', 'salesReturns', 'salesReturnItems', 'purchaseReturns', 'purchaseReturnItems', 'supplierCreditApplications', 'supplierCreditSettlements', 'productReportRows'];
 const LS_PREFIX = 'samoedra_one_v2_fallback_';
 
 let cachedDB = null;
