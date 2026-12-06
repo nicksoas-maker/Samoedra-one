@@ -12,10 +12,10 @@ export default {
     }
 
     if (url.pathname === '/api/ai' && request.method === 'POST') {
-      if (!env.SYNC_SECRET) {
-        return Response.json({ error: 'SYNC_SECRET belum dikonfigurasi di Cloudflare Worker.' }, { status: 503, headers: corsHeaders });
+      if (!env.AI_SECRET) {
+        return Response.json({ error: 'AI_SECRET belum dikonfigurasi di Cloudflare Worker.' }, { status: 503, headers: corsHeaders });
       }
-      if ((request.headers.get('Authorization') || '') !== `Bearer ${env.SYNC_SECRET}`) {
+      if ((request.headers.get('Authorization') || '') !== `Bearer ${env.AI_SECRET}`) {
         return Response.json({ error: 'Token akses AI tidak cocok.' }, { status: 401, headers: corsHeaders });
       }
       if (!env.AI) {
