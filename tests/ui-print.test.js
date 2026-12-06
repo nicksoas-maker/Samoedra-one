@@ -9,7 +9,7 @@ const [app, store, css, index, sw] = await Promise.all([
   readFile(new URL('../sw.js', import.meta.url), 'utf8')
 ]);
 
-assert.match(app, /const APP_VERSION = 'V2.40';/);
+assert.match(app, /const APP_VERSION = 'V2.43';/);
 assert.match(app, /s31-color-summary/);
 assert.match(app, /s31-compact-menu-grid/);
 assert.match(app, /\['reminders'.*'Pengingat'\]/);
