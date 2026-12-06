@@ -1,10 +1,13 @@
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    const requestOrigin = request.headers.get('Origin') || '';
     const corsHeaders = {
-      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Origin': requestOrigin || url.origin,
+      'Access-Control-Allow-Credentials': 'true',
       'Access-Control-Allow-Methods': 'POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization'
+      'Access-Control-Allow-Headers': 'Content-Type',
+      'Vary': 'Origin'
     };
 
     if (request.method === 'OPTIONS') {
@@ -12,11 +15,9 @@ export default {
     }
 
     if (url.pathname === '/api/ai' && request.method === 'POST') {
-      if (!env.AI_SECRET) {
-        return Response.json({ error: 'AI_SECRET belum dikonfigurasi di Cloudflare Worker.' }, { status: 503, headers: corsHeaders });
-      }
-      if ((request.headers.get('Authorization') || '') !== `Bearer ${env.AI_SECRET}`) {
-        return Response.json({ error: 'Token akses AI tidak cocok.' }, { status: 401, headers: corsHeaders });
+      const access = await verifyCloudflareAccess(request, env);
+      if (!access.ok) {
+        return Response.json({ error: access.error }, { status: access.status, headers: corsHeaders });
       }
       if (!env.AI) {
         return Response.json({ error: 'Workers AI belum diaktifkan pada konfigurasi Cloudflare.' }, { status: 503, headers: corsHeaders });
@@ -192,6 +193,58 @@ export default {
     }));
   }
 };
+
+let accessJwksCache = null;
+let accessJwksExpiresAt = 0;
+
+function decodeBase64Url(value) {
+  const normalized = value.replace(/-/g, '+').replace(/_/g, '/');
+  const padded = normalized + '='.repeat((4 - normalized.length % 4) % 4);
+  return Uint8Array.from(atob(padded), char => char.charCodeAt(0));
+}
+
+async function verifyCloudflareAccess(request, env) {
+  const teamDomain = String(env.CF_ACCESS_TEAM_DOMAIN || '').trim().replace(/^https?:\/\//, '').replace(/\/$/, '');
+  const audience = String(env.CF_ACCESS_AUD || '').trim();
+  const allowedEmail = String(env.AI_ALLOWED_EMAIL || '').trim().toLowerCase();
+  if (!teamDomain || !audience || !allowedEmail) {
+    return { ok: false, status: 503, error: 'Login OTP SAMOEDRA AI belum dikonfigurasi lengkap di Cloudflare.' };
+  }
+  const token = request.headers.get('CF-Access-Jwt-Assertion') || '';
+  if (!token) return { ok: false, status: 401, error: 'Sesi login belum aktif. Login OTP Cloudflare Access terlebih dahulu, lalu coba lagi.' };
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 3) throw new Error('JWT tidak valid');
+    const header = JSON.parse(new TextDecoder().decode(decodeBase64Url(parts[0])));
+    const claims = JSON.parse(new TextDecoder().decode(decodeBase64Url(parts[1])));
+    const issuer = 'https://' + teamDomain;
+    const now = Math.floor(Date.now() / 1000);
+    const audiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
+    if (header.alg !== 'RS256' || claims.iss !== issuer || !audiences.includes(audience) ||
+        !Number.isFinite(claims.exp) || claims.exp <= now ||
+        (claims.nbf && claims.nbf > now) ||
+        String(claims.email || '').toLowerCase() !== allowedEmail) {
+      throw new Error('Klaim sesi tidak cocok');
+    }
+    if (!accessJwksCache || accessJwksExpiresAt <= now) {
+      const response = await fetch(issuer + '/cdn-cgi/access/certs');
+      if (!response.ok) throw new Error('Tidak dapat mengambil kunci verifikasi Access');
+      const certs = await response.json();
+      if (!Array.isArray(certs.keys)) throw new Error('Format kunci Access tidak valid');
+      accessJwksCache = certs.keys;
+      accessJwksExpiresAt = now + 3600;
+    }
+    const jwk = accessJwksCache.find(key => key.kid === header.kid && key.kty === 'RSA');
+    if (!jwk) throw new Error('Kunci penandatangan tidak ditemukan');
+    const publicKey = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+    const valid = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', publicKey, decodeBase64Url(parts[2]), new TextEncoder().encode(parts[0] + '.' + parts[1]));
+    if (!valid) throw new Error('Tanda tangan sesi tidak valid');
+    return { ok: true, email: claims.email };
+  } catch (error) {
+    console.warn('Cloudflare Access verification failed:', error?.message || error);
+    return { ok: false, status: 401, error: 'Sesi login OTP tidak valid atau sudah kedaluwarsa. Silakan login ulang.' };
+  }
+}
 
 function normalizePhone(raw) {
   let digits = String(raw || '').replace(/\D/g, '');
