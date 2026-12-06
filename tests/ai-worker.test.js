@@ -49,12 +49,14 @@ globalThis.fetch = async (url, options) => {
   return originalFetch(url, options);
 };
 const body = { question: 'Bagaimana kondisi bisnis?', history: [], context: { overview: { totalSales: 100000 } } };
-const makeRequest = async (payload = body, token = await makeToken(), origin = 'https://example.test') =>
-  new Request('https://example.test/api/ai', {
+const makeRequest = async (payload = body, token, origin = 'https://example.test') => {
+  const jwt = token || await makeToken();
+  return new Request('https://example.test/api/ai', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'CF-Access-Jwt-Assertion': token, Origin: origin },
+    headers: { 'Content-Type': 'application/json', 'CF-Access-Jwt-Assertion': jwt, Origin: origin },
     body: JSON.stringify(payload)
   });
+};
 
 const missingSession = await worker.fetch(new Request('https://example.test/api/ai', {
   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
