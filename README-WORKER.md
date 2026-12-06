@@ -29,13 +29,15 @@ Folder ini berisi implementasi sisi server untuk mengirim pengingat tagihan otom
 - Halaman AI berada di menu **Lainnya → SAMOEDRA AI**.
 - AI menerima ringkasan bisnis read-only dari browser: omzet dan laba kotor transaksi, stok, pembelian supplier, tagihan supplier, piutang, arus kas, serta ringkasan laporan produk historis.
 - Nomor telepon, alamat, dan catatan pribadi pelanggan/supplier tidak dimasukkan ke ringkasan AI.
-- Endpoint `POST /api/ai` dilindungi Bearer `SYNC_SECRET`, membatasi ukuran request, dan tidak memiliki fungsi untuk menulis transaksi atau stok.
+- Endpoint `POST /api/ai` dilindungi Cloudflare Access OTP. Worker memverifikasi tanda tangan JWT, issuer, audience, masa berlaku, dan email pemilik yang diizinkan.
+- Buat aplikasi Self-hosted Cloudflare Access dengan Application URL Worker dan path `/api/ai`, aktifkan One-time PIN, lalu buat policy Allow hanya untuk email pemilik.
+- Atur Worker variables `CF_ACCESS_TEAM_DOMAIN` (contoh `nama-akun.cloudflareaccess.com`), `CF_ACCESS_AUD` (AUD Tag dari aplikasi Access), dan `AI_ALLOWED_EMAIL` (email pemilik).
 - Wrangler membutuhkan binding Workers AI:
   ```toml
   [ai]
   binding = "AI"
   ```
 - Model awal: `@cf/google/gemma-4-26b-a4b-it`. Cloudflare mendokumentasikan alokasi gratis 10.000 Neurons per hari pada Workers Free; pemakaian di atas kuota tidak diproses pada paket Free sampai kuota harian reset. Periksa dashboard Cloudflare untuk pemakaian aktual.
-- Sebelum digunakan, pastikan `SYNC_SECRET` sudah disetel sebagai Worker Secret dan token yang sama disimpan di Pengaturan aplikasi. Deploy Worker setelah meninjau konfigurasi binding.
+- Sebelum digunakan, konfigurasi Cloudflare Access OTP dan tiga Worker variables di atas. `SYNC_SECRET` tetap hanya untuk Sync Tagihan.
 - Percakapan tidak disimpan ke database; riwayat chat hanya berada sementara di memori halaman dan hilang saat halaman dimuat ulang.
 - Jangan aktifkan di produksi sebelum pengujian endpoint dan tampilan Android selesai.
