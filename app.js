@@ -1084,21 +1084,21 @@ async function buildAiBusinessContext() {
 }
 
 async function handleAiDataCommand(question) {
-  let m = question.match(/^\\s*(?:tolong\\s+)?(?:tambahkan|tambah|buat)\\s+supplier\\s+(.{2,120})\\s*$/i);
+  let m = question.match(/^\s*(?:tolong\s+)?(?:tambahkan|tambah|buat)\s+supplier\s+(.{2,120})\s*$/i);
   if (m) {
     const name=m[1].trim();
     if (!confirm('Konfirmasi tambah supplier: '+name+'?')) return 'Penambahan supplier dibatalkan.';
     const row=await S.addSupplier(name);
     return 'Supplier '+row.name+' berhasil ditambahkan ke database.';
   }
-  m = question.match(/^\\s*(?:tolong\\s+)?(?:tambahkan|tambah|buat)\\s+(?:pelanggan|customer)\\s+(.{2,120})\\s*$/i);
+  m = question.match(/^\s*(?:tolong\s+)?(?:tambahkan|tambah|buat)\s+(?:pelanggan|customer)\s+(.{2,120})\s*$/i);
   if (m) {
     const name=m[1].trim();
     if (!confirm('Konfirmasi tambah pelanggan: '+name+'?')) return 'Penambahan pelanggan dibatalkan.';
     const row=await S.addCustomer(name);
     return 'Pelanggan '+row.name+' berhasil ditambahkan ke database.';
   }
-  m = question.match(/^\\s*(?:tolong\\s+)?(?:tambahkan|tambah|buat)\\s+produk\\s+(.{2,100}?)\\s+(?:supplier|dari)\\s+(.{2,120})\\s*$/i);
+  m = question.match(/^\s*(?:tolong\s+)?(?:tambahkan|tambah|buat)\s+produk\s+(.{2,100}?)\s+(?:supplier|dari)\s+(.{2,120})\s*$/i);
   if (m) {
     const name=m[1].trim(), supplierName=m[2].trim();
     const suppliers=await S.listSuppliers();
@@ -1126,10 +1126,10 @@ document.addEventListener('submit', async (e) => {
   let fileContext='';
   if(file){
     if(file.size>1024*1024) { toast('File maksimal 1 MB.'); return; }
-    if(!/\\.(csv|txt)$/i.test(file.name)){toast('Untuk saat ini pilih CSV atau TXT.');return;}
-    fileContext='\\n\\nISI FILE '+file.name+':\\n'+(await file.text()).slice(0,3000);
+    if(!/\.(csv|txt)$/i.test(file.name)){toast('Untuk saat ini pilih CSV atau TXT.');return;}
+    fileContext='\n\nISI FILE '+file.name+':\n'+(await file.text()).slice(0,3000);
   }
-  aiMessages.push({ role: 'user', content: question+(fileContext?'\\n\\n'+fileContext:'') });
+  aiMessages.push({ role: 'user', content: question+(fileContext?'\n\n'+fileContext:'') });
   aiMessages = aiMessages.slice(-12);
   aiBusy = true;
   await render();
