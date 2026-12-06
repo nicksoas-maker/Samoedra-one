@@ -5,7 +5,7 @@ import { exportMasterCSV, importMasterCSV } from './master-transfer.js';
 import { previewProductReportCSV, saveProductReportRows, listProductReportRows, exportProductReportCSV } from './product-report-transfer.js';
 import { KASIR_SAKU_PRODUCT_NAMES } from './kasir-saku-product-names.js';
 
-const APP_VERSION = 'V2.49';
+const APP_VERSION = 'V2.50';
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -171,7 +171,7 @@ async function render() {
 
 
   if (page === 'datahub') {
-    content='<div class="simple-hub"><h1>Data</h1><p>Kelola data usaha dalam satu tempat.</p><div class="simple-hub-grid"><button data-page="masters"><span>♙</span><b>Pelanggan & Produk</b><small>Database usaha</small></button><button data-page="suppliers"><span>♧</span><b>Supplier</b><small>Daftar pemasok</small></button><button data-page="stock"><span>▦</span><b>Stok</b><small>Persediaan barang</small></button></div></div>';
+    content='<div class="simple-hub"><h1>Data</h1><p>Kelola data usaha dalam satu tempat.</p><div class="simple-hub-grid"><button data-page="customers"><span>♙</span><b>Pelanggan & Produk</b><small>Database usaha</small></button><button data-page="suppliers"><span>♧</span><b>Supplier</b><small>Daftar pemasok</small></button><button data-page="stock"><span>▦</span><b>Stok</b><small>Persediaan barang</small></button></div></div>';
   } else if (page === 'transhub') {
     content='<div class="simple-hub"><h1>Transaksi</h1><p>Catat barang masuk dan penjualan.</p><div class="simple-hub-grid"><button data-page="sales"><span>↗</span><b>Penjualan</b><small>Transaksi pelanggan</small></button><button data-page="purchases"><span>↙</span><b>Pembelian</b><small>Barang dari supplier</small></button></div></div>';
   } else if (page === 'more') {
@@ -301,12 +301,24 @@ async function render() {
       report:ico('<path d="M4 19V5M4 19h17"/><path d="m7 15 4-4 3 2 6-7"/>'),
       reminder:ico('<path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4M12 3V2"/>')
     };
-    const menu=[['sales','Penjualan','sales'],['purchases','Pembelian','purchase'],['invoices','Piutang & Tagihan','cash'],['stock','Stok','stock'],['masters','Pelanggan','customer'],['suppliers','Supplier','supplier'],['reminders','Pengingat','reminder'],['reports','Laporan','report']];
+    const menu=[['sales','Penjualan','sales'],['purchases','Pembelian','purchase'],['stock','Persediaan','stock'],['customers','Pelanggan','customer'],['products','Produk','cash'],['suppliers','Supplier','supplier'],['invoices','Utang Supplier','cash'],['cashflow','Keuangan','cash'],['promo','Promo & Hadiah','reminder'],['reminders','Pengingat','reminder'],['reports','Laporan','report']];
     content='<section class="s31-compact-head"><div class="s31-compact-brand"><span class="s31-compact-logo">S<span>O</span></span><div><b>SAMOEDRA ONE</b><small>SMART BUSINESS PLATFORM</small></div><span class="s31-online"><i></i>'+esc(getStorageMode())+'</span></div><div class="s31-compact-welcome"><div><strong>Selamat datang, Bos.</strong><small>'+esc(formatIndoDate(todayKey))+' · Kendali seluruh bisnis</small></div><div class="s31-quick-actions"><button data-action="new-sale">＋ Jual</button><button data-action="new-purchase">＋ Beli</button></div></div></section>'+
       '<section class="s31-color-summary"><div class="s31-color-summary-head"><div><b>Ringkasan usaha</b><small>Pantau kondisi bisnis sekilas</small></div><button data-page="reports">Lihat laporan →</button></div><div class="s31-color-kpis"><button class="s31-color-kpi s31-kpi-sales" data-page="sales"><span class="s31-color-kpi-icon">↗</span><small>Penjualan bulan ini</small><strong>'+fmt(monthSales)+'</strong><em>Hari ini '+fmt(todaySales)+'</em></button><button class="s31-color-kpi s31-kpi-receivable" data-page="invoices"><span class="s31-color-kpi-icon">◉</span><small>Piutang pelanggan</small><strong>'+fmt(receivables)+'</strong><em>Tagihan pelanggan</em></button><button class="s31-color-kpi s31-kpi-debt" data-page="invoices"><span class="s31-color-kpi-icon">▤</span><small>Utang supplier</small><strong>'+fmt(supplierDebt)+'</strong><em>Kewajiban usaha</em></button><button class="s31-color-kpi s31-kpi-stock" data-page="stock"><span class="s31-color-kpi-icon">▦</span><small>Stok tersedia</small><strong>'+stockUnits.toLocaleString("id-ID")+' unit</strong><em>Jumlah persediaan</em></button></div></section>'+
       '<button class="s31-compact-alert '+(reminders.length?'has-reminders':'no-reminders')+'" data-page="reminders"><span>🔔</span><b>'+(reminders.length?reminders.length+' pengingat tagihan perlu diperhatikan':'Pengingat tagihan — tidak ada yang mendesak')+'</b><i>›</i></button>'+
       '<section class="s31-compact-menu"><div class="s31-compact-menu-head"><div><b>Menu utama</b><small>Akses cepat operasional usaha</small></div><button data-page="more">Semua menu →</button></div><div class="s31-compact-menu-grid">'+menu.map(([id,label,key])=>'<button class="s31-compact-menu-card" data-page="'+id+'"><span class="s31-compact-menu-icon s31-compact-'+key+'">'+icons[key]+'</span><b>'+label+'</b></button>').join('')+'</div></section>'+
       '<div class="s31-compact-footer">SAMOEDRA ONE · Semua aktivitas tersimpan otomatis</div>';
+
+  } else if (page === 'customers') {
+    const customers=await S.listPromoCustomers();
+    const customerRows=customers.slice().sort((a,b)=>a.name.localeCompare(b.name,'id')).filter(x=>(x.name+' '+(x.phone||'')+' '+(x.address||'')).toLocaleLowerCase('id-ID').includes(search.toLocaleLowerCase('id-ID'))).map(x=>'<tr><td><b>'+esc(x.name)+'</b><div class="muted">'+esc(x.phone||'-')+(x.address?' • '+esc(x.address):'')+'</div></td><td><div class="actions"><button class="btn light small" data-edit-customer="'+esc(x.id)+'">Edit</button><button class="btn danger small" data-del-customer="'+esc(x.id)+'">Hapus</button></div></td></tr>');
+    content='<div class="welcome"><div><h1>Pelanggan</h1><div class="muted">Database pelanggan dan toko untuk transaksi serta operasional.</div></div><button class="btn gold" data-action="new-master-customer">+ Pelanggan</button></div><div class="section-head"><input class="search" id="search" placeholder="Cari nama, nomor HP, atau alamat..." value="'+esc(search)+'"></div>'+table(['Nama pelanggan / toko','Aksi'],customerRows,'Belum ada pelanggan. Tambahkan data pelanggan pertama.')+'<div class="section notice">Data pelanggan dipakai bersama oleh transaksi penjualan. Mengubah data di sini tidak menghapus riwayat nota.</div>';
+  } else if (page === 'products') {
+    const products=await S.listPromoProducts();
+    const suppliers=await S.listSuppliers();
+    const historicalProductNames=await S.listHistoricalProductNames();
+    const supplierMap=new Map(suppliers.map(x=>[x.id,x.name]));
+    const productRows=products.slice().sort((a,b)=>a.name.localeCompare(b.name,'id')).filter(x=>(x.name+' '+(x.sku||'')+' '+(x.distributorName||'')).toLocaleLowerCase('id-ID').includes(search.toLocaleLowerCase('id-ID'))).map(x=>'<tr><td><b>'+esc(x.name)+'</b><div class="muted">'+esc(x.sku||'-')+'</div></td><td>'+esc(supplierMap.get(x.distributorId)||x.distributorName||'-')+'</td><td>'+Number(x.stock||0)+' '+esc(x.unit||'pcs')+'</td><td>'+fmt(x.sellPrice||0)+'</td><td><div class="actions"><button class="btn light small" data-edit-product="'+esc(x.id)+'">Edit</button><button class="btn danger small" data-del-product="'+esc(x.id)+'">Hapus</button></div></td></tr>');
+    content='<div class="welcome"><div><h1>Produk</h1><div class="muted">Pusat pengelolaan barang, harga, satuan, stok, dan supplier.</div></div><button class="btn gold" data-action="new-master-product">+ Produk</button></div><div class="section-head"><input class="search" id="search" placeholder="Cari nama produk, SKU, atau supplier..." value="'+esc(search)+'"></div>'+table(['Produk / SKU','Supplier','Stok','Harga jual','Aksi'],productRows,'Belum ada produk. Tambahkan produk pertama dan hubungkan dengan supplier.')+'<section class="section card"><div class="section-head"><h2>Referensi nama produk historis</h2><span class="badge">'+historicalProductNames.length+' nama</span></div><div class="muted" style="margin:0 0 10px">Arsip Kasir Saku 2022–2026 untuk membantu pencarian dan pencocokan nama. Arsip ini tidak mengubah stok atau transaksi.</div>'+table(['Nama produk','Kelompok'],historicalProductNames.slice().sort((a,b)=>a.localeCompare(b,'id')).map(name=>'<tr><td><b>'+esc(name)+'</b></td><td><span class="badge">'+(/\b(?:CLAIM|TUKAR)\b/i.test(name)?'CLAIM & TUKAR':'PRODUK BIASA')+'</span></td></tr>'),'Belum ada nama produk historis.')+'</section><div class="section notice">Rancangan atribut merek akan ditata pada tahap model produk. Tahap navigasi ini tidak mengubah relasi data agar data lama tetap aman.</div>';
   } else if (page === 'masters') {
     const customers=await S.listPromoCustomers();
     const products=await S.listPromoProducts();
@@ -682,8 +694,8 @@ async function action(a, trigger) {
   if (a === 'new-sale') {
     const customers=await S.listCustomers(),products=await S.listProducts();
     const available=products.filter(x=>Number(x.stock||0)>0&&Number(x.sellPrice||0)>0);
-    if(!customers.length){toast('Tambahkan pelanggan terlebih dahulu');page='masters';return render();}
-    if(!available.length){toast('Tambahkan produk dengan stok dan harga jual terlebih dahulu');page='masters';return render();}
+    if(!customers.length){toast('Tambahkan pelanggan terlebih dahulu');page='customers';return render();}
+    if(!available.length){toast('Tambahkan produk dengan stok dan harga jual terlebih dahulu');page='products';return render();}
     const opts=available.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+' — stok '+Number(x.stock||0)+' '+esc(x.unit||'pcs')+' — '+fmt(x.sellPrice)+'</option>').join('');
     const row=(i)=>'<div class="sale-line" data-sale-row="'+i+'"><div class="formgrid">'+selectField('Produk','sale_product_'+i,opts)+field('Jumlah','sale_qty_'+i,'number',true,'min="1" step="1" value="1"')+'</div></div>';
     const form='<div class="formgrid">'+selectField('Pelanggan','customerId',customers.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join(''))+field('Tanggal penjualan','date','date',true,'value="'+today()+'"')+'</div><div class="section"><b>Barang yang dijual</b><div id="saleRows" data-next-index="1">'+row(0)+'</div><button class="btn light small" type="button" data-add-sale-item>+ Tambah produk</button></div><div class="formgrid section">'+field('Pembayaran diterima sekarang (Rp)','paidAmount','number',true,'min="0" step="1" value="0"')+'<div class="field"><label>Catatan</label><input name="notes" maxlength="250"></div></div><div class="notice">Harga jual dan modal diambil dari database produk. Stok akan berkurang otomatis setelah transaksi berhasil disimpan.</div>';
@@ -725,7 +737,7 @@ async function action(a, trigger) {
   if (a === 'new-purchase') {
     const suppliers=await S.listSuppliers(),products=await S.listProducts();
     if(!suppliers.length){toast('Tambahkan supplier terlebih dahulu');page='suppliers';return render();}
-    if(!products.length){toast('Tambahkan produk terlebih dahulu');page='masters';return render();}
+    if(!products.length){toast('Tambahkan produk terlebih dahulu');page='products';return render();}
     const supplierOptions=suppliers.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');
     const productOptions=products.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+' ('+esc(x.distributorName||'Supplier')+')</option>').join('');
     const row=i=>'<div class="sale-line" data-purchase-row="'+i+'"><div class="formgrid">'+selectField('Produk','purchase_product_'+i,productOptions)+field('Jumlah masuk','purchase_qty_'+i,'number',true,'min="1" step="1" value="1"')+field('Harga modal per satuan (Rp)','purchase_cost_'+i,'number',true,'min="0" step="1" value="0"')+'</div></div>';
