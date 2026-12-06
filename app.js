@@ -1085,7 +1085,7 @@ async function buildAiBusinessContext() {
   const noStock = d.products.filter(x => Number(x.stock || 0) <= 0).slice(0, 10).map(x => String(x.name || 'Produk').slice(0, 80));
   return JSON.stringify({
     tanggal: today(),
-    usaha: String(d.profile || 'BERKAH SAMOEDRA ALAM').slice(0, 100),
+    usaha: String(d.profile || 'Perusahaan').slice(0, 100),
     penjualan: { jumlahTransaksi: d.sales.length, omzetBersihSemuaData: salesNet, sudahDibayar: salesPaid, piutangTersisa: receivables, omzetHariIni: todaySales },
     tagihanSupplier: { jumlahTagihan: d.invoices.length, totalBersih: invoiceNet, sudahDiselesaikan: invoicePaid, utangTersisa: payables, tagihanTerlambat: overdue },
     arusKasTercatat: { totalPemasukan: income, totalPengeluaran: expense, selisih: income - expense },
