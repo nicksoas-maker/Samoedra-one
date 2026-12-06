@@ -1,14 +1,17 @@
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    const corsHeaders = {
-      'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization'
-    };
+    const corsHeaders = buildCorsHeaders(request, env);
 
     if (request.method === 'OPTIONS') {
+      if (request.headers.get('Origin') && !corsHeaders['Access-Control-Allow-Origin']) {
+        return Response.json({ error: 'Asal permintaan tidak diizinkan.' }, { status: 403, headers: noStoreHeaders() });
+      }
       return new Response(null, { status: 204, headers: corsHeaders });
+    }
+
+    if (request.headers.get('Origin') && !corsHeaders['Access-Control-Allow-Origin']) {
+      return Response.json({ error: 'Asal permintaan tidak diizinkan.' }, { status: 403, headers: noStoreHeaders() });
     }
 
     if (url.pathname === '/api/ai/login' && request.method === 'POST') {
@@ -210,6 +213,25 @@ export default {
   }
 };
 
+
+function buildCorsHeaders(request, env) {
+  const requestOrigin = request.headers.get('Origin');
+  const ownOrigin = new URL(request.url).origin;
+  const configuredOrigins = String(env.APP_ORIGINS || '')
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean);
+  const allowedOrigins = new Set([ownOrigin, ...configuredOrigins]);
+  const headers = {
+    'Vary': 'Origin',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization'
+  };
+  if (requestOrigin && allowedOrigins.has(requestOrigin)) {
+    headers['Access-Control-Allow-Origin'] = requestOrigin;
+  }
+  return headers;
+}
 
 function noStoreHeaders() {
   return { 'Cache-Control': 'no-store', 'Content-Type': 'application/json; charset=utf-8' };
