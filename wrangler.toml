@@ -25,3 +25,7 @@ id = "bd73b04179354b6bae66766b2ce8961c"
 directory = "./"
 binding = "ASSETS"
 run_worker_first = ["/api/*"]
+
+# Workers AI binding untuk SAMOEDRA AI (menggunakan alokasi gratis harian Cloudflare).
+[ai]
+binding = "AI"
