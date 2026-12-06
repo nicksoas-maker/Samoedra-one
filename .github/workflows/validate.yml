@@ -2,7 +2,7 @@ name: Validate SAMOEDRA ONE
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, "feature/multiuser-foundation"]
   push:
     branches: [main, "feature/v2.6-multi-whatsapp", "feature/promo-claim-v1", "feature/v2.8-promo-business-flow", "fix/v2.8-unit-remaining-check", "feature/ocean-blue-mobile-foundation"]
 
@@ -19,7 +19,7 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           set -e
-          for file in app.js store.js worker.js storage-idb.js backup-engine.js master-transfer.js product-report-transfer.js; do
+          for file in app.js store.js worker.js storage-idb.js backup-engine.js master-transfer.js product-report-transfer.js authorization.js; do
             if [ -f "$file" ]; then
               echo "Checking $file"
               node --input-type=module --check < "$file"
@@ -33,5 +33,7 @@ jobs:
         run: node --experimental-default-type=module tests/sales-stock.test.js
       - name: Test secure Worker sync and scheduled reminders
         run: node --experimental-default-type=module tests/worker.test.js
+      - name: Test role permissions and tenant isolation
+        run: node --experimental-default-type=module tests/authorization.test.js
       - name: Validate Cloudflare Worker bundle without deploying
         run: npx --yes wrangler@4 deploy --dry-run --outdir /tmp/samoedra-one-worker-build
