@@ -246,7 +246,7 @@ async function render() {
         for(const item of g.items.values())lines.push('Barang: '+item.name+' — '+item.quantity+' '+(item.unit||'pcs'));
         lines.push('');
       }
-      const msg=lines.join('\\n');
+      const msg=lines.join('\n');
       const goods=(x.itemsHanded||[]).map(y=>y.name+' '+y.quantity+' '+(y.unit||'pcs')).join(', ');
       return '<tr><td>'+esc(formatIndoDate(x.redemptionDate))+'</td><td>'+esc(x.distributor)+'</td><td>'+esc(x.brand)+'</td><td>'+fmt(x.cashHanded)+'</td><td>'+esc(goods||'-')+'</td><td><a class="btn wa small" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text='+encodeURIComponent(msg)+'">WA</a></td></tr>';
     });
@@ -1085,7 +1085,7 @@ async function buildAiBusinessContext() {
 
 let sheetJsLoader = null;
 async function readAiAttachment(file) {
-  if (/\\.xlsx$/i.test(file.name)) {
+  if (/\.xlsx$/i.test(file.name)) {
     if (!sheetJsLoader) {
       sheetJsLoader = new Promise((resolve, reject) => {
         if (window.XLSX) return resolve(window.XLSX);
@@ -1102,9 +1102,9 @@ async function readAiAttachment(file) {
     if (!firstSheet) throw new Error('File Excel tidak memiliki sheet.');
     const csv = XLSX.utils.sheet_to_csv(workbook.Sheets[firstSheet]);
     if (!csv.trim()) throw new Error('Sheet pertama Excel kosong.');
-    return 'DATA EXCEL (' + firstSheet + '):\\n' + csv.slice(0, 3000);
+    return 'DATA EXCEL (' + firstSheet + '):\n' + csv.slice(0, 3000);
   }
-  if (/\\.(csv|txt)$/i.test(file.name)) return 'ISI FILE ' + file.name + ':\\n' + (await file.text()).slice(0, 3000);
+  if (/\.(csv|txt)$/i.test(file.name)) return 'ISI FILE ' + file.name + ':\n' + (await file.text()).slice(0, 3000);
   throw new Error('Pilih file Excel .xlsx, CSV, atau TXT.');
 }
 
@@ -1151,7 +1151,7 @@ document.addEventListener('submit', async (e) => {
   let fileContext='';
   if(file){
     if(file.size>1024*1024) { toast('File maksimal 1 MB.'); return; }
-    try { fileContext='\\n\\n'+await readAiAttachment(file); }
+    try { fileContext='\n\n'+await readAiAttachment(file); }
     catch(error) { toast(error?.message || 'File tidak dapat dibaca.'); return; }
   }
   aiMessages.push({ role: 'user', content: question+(fileContext?'\n\n'+fileContext:'') });
@@ -1213,7 +1213,7 @@ document.addEventListener('change', async (e) => {
       const file = e.target.files[0];
       if (!/\.csv$/i.test(file.name)) throw new Error('Untuk tahap ini, simpan file Excel sebagai CSV UTF-8 terlebih dahulu.');
       const preview = previewProductReportCSV(await file.text());
-      const message = 'Periksa sebelum import\\n\\nBaris: '+preview.totalRows+'\\nProduk unik: '+preview.uniqueProducts+'\\nJumlah terjual: '+preview.totalQuantity.toLocaleString('id-ID')+'\\nTotal profit: Rp '+preview.totalProfit.toLocaleString('id-ID',{maximumFractionDigits:2})+'\\nBaris penukaran/klaim supplier: '+preview.negativeRows+'\\nNama produk berulang: '+preview.duplicateRows+'\\n\\nData akan disimpan sebagai laporan historis terpisah dan tidak mengubah transaksi atau stok. Lanjutkan?';
+      const message = 'Periksa sebelum import\n\nBaris: '+preview.totalRows+'\nProduk unik: '+preview.uniqueProducts+'\nJumlah terjual: '+preview.totalQuantity.toLocaleString('id-ID')+'\nTotal profit: Rp '+preview.totalProfit.toLocaleString('id-ID',{maximumFractionDigits:2})+'\nBaris penukaran/klaim supplier: '+preview.negativeRows+'\nNama produk berulang: '+preview.duplicateRows+'\n\nData akan disimpan sebagai laporan historis terpisah dan tidak mengubah transaksi atau stok. Lanjutkan?';
       if (confirm(message)) {
         const result = await saveProductReportRows(preview,file.name);
         toast('Import selesai: '+result.totalRows+' baris tersimpan.');
