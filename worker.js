@@ -19,11 +19,11 @@ export default {
       if (typeof input?.password !== 'string' || input.password.length > 256 || !(await constantTimeTextEqual(input.password, env.AI_LOGIN_PASSWORD))) {
         return Response.json({ error: 'Kata sandi AI salah.' }, { status: 401, headers: noStoreHeaders() });
       }
-      const expires = Math.floor(Date.now() / 1000) + 12 * 60 * 60;
+      const expires = Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60;
       const token = await createAiSession(env.AI_SESSION_SECRET, expires);
       return Response.json({ ok: true, expiresAt: expires }, { status: 200, headers: {
         ...noStoreHeaders(),
-        'Set-Cookie': 'samoedra_ai_session=' + token + '; HttpOnly; Secure; SameSite=Strict; Path=/api/ai; Max-Age=43200'
+        'Set-Cookie': 'samoedra_ai_session=' + token + '; HttpOnly; Secure; SameSite=Lax; Path=/api/ai; Max-Age=2592000'
       }});
     }
 
@@ -34,7 +34,7 @@ export default {
     if (url.pathname === '/api/ai' && request.method === 'GET') {
       const valid = await hasAiSession(request, env);
       const page = valid
-        ? '<h2>Login AI berhasil</h2><p>Sesi AI aktif selama maksimal 12 jam.</p><p><a href="/">Kembali ke SAMOEDRA ONE</a></p>'
+        ? '<h2>Login AI berhasil</h2><p>Sesi AI aktif selama maksimal 30 hari.</p><p><a href="/">Kembali ke SAMOEDRA ONE</a></p>'
         : '<h2>Login AI SAMOEDRA ONE</h2><form id="f"><label>Kata sandi AI</label><input id="p" type="password" required autocomplete="current-password" maxlength="256" style="display:block;width:100%;box-sizing:border-box;padding:14px;margin:10px 0 16px"><button style="padding:13px 20px;background:#075fe5;color:white;border:0;border-radius:9px">Masuk</button></form><p id="m" role="status"></p><script>document.getElementById("f").addEventListener("submit",async e=>{e.preventDefault();const m=document.getElementById("m");m.textContent="Memeriksa…";try{const r=await fetch("/api/ai/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:document.getElementById("p").value})});const j=await r.json();if(!r.ok)throw Error(j.error||"Login gagal");m.textContent="Login berhasil. Kembali ke aplikasi dan kirim pertanyaan AI."}catch(x){m.textContent=x.message}})</script>';
       return new Response('<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI SAMOEDRA ONE</title><body style="font:16px system-ui;max-width:520px;margin:10vh auto;padding:24px;color:#17324d">' + page + '</body></html>', {
         status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }
@@ -248,7 +248,7 @@ async function hasAiSession(request, env) {
   const parts = match[1].split('.');
   if (parts.length !== 2 || !/^\d{10}$/.test(parts[0])) return false;
   const expires = Number(parts[0]);
-  if (expires <= Math.floor(Date.now() / 1000) || expires > Math.floor(Date.now() / 1000) + 13 * 60 * 60) return false;
+  if (expires <= Math.floor(Date.now() / 1000) || expires > Math.floor(Date.now() / 1000) + 31 * 24 * 60 * 60) return false;
   return (await createAiSession(env.AI_SESSION_SECRET, expires)) === match[1];
 }
 
