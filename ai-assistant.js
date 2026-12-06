@@ -78,8 +78,8 @@ export async function buildBusinessContext(data) {
 }
 
 export async function askBusinessAI(question, history, context, config) {
-  const secret = String(config?.syncSecret || '').trim();
-  if (!secret) throw new Error('Token AI belum tersedia. Buka Pengaturan, isi Sync Secret Token yang sama dengan SYNC_SECRET di Cloudflare, lalu simpan.');
+  const secret = String(config?.aiSecret || '').trim();
+  if (!secret) throw new Error('Token AI belum tersedia. Buka Pengaturan SAMOEDRA AI, isi AI Secret Token yang sama dengan AI_SECRET di Cloudflare, lalu simpan.');
   const workerUrl = String(config?.workerUrl || '').trim().replace(/\/+$/, '');
   const endpoint = workerUrl ? workerUrl + '/api/ai' : '/api/ai';
   const response = await fetch(endpoint, {
