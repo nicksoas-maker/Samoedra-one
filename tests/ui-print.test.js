@@ -63,5 +63,6 @@ console.log('Print and mobile UI tests: PASS');
 assert.match(css, /s31-compact-menu-card/);
 assert.match(css, /s31-compact-kpis/);
 
-assert.match(app, /CLAIM SUPPLIER/);
-assert.match(app, /TUKAR \/ PENUKARAN/);
+assert.match(app, /CLAIM &amp; TUKAR|CLAIM & TUKAR/);
+assert.match(app, /PRODUK BIASA/);
+assert.match(app, /\\b\(\?:CLAIM\|TUKAR\)\\b/);
