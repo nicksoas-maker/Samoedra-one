@@ -24,3 +24,18 @@ Folder ini berisi implementasi sisi server untuk mengirim pengingat tagihan otom
    - Jangan aktifkan pengingat otomatis sebelum template disetujui Meta.
 3. Jalankan `npx wrangler deploy`.
 4. Di aplikasi **SAMOEDRA ONE**, buka menu **Pengaturan**, isi **Nomor WhatsApp Pemilik**, **URL Cloudflare Worker**, dan **Sync Secret Token** (wajib), lalu tekan **Sinkronkan tagihan ke server sekarang**.
+
+## SAMOEDRA AI V1 (Draft)
+- Halaman AI berada di menu **Lainnya → SAMOEDRA AI**.
+- AI menerima ringkasan bisnis read-only dari browser: omzet dan laba kotor transaksi, stok, pembelian supplier, tagihan supplier, piutang, arus kas, serta ringkasan laporan produk historis.
+- Nomor telepon, alamat, dan catatan pribadi pelanggan/supplier tidak dimasukkan ke ringkasan AI.
+- Endpoint `POST /api/ai` dilindungi Bearer `SYNC_SECRET`, membatasi ukuran request, dan tidak memiliki fungsi untuk menulis transaksi atau stok.
+- Wrangler membutuhkan binding Workers AI:
+  ```toml
+  [ai]
+  binding = "AI"
+  ```
+- Model awal: `@cf/google/gemma-4-26b-a4b-it`. Cloudflare mendokumentasikan alokasi gratis 10.000 Neurons per hari pada Workers Free; pemakaian di atas kuota tidak diproses pada paket Free sampai kuota harian reset. Periksa dashboard Cloudflare untuk pemakaian aktual.
+- Sebelum digunakan, pastikan `SYNC_SECRET` sudah disetel sebagai Worker Secret dan token yang sama disimpan di Pengaturan aplikasi. Deploy Worker setelah meninjau konfigurasi binding.
+- Percakapan tidak disimpan ke database; riwayat chat hanya berada sementara di memori halaman dan hilang saat halaman dimuat ulang.
+- Jangan aktifkan di produksi sebelum pengujian endpoint dan tampilan Android selesai.
