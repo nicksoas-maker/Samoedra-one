@@ -230,7 +230,7 @@ async function constantTimeTextEqual(a, b) {
 function bytesToBase64Url(bytes) {
   let binary = '';
   for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/g, '');
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
 }
 
 async function createAiSession(secret, expires) {
@@ -243,10 +243,10 @@ async function createAiSession(secret, expires) {
 async function hasAiSession(request, env) {
   if (!env.AI_SESSION_SECRET) return false;
   const cookie = request.headers.get('Cookie') || '';
-  const match = cookie.match(/(?:^|;\\s*)samoedra_ai_session=([A-Za-z0-9._-]+)/);
+  const match = cookie.match(/(?:^|;\s*)samoedra_ai_session=([A-Za-z0-9._-]+)/);
   if (!match) return false;
   const parts = match[1].split('.');
-  if (parts.length !== 2 || !/^\\d{10}$/.test(parts[0])) return false;
+  if (parts.length !== 2 || !/^\d{10}$/.test(parts[0])) return false;
   const expires = Number(parts[0]);
   if (expires <= Math.floor(Date.now() / 1000) || expires > Math.floor(Date.now() / 1000) + 13 * 60 * 60) return false;
   return (await createAiSession(env.AI_SESSION_SECRET, expires)) === match[1];
