@@ -1,44 +1,62 @@
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    const requestOrigin = request.headers.get('Origin') || '';
     const corsHeaders = {
-      'Access-Control-Allow-Origin': requestOrigin || url.origin,
-      'Access-Control-Allow-Credentials': 'true',
+      'Access-Control-Allow-Origin': '*',
       'Access-Control-Allow-Methods': 'POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type',
-      'Vary': 'Origin'
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization'
     };
 
     if (request.method === 'OPTIONS') {
-      return new Response(null, { status: 204, headers: corsHeaders });
+      if (url.pathname === '/api/ai') {
+        const allowedOrigin = String(env.AI_APP_ORIGIN || url.origin).trim();
+        return new Response(null, { status: 204, headers: {
+          ...corsHeaders,
+          'Access-Control-Allow-Origin': allowedOrigin,
+          'Access-Control-Allow-Credentials': 'true',
+          'Access-Control-Allow-Headers': 'Content-Type',
+          'Vary': 'Origin'
+        }});
+      }
+      return new Response(null, { status: 204, headers: aiCorsHeaders });
     }
 
     if (url.pathname === '/api/ai' && request.method === 'POST') {
+      const allowedOrigin = String(env.AI_APP_ORIGIN || url.origin).trim();
+      const requestOrigin = request.headers.get('Origin') || '';
+      const aiCorsHeaders = {
+        ...corsHeaders,
+        'Access-Control-Allow-Origin': allowedOrigin,
+        'Access-Control-Allow-Credentials': 'true',
+        'Vary': 'Origin'
+      };
+      if (requestOrigin && requestOrigin !== allowedOrigin) {
+        return Response.json({ error: 'Asal permintaan tidak diizinkan.' }, { status: 403, headers: aiCorsHeaders });
+      }
       const access = await verifyCloudflareAccess(request, env);
       if (!access.ok) {
-        return Response.json({ error: access.error }, { status: access.status, headers: corsHeaders });
+        return Response.json({ error: access.error }, { status: access.status, headers: aiCorsHeaders });
       }
       if (!env.AI) {
-        return Response.json({ error: 'Workers AI belum diaktifkan pada konfigurasi Cloudflare.' }, { status: 503, headers: corsHeaders });
+        return Response.json({ error: 'Workers AI belum diaktifkan pada konfigurasi Cloudflare.' }, { status: 503, headers: aiCorsHeaders });
       }
       const declaredLength = Number(request.headers.get('Content-Length') || 0);
-      if (declaredLength > 24000) return Response.json({ error: 'Permintaan AI terlalu besar.' }, { status: 413, headers: corsHeaders });
+      if (declaredLength > 24000) return Response.json({ error: 'Permintaan AI terlalu besar.' }, { status: 413, headers: aiCorsHeaders });
       const rawBody = await request.text();
-      if (new TextEncoder().encode(rawBody).length > 24000) return Response.json({ error: 'Permintaan AI terlalu besar.' }, { status: 413, headers: corsHeaders });
+      if (new TextEncoder().encode(rawBody).length > 24000) return Response.json({ error: 'Permintaan AI terlalu besar.' }, { status: 413, headers: aiCorsHeaders });
       let payload;
       try { payload = JSON.parse(rawBody || '{}'); } catch (_) {
-        return Response.json({ error: 'Format permintaan AI tidak valid.' }, { status: 400, headers: corsHeaders });
+        return Response.json({ error: 'Format permintaan AI tidak valid.' }, { status: 400, headers: aiCorsHeaders });
       }
       const question = String(payload.question || '').trim();
       if (!question || question.length > 1000 || !payload.context || typeof payload.context !== 'object') {
-        return Response.json({ error: 'Pertanyaan atau ringkasan data tidak valid.' }, { status: 400, headers: corsHeaders });
+        return Response.json({ error: 'Pertanyaan atau ringkasan data tidak valid.' }, { status: 400, headers: aiCorsHeaders });
       }
       const history = Array.isArray(payload.history) ? payload.history.slice(-8).filter(m =>
         m && ['user','assistant'].includes(m.role) && typeof m.content === 'string'
       ).map(m => ({ role: m.role, content: m.content.slice(0, 1600) })) : [];
       const contextText = JSON.stringify(payload.context);
-      if (contextText.length > 14000) return Response.json({ error: 'Ringkasan data terlalu besar. Perkecil periode atau jumlah data.' }, { status: 413, headers: corsHeaders });
+      if (contextText.length > 14000) return Response.json({ error: 'Ringkasan data terlalu besar. Perkecil periode atau jumlah data.' }, { status: 413, headers: aiCorsHeaders });
       const system = [
         'Kamu adalah SAMOEDRA AI, asisten analisis bisnis untuk BERKAH SAMOEDRA ALAM.',
         'Jawab dalam Bahasa Indonesia yang jelas, praktis, ramah, dan profesional.',
@@ -63,10 +81,10 @@ export default {
         });
         const answer = result?.choices?.[0]?.message?.content || result?.response || result?.output_text || '';
         if (!answer) throw new Error('Model tidak mengembalikan teks jawaban.');
-        return Response.json({ answer: String(answer).slice(0, 9000) }, { headers: corsHeaders });
+        return Response.json({ answer: String(answer).slice(0, 9000) }, { headers: aiCorsHeaders });
       } catch (error) {
         console.error('SAMOEDRA AI error:', error?.message || error);
-        return Response.json({ error: 'Layanan AI sedang tidak tersedia. Coba lagi beberapa saat.' }, { status: 502, headers: corsHeaders });
+        return Response.json({ error: 'Layanan AI sedang tidak tersedia. Coba lagi beberapa saat.' }, { status: 502, headers: aiCorsHeaders });
       }
     }
 
