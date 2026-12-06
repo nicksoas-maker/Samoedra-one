@@ -41,6 +41,13 @@ const env = {
     }
   }
 };
+const originalFetch = globalThis.fetch;
+globalThis.fetch = async (url, options) => {
+  if (String(url).endsWith('/cdn-cgi/access/certs')) {
+    return new Response(JSON.stringify({ keys: [publicJwk] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }
+  return originalFetch(url, options);
+};
 const body = { question: 'Bagaimana kondisi bisnis?', history: [], context: { overview: { totalSales: 100000 } } };
 const makeRequest = async (payload = body, token = await makeToken(), origin = 'https://example.test') =>
   new Request('https://example.test/api/ai', {
@@ -75,4 +82,5 @@ assert.equal(noBinding.status, 503, 'Workers AI binding wajib tersedia');
 const noAccessConfig = await worker.fetch(await makeRequest(), { AI: env.AI }, {});
 assert.equal(noAccessConfig.status, 503, 'konfigurasi Cloudflare Access wajib lengkap');
 
+globalThis.fetch = originalFetch;
 console.log('SAMOEDRA AI Cloudflare Access OTP tests passed.');
