@@ -78,15 +78,19 @@ export async function buildBusinessContext(data) {
 }
 
 export async function askBusinessAI(question, history, context, config) {
-  const secret = String(config?.aiSecret || '').trim();
-  if (!secret) throw new Error('Token AI belum tersedia. Buka Pengaturan SAMOEDRA AI, isi AI Secret Token yang sama dengan AI_SECRET di Cloudflare, lalu simpan.');
   const workerUrl = String(config?.workerUrl || '').trim().replace(/\/+$/, '');
   const endpoint = workerUrl ? workerUrl + '/api/ai' : '/api/ai';
   const response = await fetch(endpoint, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + secret },
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ question, history: (history || []).slice(-8), context })
   });
+  const contentType = response.headers.get('content-type') || '';
+  if (response.redirected || !contentType.includes('application/json')) {
+    if (response.url && typeof window !== 'undefined') window.location.assign(response.url);
+    throw new Error('Login OTP Cloudflare Access diperlukan. Selesaikan login yang terbuka, lalu kirim pertanyaan lagi.');
+  }
   const result = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(result.error || 'SAMOEDRA AI belum dapat menjawab. Periksa konfigurasi Worker.');
   if (!result.answer) throw new Error('AI tidak mengembalikan jawaban. Coba lagi.');
