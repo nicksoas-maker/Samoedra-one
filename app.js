@@ -6,7 +6,7 @@ import { previewProductReportCSV, saveProductReportRows, listProductReportRows, 
 import { KASIR_SAKU_PRODUCT_NAMES } from './kasir-saku-product-names.js';
 import { buildBusinessContext, askBusinessAI } from './ai-assistant.js';
 
-const APP_VERSION = 'V2.47';
+const APP_VERSION = 'V2.48';
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
