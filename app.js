@@ -492,7 +492,6 @@ async function render() {
           <div class="field"><label>Pengingat server (opsional)</label><select id="reminderEnabled"><option value="true" ${cfg.reminderEnabled ? 'selected' : ''}>Aktif</option><option value="false" ${!cfg.reminderEnabled ? 'selected' : ''}>Nonaktif</option></select></div>
           <div class="field"><label>URL Cloudflare Worker (opsional)</label><input id="workerUrl" type="url" placeholder="https://samoedra-one.nicksoas.workers.dev" value="${esc(cfg.workerUrl)}"></div>
           <div class="field"><label>Sync Secret Token (wajib untuk sinkronisasi server)</label><input id="syncSecret" type="password" autocomplete="new-password" placeholder="Wajib sama dengan SYNC_SECRET di Cloudflare" value="${esc(cfg.syncSecret)}"></div>
-          <div class="field"><label>AI Secret Token (khusus SAMOEDRA AI)</label><input id="aiSecret" type="password" autocomplete="new-password" placeholder="Wajib sama dengan AI_SECRET di Cloudflare" value="${esc(cfg.aiSecret || '')}"></div>
         </div>
         <div class="actions" style="margin-top:14px">
           <button class="btn gold" data-action="save-reminder-config">Simpan pengaturan pengingat</button>
@@ -812,8 +811,7 @@ async function action(a, trigger) {
       ownerWaPhone: $('#ownerWaPhone').value,
       reminderEnabled: $('#reminderEnabled').value === 'true',
       workerUrl: $('#workerUrl').value,
-      syncSecret: $('#syncSecret').value,
-      aiSecret: $('#aiSecret')?.value ?? undefined
+      syncSecret: $('#syncSecret').value
     });
     await render();
     toast('Pengaturan pengingat disimpan');
