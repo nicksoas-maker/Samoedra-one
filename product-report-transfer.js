@@ -45,10 +45,20 @@ function parseRows(input) {
   if(Object.values(ix).some(v=>v<0))throw new Error('Kolom wajib: Nama Produk, Satuan, Jumlah Terjual, Total Profit.');
   const records=rows.map((values,index)=>{
     const productName=clean(values[ix.name]),unit=clean(values[ix.unit]);
-    const quantityText=clean(values[ix.quantity]).replace(/\s/g,'');
-    const profitText=clean(values[ix.profit]).replace(/\s/g,'').replace(/^Rp/i,'');
-    const quantity=Number(quantityText.replace(/\.(?=\d{3}(?:\D|$))/g,'').replace(',','.'));
-    const totalProfit=Number(profitText.replace(/\.(?=\d{3}(?:\D|$))/g,'').replace(',','.'));
+    const parseNumber = raw => {
+      let value=clean(raw).replace(/\s/g,'').replace(/^Rp/i,'');
+      const comma=value.lastIndexOf(','),dot=value.lastIndexOf('.');
+      if(comma>=0&&dot>=0){
+        if(comma>dot)value=value.replace(/\./g,'').replace(',','.');
+        else value=value.replace(/,/g,'');
+      }else if(comma>=0){
+        const parts=value.split(',');
+        value=parts.length===2&&parts[1].length!==3?value.replace(',','.'):value.replace(/,/g,'');
+      }else if((value.match(/\./g)||[]).length>1)value=value.replace(/\./g,'');
+      return Number(value);
+    };
+    const quantity=parseNumber(values[ix.quantity]);
+    const totalProfit=parseNumber(values[ix.profit]);
     if(!productName||!unit||!Number.isSafeInteger(quantity)||quantity<0||!Number.isFinite(totalProfit))throw new Error('Data tidak valid pada baris '+(index+2)+'. Periksa nama, satuan, jumlah terjual, dan profit.');
     return {rowNumber:index+2,productName,unit,quantitySold:quantity,totalProfit,classification:totalProfit<0?'supplier_reward_exchange':'sales'};
   });
