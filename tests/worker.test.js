@@ -19,6 +19,32 @@ const env = {
 };
 const headers = { Authorization: 'Bearer test-secret', 'Content-Type': 'application/json' };
 
+const allowedPreflight = await worker.fetch(new Request('https://example.test/api/sync-invoices', {
+  method: 'OPTIONS', headers: { Origin: 'https://example.test', 'Access-Control-Request-Method': 'POST' }
+}), env, {});
+assert.equal(allowedPreflight.status, 204, 'same-origin preflight should be allowed');
+assert.equal(allowedPreflight.headers.get('Access-Control-Allow-Origin'), 'https://example.test');
+assert.notEqual(allowedPreflight.headers.get('Access-Control-Allow-Origin'), '*', 'wildcard CORS must never be emitted');
+
+const deniedPreflight = await worker.fetch(new Request('https://example.test/api/sync-invoices', {
+  method: 'OPTIONS', headers: { Origin: 'https://attacker.example', 'Access-Control-Request-Method': 'POST' }
+}), env, {});
+assert.equal(deniedPreflight.status, 403, 'unlisted browser origins must be rejected');
+
+const deniedSync = await worker.fetch(new Request('https://example.test/api/sync-invoices', {
+  method: 'POST', headers: { ...headers, Origin: 'https://attacker.example' },
+  body: JSON.stringify({ suppliers: [], invoices: [] })
+}), env, {});
+assert.equal(deniedSync.status, 403, 'unlisted origins must not reach the sync endpoint');
+
+env.APP_ORIGINS = 'https://app.example';
+const configuredPreflight = await worker.fetch(new Request('https://example.test/api/sync-invoices', {
+  method: 'OPTIONS', headers: { Origin: 'https://app.example', 'Access-Control-Request-Method': 'POST' }
+}), env, {});
+assert.equal(configuredPreflight.status, 204, 'explicitly configured app origins should be allowed');
+assert.equal(configuredPreflight.headers.get('Access-Control-Allow-Origin'), 'https://app.example');
+delete env.APP_ORIGINS;
+
 let response = await worker.fetch(new Request('https://example.test/api/sync-invoices', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
