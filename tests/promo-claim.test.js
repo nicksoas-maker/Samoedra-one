@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { exportBackupPayload, validateBackupPayload } from '../backup-engine.js';
 import { exportMasterCSV, importMasterCSV } from '../master-transfer.js';
+import { previewProductReportCSV, saveProductReportRows, listProductReportRows, exportProductReportCSV } from '../product-report-transfer.js';
 
 class MemoryStorage {
   #data = new Map();
@@ -645,4 +646,20 @@ await assert.rejects(S.addCashflow('expense','','Kategori kosong',1000,'2026-12-
 const manualCashflow = await S.addCashflow('expense','Operasional','Biaya uji validasi',1000,'2026-12-05');
 assert.equal(manualCashflow.type,'expense');
 assert.equal(manualCashflow.amount,1000);
+const reportCsv='Nama Produk,Satuan,Jumlah Terjual,Total Profit\\nProduk Uji,KARTON,12,1234.5678\\nCLAIM HADIAH,PCS,2,-250.25\\nProduk Uji,KARTON,1,100\\n';
+const reportPreview=previewProductReportCSV(reportCsv);
+assert.equal(reportPreview.totalRows,3);
+assert.equal(reportPreview.uniqueProducts,2);
+assert.equal(reportPreview.duplicateRows,1);
+assert.equal(reportPreview.negativeRows,1);
+assert.equal(reportPreview.totalProfit,1084.3178);
+await saveProductReportRows(reportPreview,'uji-laporan.csv');
+await saveProductReportRows(reportPreview,'uji-laporan.csv');
+const savedReportRows=await listProductReportRows();
+assert.equal(savedReportRows.length,3,'Import ulang file yang sama tidak boleh menggandakan baris');
+assert.equal(savedReportRows.filter(x=>x.classification==='supplier_reward_exchange').length,1);
+assert.equal(savedReportRows.find(x=>x.productName==='CLAIM HADIAH').totalProfit,-250.25);
+const exportedReport=await exportProductReportCSV();
+assert.match(exportedReport,/CLAIM HADIAH/);
+assert.match(exportedReport,/Penukaran hadiah\\/klaim supplier/);
 console.log('Promo Claim data tests: PASS');
