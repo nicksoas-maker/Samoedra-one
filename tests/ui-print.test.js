@@ -61,7 +61,7 @@ assert.match(app, /if \(a === 'print-page'\) \{ window\.print\(\); return; \}/);
 assert.match(css, /@media print\s*\{/);
 assert.match(css, /\.bottomnav[^}]*display:none/s);
 assert.match(index, /SAMOEDRA ONE V2.60/);
-assert.match(index, /name="theme-color" content="#075fe5"/);
+assert.match(index, /name="theme-color" content="#0759b4"/);
 assert.match(sw, /samoedra-one-enterprise-v66/);
 console.log('Print and mobile UI tests: PASS');
 
