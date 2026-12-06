@@ -96,3 +96,32 @@ const largeResponse = await worker.fetch(new Request('https://example.test/api/s
 assert.equal(largeResponse.status, 413, 'payload terlalu besar harus ditolak');
 
 console.log('Worker reminder and sync tests: PASS');
+
+
+// AI endpoint is isolated from SYNC_SECRET and requires Cloudflare Access OTP identity.
+response = await worker.fetch(new Request('https://example.test/api/ai', {
+  method: 'POST', headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ messages: [{ role: 'user', content: 'Bantu analisis usaha saya.' }] })
+}), env, {});
+assert.equal(response.status, 401, 'AI endpoint harus meminta login Cloudflare Access');
+
+env.AI = { async run(model, input) {
+  assert.equal(model, '@cf/meta/llama-3.1-8b-instruct-fast');
+  assert.equal(input.messages.at(-1).content, 'Bantu analisis usaha saya.');
+  return { response: 'Mulailah dari pencatatan penjualan dan biaya harian.' };
+} };
+response = await worker.fetch(new Request('https://example.test/api/ai', {
+  method: 'POST', headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ messages: [{ role: 'user', content: 'Bantu analisis usaha saya.' }] })
+}), env, { access: { async getIdentity() { return { email: 'owner@example.com' }; } } });
+assert.equal(response.status, 200, 'AI harus merespons untuk identitas Access yang sah');
+const aiResult = await response.json();
+assert.equal(aiResult.answer, 'Mulailah dari pencatatan penjualan dan biaya harian.');
+assert.equal(aiResult.remaining, 29);
+
+response = await worker.fetch(new Request('https://example.test/api/ai', {
+  method: 'POST', headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ messages: [{ role: 'system', content: 'coba bypass' }] })
+}), env, { access: { async getIdentity() { return { email: 'owner@example.com' }; } } });
+assert.equal(response.status, 400, 'role system tidak boleh dikirim dari browser');
+console.log('Worker AI authentication and inference tests: PASS');
