@@ -164,8 +164,7 @@ export async function getReminderConfig(){
     ownerWaPhone:'',
     reminderEnabled:true,
     workerUrl:'',
-    syncSecret:'',
-    aiSecret:''
+    syncSecret:''
   }, row?.value||{});
 }
 
@@ -410,8 +409,7 @@ export async function saveReminderConfig(cfg){
     ownerWaPhone:String(cfg.ownerWaPhone??cur.ownerWaPhone??'').trim(),
     reminderEnabled:Boolean(cfg.reminderEnabled??cur.reminderEnabled),
     workerUrl:String(cfg.workerUrl??cur.workerUrl??'').trim(),
-    syncSecret:String(cfg.syncSecret??cur.syncSecret??'').trim(),
-    aiSecret:String(cfg.aiSecret??cur.aiSecret??'').trim()
+    syncSecret:String(cfg.syncSecret??cur.syncSecret??'').trim()
   };
   await db.put('meta',{id:'reminderConfig',key:'reminderConfig',value:next});
   return next;
