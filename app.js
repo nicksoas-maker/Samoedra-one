@@ -6,7 +6,7 @@ import { previewProductReportCSV, saveProductReportRows, listProductReportRows, 
 import { KASIR_SAKU_PRODUCT_NAMES } from './kasir-saku-product-names.js';
 import { buildBusinessContext, askBusinessAI } from './ai-assistant.js';
 
-const APP_VERSION = 'V2.48';
+const APP_VERSION = 'V2.49';
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -196,7 +196,9 @@ async function render() {
   let content = '';
 
 
-  if (page === 'datahub') {
+  if (page === 'ai') {
+    content = renderAiPage();
+  } else if (page === 'datahub') {
     content='<div class="simple-hub"><h1>Data</h1><p>Kelola data usaha dalam satu tempat.</p><div class="simple-hub-grid"><button data-page="masters"><span>♙</span><b>Pelanggan & Produk</b><small>Database usaha</small></button><button data-page="suppliers"><span>♧</span><b>Supplier</b><small>Daftar pemasok</small></button><button data-page="stock"><span>▦</span><b>Stok</b><small>Persediaan barang</small></button></div></div>';
   } else if (page === 'transhub') {
     content='<div class="simple-hub"><h1>Transaksi</h1><p>Catat barang masuk dan penjualan.</p><div class="simple-hub-grid"><button data-page="sales"><span>↗</span><b>Penjualan</b><small>Transaksi pelanggan</small></button><button data-page="purchases"><span>↙</span><b>Pembelian</b><small>Barang dari supplier</small></button></div></div>';
