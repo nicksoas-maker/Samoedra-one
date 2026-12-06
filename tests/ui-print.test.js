@@ -10,6 +10,7 @@ const [app, store, css, index, sw] = await Promise.all([
 ]);
 
 assert.match(app, /const APP_VERSION = 'V2.60';/);
+assert.match(app, /usaha: String\(d\.profile \|\| 'Perusahaan'\)/, 'Export defaults to a neutral business name');
 assert.match(app, /s31-color-summary/);
 assert.match(app, /s31-compact-menu-grid/);
 assert.match(app, /\['reminders'.*'Pengingat'\]/);
