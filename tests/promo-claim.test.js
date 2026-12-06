@@ -646,7 +646,7 @@ await assert.rejects(S.addCashflow('expense','','Kategori kosong',1000,'2026-12-
 const manualCashflow = await S.addCashflow('expense','Operasional','Biaya uji validasi',1000,'2026-12-05');
 assert.equal(manualCashflow.type,'expense');
 assert.equal(manualCashflow.amount,1000);
-const reportCsv='Nama Produk,Satuan,Jumlah Terjual,Total Profit\\nProduk Uji,KARTON,12,1234.5678\\nCLAIM HADIAH,PCS,2,-250.25\\nProduk Uji,KARTON,1,100\\n';
+const reportCsv='Nama Produk,Satuan,Jumlah Terjual,Total Profit\nProduk Uji,KARTON,12,1234.5678\nCLAIM HADIAH,PCS,2,-250.25\nProduk Uji,KARTON,1,100\n';
 const reportPreview=previewProductReportCSV(reportCsv);
 assert.equal(reportPreview.totalRows,3);
 assert.equal(reportPreview.uniqueProducts,2);
@@ -661,5 +661,5 @@ assert.equal(savedReportRows.filter(x=>x.classification==='supplier_reward_excha
 assert.equal(savedReportRows.find(x=>x.productName==='CLAIM HADIAH').totalProfit,-250.25);
 const exportedReport=await exportProductReportCSV();
 assert.match(exportedReport,/CLAIM HADIAH/);
-assert.match(exportedReport,/Penukaran hadiah\\/klaim supplier/);
+assert.match(exportedReport,/Penukaran hadiah\/klaim supplier/);
 console.log('Promo Claim data tests: PASS');
