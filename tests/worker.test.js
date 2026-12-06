@@ -123,7 +123,7 @@ env.AI = { async run(model, input) {
 } };
 response = await worker.fetch(new Request('https://example.test/api/ai', {
   method: 'POST', headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ messages: [{ role: 'user', content: 'Bantu analisis usaha saya.' }] })
+  body: JSON.stringify({ messages: [{ role: 'user', content: 'Bantu analisis usaha saya.' }], context: '{"tanggal":"2026-12-06"}' })
 }), env, { access: { async getIdentity() { return { email: 'owner@example.com' }; } } });
 assert.equal(response.status, 200, 'AI harus merespons untuk identitas Access yang sah');
 const aiResult = await response.json();
