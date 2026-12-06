@@ -12,6 +12,8 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 let page = 'dashboard';
 let modal = null;
 let search = '';
+let aiMessages = [];
+let aiBusy = false;
 
 const nav = [
   ['dashboard', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>', 'Beranda'],
@@ -173,7 +175,14 @@ async function render() {
   } else if (page === 'transhub') {
     content='<div class="simple-hub"><h1>Transaksi</h1><p>Catat barang masuk dan penjualan.</p><div class="simple-hub-grid"><button data-page="sales"><span>↗</span><b>Penjualan</b><small>Transaksi pelanggan</small></button><button data-page="purchases"><span>↙</span><b>Pembelian</b><small>Barang dari supplier</small></button></div></div>';
   } else if (page === 'more') {
-    content='<div class="simple-hub"><h1>Menu lainnya</h1><p>Fitur pendukung pengelolaan usaha.</p><div class="simple-hub-grid"><button data-page="invoices"><span>▤</span><b>Tagihan</b><small>Utang supplier</small></button><button data-page="cashflow"><span>⇄</span><b>Kas</b><small>Pemasukan & pengeluaran</small></button><button data-page="promo"><span>🎁</span><b>Promo</b><small>Hadiah dan klaim</small></button><button data-page="reports"><span>▥</span><b>Laporan</b><small>Ringkasan usaha</small></button><button data-page="settings"><span>⚙</span><b>Pengaturan</b><small>Backup dan konfigurasi</small></button></div></div>';
+    content='<div class="simple-hub"><h1>Menu lainnya</h1><p>Fitur pendukung pengelolaan usaha.</p><div class="simple-hub-grid"><button data-page="invoices"><span>▤</span><b>Tagihan</b><small>Utang supplier</small></button><button data-page="cashflow"><span>⇄</span><b>Kas</b><small>Pemasukan & pengeluaran</small></button><button data-page="promo"><span>🎁</span><b>Promo</b><small>Hadiah dan klaim</small></button><button data-page="reports"><span>▥</span><b>Laporan</b><small>Ringkasan usaha</small></button><button data-page="ai"><span>✦</span><b>Asisten AI</b><small>Tanya dan analisis usaha</small></button><button data-page="settings"><span>⚙</span><b>Pengaturan</b><small>Backup dan konfigurasi</small></button></div></div>';
+  } else if (page === 'ai') {
+    const bubbles = aiMessages.map(m => '<div class="ai-message '+(m.role==='user'?'user':'assistant')+'"><b>'+(m.role==='user'?'Anda':'SAMOEDRA AI')+'</b><div>'+esc(m.content).replace(/\n/g,'<br>')+'</div></div>').join('');
+    content = '<div class="welcome"><div><h1>✦ Asisten AI SAMOEDRA ONE</h1><div class="muted">Asisten usaha berbahasa Indonesia</div></div></div>'+
+      '<div class="card ai-panel"><div class="ai-intro"><b>Apa yang ingin Anda analisis hari ini?</b><p class="muted">Tanyakan strategi usaha, cara membaca laporan, stok, arus kas, tagihan supplier, atau operasional. AI hanya mengetahui data yang Anda tulis atau kirim dalam percakapan.</p></div>'+
+      '<div id="aiMessages" class="ai-messages" aria-live="polite">'+(bubbles || '<div class="empty">Belum ada percakapan. Mulai dengan menulis pertanyaan di bawah.</div>')+'</div>'+
+      '<form id="aiChatForm" class="ai-chat-form"><textarea id="aiPrompt" rows="3" maxlength="4000" placeholder="Contoh: Bagaimana cara menghitung target penjualan harian agar biaya operasional tertutup?" required '+(aiBusy?'disabled':'')+'></textarea><div class="actions"><button class="btn gold" type="submit" '+(aiBusy?'disabled':'')+'>'+(aiBusy?'Memproses…':'Kirim pertanyaan')+'</button><button class="btn light" type="button" data-action="clear-ai" '+(aiBusy?'disabled':'')+'>Percakapan baru</button></div></form>'+
+      '<div class="notice">Akses AI dilindungi login Cloudflare Access. Penggunaan model AI dapat dikenakan biaya sesuai pemakaian Cloudflare.</div></div>';
   } else if (page === 'promo') {
     const entries = await S.listPromoEntries();
     const customers = await S.listPromoCustomers();
@@ -583,6 +592,13 @@ function promoGoodsRow(index) {
 }
 
 async function action(a, trigger) {
+  if (a === 'clear-ai') {
+    aiMessages = [];
+    aiBusy = false;
+    await render();
+    return;
+  }
+
   const d = await data();
 
 
@@ -1036,6 +1052,30 @@ document.addEventListener('click', async (e) => {
       }
     }
   }
+});
+
+
+document.addEventListener('submit', async (e) => {
+  if (e.target?.id !== 'aiChatForm') return;
+  e.preventDefault();
+  if (aiBusy) return;
+  const input = $('#aiPrompt');
+  const question = String(input?.value || '').trim();
+  if (!question) return;
+  aiMessages.push({ role: 'user', content: question });
+  aiMessages = aiMessages.slice(-12);
+  aiBusy = true;
+  await render();
+  try {
+    const response = await fetch('/api/ai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: aiMessages.slice(-12) }) });
+    const type = response.headers.get('content-type') || '';
+    if (!type.includes('application/json')) throw new Error(response.status === 401 || response.redirected ? 'Login Cloudflare Access belum aktif atau sesi login berakhir. Login dulu, lalu kirim ulang pertanyaan.' : 'Respons server tidak dikenali. Periksa konfigurasi Worker.');
+    const result = await response.json();
+    if (!response.ok || !result.ok) throw new Error(result.error || 'AI gagal merespons.');
+    aiMessages.push({ role: 'assistant', content: result.answer });
+  } catch (error) {
+    aiMessages.push({ role: 'assistant', content: 'Belum berhasil: '+(error?.message || 'periksa koneksi dan konfigurasi AI') });
+  } finally { aiBusy = false; await render(); }
 });
 
 document.addEventListener('input', (e) => {
