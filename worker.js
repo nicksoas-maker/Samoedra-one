@@ -37,7 +37,7 @@ export default {
       const used = Number(await env.REMINDER_KV.get(rateKey) || 0);
       if (used >= 30) return Response.json({ error: 'Batas penggunaan AI hari ini tercapai (30 pertanyaan). Coba lagi besok.' }, { status: 429, headers: corsHeaders });
       try {
-        const result = await env.AI.run('@cf/meta/llama-3.1-8b-instruct-fast', {
+        const result = await env.AI.run('@cf/meta/llama-3.1-8b-instruct-fp8-fast', {
           messages: [
             { role: 'system', content: 'Anda adalah asisten AI SAMOEDRA ONE untuk pelaku usaha di Indonesia. Jawab dalam Bahasa Indonesia yang jelas, praktis, sopan, dan ringkas. Bantu analisis penjualan, pembelian, stok, arus kas, piutang, utang supplier, laporan, dan operasional. Jangan mengarang angka atau mengaku melihat data aplikasi kecuali data benar-benar diberikan dalam percakapan. Untuk keputusan keuangan, jelaskan asumsi dan risiko. Jangan meminta atau mengungkap kata sandi, token, atau secret.' },
             ...messages
