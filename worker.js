@@ -11,6 +11,50 @@ export default {
       return new Response(null, { status: 204, headers: corsHeaders });
     }
 
+    if (url.pathname === '/api/ai' && request.method === 'POST') {
+      // AI uses Cloudflare Access identity (OTP), never the invoice SYNC_SECRET.
+      if (!ctx?.access) return Response.json({ error: 'Login Cloudflare Access diperlukan untuk menggunakan AI.' }, { status: 401, headers: corsHeaders });
+      if (!env.AI || typeof env.AI.run !== 'function') return Response.json({ error: 'Workers AI belum diaktifkan pada Worker ini.' }, { status: 503, headers: corsHeaders });
+      if (!env.REMINDER_KV) return Response.json({ error: 'Penyimpanan pembatas penggunaan AI belum tersedia.' }, { status: 503, headers: corsHeaders });
+      let payload;
+      try { payload = await request.json(); } catch (_) { return Response.json({ error: 'Format pesan tidak valid.' }, { status: 400, headers: corsHeaders }); }
+      if (!payload || !Array.isArray(payload.messages) || payload.messages.length < 1 || payload.messages.length > 12) return Response.json({ error: 'Percakapan harus berisi 1 sampai 12 pesan terakhir.' }, { status: 400, headers: corsHeaders });
+      const messages = [];
+      let totalChars = 0;
+      for (const item of payload.messages) {
+        if (!item || !['user', 'assistant'].includes(item.role) || typeof item.content !== 'string') return Response.json({ error: 'Format riwayat percakapan tidak valid.' }, { status: 400, headers: corsHeaders });
+        const content = item.content.trim();
+        if (!content || content.length > 4000) return Response.json({ error: 'Setiap pesan harus 1–4.000 karakter.' }, { status: 400, headers: corsHeaders });
+        totalChars += content.length;
+        messages.push({ role: item.role, content });
+      }
+      if (totalChars > 12000 || messages[messages.length - 1].role !== 'user') return Response.json({ error: 'Percakapan terlalu panjang atau pesan terakhir bukan pertanyaan pengguna.' }, { status: 400, headers: corsHeaders });
+      const identity = await ctx.access.getIdentity();
+      const email = String(identity?.email || '').trim().toLowerCase();
+      if (!email) return Response.json({ error: 'Identitas login tidak terbaca. Silakan login ulang.' }, { status: 403, headers: corsHeaders });
+      const day = todayWibIso();
+      const rateKey = 'AI_RATE:' + day + ':' + email.slice(0, 180);
+      const used = Number(await env.REMINDER_KV.get(rateKey) || 0);
+      if (used >= 30) return Response.json({ error: 'Batas penggunaan AI hari ini tercapai (30 pertanyaan). Coba lagi besok.' }, { status: 429, headers: corsHeaders });
+      try {
+        const result = await env.AI.run('@cf/meta/llama-3.1-8b-instruct-fast', {
+          messages: [
+            { role: 'system', content: 'Anda adalah asisten AI SAMOEDRA ONE untuk pelaku usaha di Indonesia. Jawab dalam Bahasa Indonesia yang jelas, praktis, sopan, dan ringkas. Bantu analisis penjualan, pembelian, stok, arus kas, piutang, utang supplier, laporan, dan operasional. Jangan mengarang angka atau mengaku melihat data aplikasi kecuali data benar-benar diberikan dalam percakapan. Untuk keputusan keuangan, jelaskan asumsi dan risiko. Jangan meminta atau mengungkap kata sandi, token, atau secret.' },
+            ...messages
+          ],
+          max_tokens: 700,
+          temperature: 0.25
+        });
+        const answer = typeof result === 'string' ? result : (result?.response || result?.result || '');
+        if (!String(answer).trim()) throw new Error('Model tidak mengembalikan jawaban.');
+        await env.REMINDER_KV.put(rateKey, String(used + 1), { expirationTtl: 60 * 60 * 48 });
+        return Response.json({ ok: true, answer: String(answer).trim(), remaining: 29 - used }, { headers: corsHeaders });
+      } catch (error) {
+        console.error('Workers AI gagal:', error?.message || error);
+        return Response.json({ error: 'Layanan AI sedang gagal memproses pesan. Coba kembali beberapa saat lagi.' }, { status: 502, headers: corsHeaders });
+      }
+    }
+
     if (url.pathname === '/api/sync-invoices' && request.method === 'POST') {
       // Tolak sinkronisasi jika secret belum dipasang; jangan biarkan endpoint terbuka.
       if (!env.SYNC_SECRET) {
