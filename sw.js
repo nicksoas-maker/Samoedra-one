@@ -1,4 +1,4 @@
-const CACHE = 'samoedra-one-flat-v58';
+const CACHE = 'samoedra-one-flat-v59';
 const SHELL = [
   './',
   './index.html',
@@ -13,6 +13,7 @@ const SHELL = [
 ];
 const OPTIONAL_SHELL = [
   './manifest.webmanifest',
+  './icon.svg',
   './icon-192.png',
   './icon-512.png'
 ];
