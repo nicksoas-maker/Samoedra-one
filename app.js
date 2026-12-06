@@ -4,6 +4,7 @@ import { exportBackupPayload, restoreBackupPayload } from './backup-engine.js';
 import { exportMasterCSV, importMasterCSV } from './master-transfer.js';
 import { previewProductReportCSV, saveProductReportRows, listProductReportRows, exportProductReportCSV } from './product-report-transfer.js';
 import { KASIR_SAKU_PRODUCT_NAMES } from './kasir-saku-product-names.js';
+import { buildBusinessContext, askBusinessAI } from './ai-assistant.js';
 
 const APP_VERSION = 'V2.47';
 const $ = (s) => document.querySelector(s);
@@ -12,6 +13,8 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 let page = 'dashboard';
 let modal = null;
 let search = '';
+let aiMessages = [];
+let aiBusy = false;
 
 const nav = [
   ['dashboard', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>', 'Beranda'],
@@ -163,6 +166,31 @@ function stat(label, value, sub = '') {
   return `<div class="card"><div class="stat-label">${label}</div><div class="stat">${value}</div><div class="stat-sub">${sub}</div></div>`;
 }
 
+function renderAiPage() {
+  const messages = aiMessages.length ? aiMessages.map(m => '<div class="ai-message '+(m.role === 'user' ? 'ai-user' : 'ai-assistant')+'"><div class="ai-message-label">'+(m.role === 'user' ? 'Bos' : 'SAMOEDRA AI')+'</div><div>'+esc(m.content).replace(/\\n/g,'<br>')+'</div></div>').join('') : '<div class="ai-welcome"><div class="ai-orb">✦</div><h2>Selamat datang di SAMOEDRA AI</h2><p>Asisten bisnis yang membaca ringkasan data SAMOEDRA ONE untuk membantu analisis dan keputusan.</p></div>';
+  return '<div class="ai-shell"><div class="ai-header"><div class="ai-brand"><span class="ai-brand-icon">✦</span><div><h1>SAMOEDRA AI</h1><small>BUSINESS INTELLIGENCE</small></div></div><span class="ai-status">ASISTEN BISNIS</span></div><div class="ai-intro"><h2>Apa yang ingin bos ketahui?</h2><p>Ajukan pertanyaan tentang penjualan, stok, keuangan, supplier, tagihan, dan laporan produk.</p></div><div class="ai-prompts"><button data-ai-prompt="Bagaimana kondisi bisnis saya secara keseluruhan?">📊 Kondisi bisnis</button><button data-ai-prompt="Produk apa yang paling laris dan menghasilkan omzet tertinggi?">🏆 Produk terlaris</button><button data-ai-prompt="Produk apa yang stoknya perlu segera diperhatikan?">📦 Cek stok</button><button data-ai-prompt="Bagaimana kondisi tagihan supplier dan piutang pelanggan?">💳 Tagihan & piutang</button></div><div class="ai-chat" id="aiChat">'+messages+(aiBusy?'<div class="ai-message ai-assistant"><div class="ai-message-label">SAMOEDRA AI</div><div class="ai-thinking"><span></span><span></span><span></span> Sedang menganalisis data…</div></div>':'')+'</div><div class="ai-compose"><textarea id="aiQuestion" rows="2" placeholder="Tulis pertanyaan bisnis di sini…" '+(aiBusy?'disabled':'')+'></textarea><button class="ai-send" data-ai-send '+(aiBusy?'disabled':'')+'>➤</button></div><div class="ai-disclaimer">AI menggunakan ringkasan data bisnis yang dipilih dari perangkat ini. Jawaban perlu diperiksa sebelum mengambil keputusan.</div></div>';
+}
+
+async function submitAiQuestion(rawQuestion) {
+  const question = String(rawQuestion || '').trim();
+  if (!question || aiBusy) return;
+  if (question.length > 1000) return toast('Pertanyaan maksimal 1.000 karakter.');
+  aiMessages.push({ role: 'user', content: question });
+  aiBusy = true;
+  await render();
+  try {
+    const [d, config] = await Promise.all([data(), S.getReminderConfig()]);
+    const context = await buildBusinessContext(d);
+    const answer = await askBusinessAI(question, aiMessages.slice(0, -1), context, config);
+    aiMessages.push({ role: 'assistant', content: answer });
+  } catch (error) {
+    aiMessages.push({ role: 'assistant', content: 'Maaf, AI belum dapat memproses permintaan ini. ' + (error.message || 'Periksa koneksi dan konfigurasi.') });
+  } finally {
+    aiBusy = false;
+    if (page === 'ai') await render();
+  }
+}
+
 async function render() {
   const d = await data();
   let content = '';
@@ -173,7 +201,7 @@ async function render() {
   } else if (page === 'transhub') {
     content='<div class="simple-hub"><h1>Transaksi</h1><p>Catat barang masuk dan penjualan.</p><div class="simple-hub-grid"><button data-page="sales"><span>↗</span><b>Penjualan</b><small>Transaksi pelanggan</small></button><button data-page="purchases"><span>↙</span><b>Pembelian</b><small>Barang dari supplier</small></button></div></div>';
   } else if (page === 'more') {
-    content='<div class="simple-hub"><h1>Menu lainnya</h1><p>Fitur pendukung pengelolaan usaha.</p><div class="simple-hub-grid"><button data-page="invoices"><span>▤</span><b>Tagihan</b><small>Utang supplier</small></button><button data-page="cashflow"><span>⇄</span><b>Kas</b><small>Pemasukan & pengeluaran</small></button><button data-page="promo"><span>🎁</span><b>Promo</b><small>Hadiah dan klaim</small></button><button data-page="reports"><span>▥</span><b>Laporan</b><small>Ringkasan usaha</small></button><button data-page="settings"><span>⚙</span><b>Pengaturan</b><small>Backup dan konfigurasi</small></button></div></div>';
+    content='<div class="simple-hub"><h1>Menu lainnya</h1><p>Fitur pendukung pengelolaan usaha.</p><div class="simple-hub-grid"><button data-page="invoices"><span>▤</span><b>Tagihan</b><small>Utang supplier</small></button><button data-page="cashflow"><span>⇄</span><b>Kas</b><small>Pemasukan & pengeluaran</small></button><button data-page="promo"><span>🎁</span><b>Promo</b><small>Hadiah dan klaim</small></button><button data-page="reports"><span>▥</span><b>Laporan</b><small>Ringkasan usaha</small></button><button data-page="ai"><span>✦</span><b>SAMOEDRA AI</b><small>Asisten bisnis pintar</small></button><button data-page="settings"><span>⚙</span><b>Pengaturan</b><small>Backup dan konfigurasi</small></button></div></div>';
   } else if (page === 'promo') {
     const entries = await S.listPromoEntries();
     const customers = await S.listPromoCustomers();
@@ -849,6 +877,10 @@ function findAttrTarget(e, attr) {
 }
 
 document.addEventListener('click', async (e) => {
+  const aiPromptEl = findAttrTarget(e, 'data-ai-prompt');
+  if (aiPromptEl) return submitAiQuestion(aiPromptEl.getAttribute('data-ai-prompt'));
+  const aiSendEl = findAttrTarget(e, 'data-ai-send');
+  if (aiSendEl) return submitAiQuestion($('#aiQuestion')?.value || '');
   const pEl = findAttrTarget(e, 'data-page');
   const p = pEl?.dataset.page;
   if (p) {
@@ -1035,6 +1067,13 @@ document.addEventListener('click', async (e) => {
         toast(x.message);
       }
     }
+  }
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.target?.id === 'aiQuestion' && e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    submitAiQuestion(e.target.value);
   }
 });
 
