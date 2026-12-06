@@ -65,4 +65,4 @@ assert.match(css, /s31-compact-kpis/);
 
 assert.match(app, /CLAIM &amp; TUKAR|CLAIM & TUKAR/);
 assert.match(app, /PRODUK BIASA/);
-assert.match(app, /\\b\(\?:CLAIM\|TUKAR\)\\b/);
+assert.match(app, /supplier_reward_exchange/);
