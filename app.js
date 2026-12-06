@@ -1127,7 +1127,7 @@ document.addEventListener('submit', async (e) => {
   if(file){
     if(file.size>1024*1024) { toast('File maksimal 1 MB.'); return; }
     if(!/\\.(csv|txt)$/i.test(file.name)){toast('Untuk saat ini pilih CSV atau TXT.');return;}
-    fileContext='\\n\\nISI FILE '+file.name+':\\n'+(await file.text()).slice(0,12000);
+    fileContext='\\n\\nISI FILE '+file.name+':\\n'+(await file.text()).slice(0,3000);
   }
   aiMessages.push({ role: 'user', content: question+(fileContext?'\\n\\n'+fileContext:'') });
   aiMessages = aiMessages.slice(-12);
