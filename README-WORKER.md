@@ -24,3 +24,13 @@ Folder ini berisi implementasi sisi server untuk mengirim pengingat tagihan otom
    - Jangan aktifkan pengingat otomatis sebelum template disetujui Meta.
 3. Jalankan `npx wrangler deploy`.
 4. Di aplikasi **SAMOEDRA ONE**, buka menu **Pengaturan**, isi **Nomor WhatsApp Pemilik**, **URL Cloudflare Worker**, dan **Sync Secret Token** (wajib), lalu tekan **Sinkronkan tagihan ke server sekarang**.
+
+## Asisten AI SAMOEDRA ONE (Workers AI + Cloudflare Access)
+- Endpoint AI adalah `POST /api/ai` dan memakai binding Workers AI `AI` pada `wrangler.toml`.
+- Endpoint AI **tidak memakai `SYNC_SECRET`**. Sinkronisasi tagihan tetap memakai `SYNC_SECRET` hanya pada `/api/sync-invoices`.
+- Akses AI wajib melalui Cloudflare Access. Worker membaca identitas yang telah diverifikasi melalui `ctx.access`; jangan menghapus pemeriksaan ini atau menaruh token AI di JavaScript browser.
+- Di Cloudflare Zero Trust, buat aplikasi Self-hosted untuk hostname `samoedra-one.nicksoas.workers.dev` dengan path `/api/ai*`. Buat Allow policy yang hanya mengizinkan email pemilik yang ditentukan. Aktifkan metode login One-time PIN bila ingin menerima kode OTP melalui email.
+- Setelah Access aktif, endpoint menerima maksimal 12 pesan percakapan (maksimal 4.000 karakter per pesan dan 12.000 karakter total), membatasi 30 pertanyaan per hari per email, dan menyimpan penghitung di KV menggunakan key terpisah `AI_RATE:`.
+- Workers AI ditagih berdasarkan pemakaian model/token. Cloudflare Access Zero Trust Free tersedia untuk hingga 50 pengguna; pastikan memilih paket Free saat onboarding. Workers AI tetap dapat menimbulkan biaya penggunaan.
+- Pengujian: `node --experimental-default-type=module tests/worker.test.js`. Pengujian mencakup penolakan tanpa Access, respons model untuk identitas Access sah, dan penolakan role pesan yang tidak diizinkan.
+
