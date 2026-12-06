@@ -1076,7 +1076,7 @@ document.addEventListener('change', async (e) => {
   if (e.target.id === 'productReportImportFile' && e.target.files[0]) {
     try {
       const file = e.target.files[0];
-      if (!/\\.csv$/i.test(file.name)) throw new Error('Untuk tahap ini, simpan file Excel sebagai CSV UTF-8 terlebih dahulu.');
+      if (!/\.csv$/i.test(file.name)) throw new Error('Untuk tahap ini, simpan file Excel sebagai CSV UTF-8 terlebih dahulu.');
       const preview = previewProductReportCSV(await file.text());
       const message = 'Periksa sebelum import\\n\\nBaris: '+preview.totalRows+'\\nProduk unik: '+preview.uniqueProducts+'\\nJumlah terjual: '+preview.totalQuantity.toLocaleString('id-ID')+'\\nTotal profit: Rp '+preview.totalProfit.toLocaleString('id-ID',{maximumFractionDigits:2})+'\\nBaris penukaran/klaim supplier: '+preview.negativeRows+'\\nNama produk berulang: '+preview.duplicateRows+'\\n\\nData akan disimpan sebagai laporan historis terpisah dan tidak mengubah transaksi atau stok. Lanjutkan?';
       if (confirm(message)) {
