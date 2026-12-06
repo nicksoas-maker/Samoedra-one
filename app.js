@@ -181,7 +181,7 @@ async function render() {
     content = '<div class="welcome"><div><h1>✦ Asisten AI SAMOEDRA ONE</h1><div class="muted">Asisten usaha berbahasa Indonesia</div></div></div>'+
       '<div class="card ai-panel"><div class="ai-intro"><b>Apa yang ingin Anda analisis hari ini?</b><p class="muted">Tanyakan strategi usaha, cara membaca laporan, stok, arus kas, tagihan supplier, atau operasional. AI menerima ringkasan angka usaha dari data lokal perangkat saat pertanyaan dikirim; nomor telepon dan catatan pribadi tidak ikut dikirim.</p><p><a class="btn light" href="/api/ai" target="_blank" rel="noopener">Login AI dengan kata sandi</a></p><small class="muted">Masuk sekali di tab baru sebelum mengirim pertanyaan.</small></div>'+
       '<div id="aiMessages" class="ai-messages" aria-live="polite">'+(bubbles || '<div class="empty">Belum ada percakapan. Mulai dengan menulis pertanyaan di bawah.</div>')+'</div>'+
-      '<form id="aiChatForm" class="ai-chat-form"><textarea id="aiPrompt" rows="3" maxlength="4000" placeholder="Contoh: Bagaimana cara menghitung target penjualan harian agar biaya operasional tertutup?" required '+(aiBusy?'disabled':'')+'></textarea><div class="actions"><button class="btn gold" type="submit" '+(aiBusy?'disabled':'')+'>'+(aiBusy?'Memproses…':'Kirim pertanyaan')+'</button><button class="btn light" type="button" data-action="clear-ai" '+(aiBusy?'disabled':'')+'>Percakapan baru</button></div></form>'+
+      '<form id="aiChatForm" class="ai-chat-form"><label for="aiFile" class="muted">Lampirkan dokumen (CSV atau TXT, maksimal 1 MB)</label><input id="aiFile" type="file" accept=".csv,.txt,text/csv,text/plain" '+(aiBusy?'disabled':'')+'><textarea id="aiPrompt" rows="3" maxlength="4000" placeholder="Contoh: Bagaimana cara menghitung target penjualan harian agar biaya operasional tertutup?" required '+(aiBusy?'disabled':'')+'></textarea><div class="actions"><button class="btn gold" type="submit" '+(aiBusy?'disabled':'')+'>'+(aiBusy?'Memproses…':'Kirim pertanyaan')+'</button><button class="btn light" type="button" data-action="clear-ai" '+(aiBusy?'disabled':'')+'>Percakapan baru</button></div></form>'+
       '<div class="notice">Akses AI dilindungi kata sandi khusus dan sesi aman. Penggunaan model AI dapat dikenakan biaya sesuai pemakaian Cloudflare.</div></div>';
   } else if (page === 'promo') {
     const entries = await S.listPromoEntries();
@@ -1083,6 +1083,34 @@ async function buildAiBusinessContext() {
   });
 }
 
+async function handleAiDataCommand(question) {
+  let m = question.match(/^\\s*(?:tolong\\s+)?(?:tambahkan|tambah|buat)\\s+supplier\\s+(.{2,120})\\s*$/i);
+  if (m) {
+    const name=m[1].trim();
+    if (!confirm('Konfirmasi tambah supplier: '+name+'?')) return 'Penambahan supplier dibatalkan.';
+    const row=await S.addSupplier(name);
+    return 'Supplier '+row.name+' berhasil ditambahkan ke database.';
+  }
+  m = question.match(/^\\s*(?:tolong\\s+)?(?:tambahkan|tambah|buat)\\s+(?:pelanggan|customer)\\s+(.{2,120})\\s*$/i);
+  if (m) {
+    const name=m[1].trim();
+    if (!confirm('Konfirmasi tambah pelanggan: '+name+'?')) return 'Penambahan pelanggan dibatalkan.';
+    const row=await S.addCustomer(name);
+    return 'Pelanggan '+row.name+' berhasil ditambahkan ke database.';
+  }
+  m = question.match(/^\\s*(?:tolong\\s+)?(?:tambahkan|tambah|buat)\\s+produk\\s+(.{2,100}?)\\s+(?:supplier|dari)\\s+(.{2,120})\\s*$/i);
+  if (m) {
+    const name=m[1].trim(), supplierName=m[2].trim();
+    const suppliers=await S.listSuppliers();
+    const supplier=suppliers.find(x=>x.name.toLocaleLowerCase('id-ID')===supplierName.toLocaleLowerCase('id-ID'));
+    if(!supplier) return 'Supplier '+supplierName+' belum ada. Tambahkan supplier terlebih dahulu.';
+    if (!confirm('Konfirmasi tambah produk '+name+' dengan supplier '+supplier.name+'?')) return 'Penambahan produk dibatalkan.';
+    const row=await S.addProduct({name,supplierId:supplier.id});
+    return 'Produk '+row.name+' berhasil ditambahkan.';
+  }
+  return '';
+}
+
 document.addEventListener('submit', async (e) => {
   if (e.target?.id !== 'aiChatForm') return;
   e.preventDefault();
@@ -1090,7 +1118,18 @@ document.addEventListener('submit', async (e) => {
   const input = $('#aiPrompt');
   const question = String(input?.value || '').trim();
   if (!question) return;
-  aiMessages.push({ role: 'user', content: question });
+  try {
+    const commandResult=await handleAiDataCommand(question);
+    if(commandResult){aiMessages.push({role:'user',content:question},{role:'assistant',content:commandResult});await render();return;}
+  } catch(error) { aiMessages.push({role:'user',content:question},{role:'assistant',content:'Data belum ditambahkan: '+(error?.message||'terjadi kesalahan')});await render();return; }
+  const file=$('#aiFile')?.files?.[0];
+  let fileContext='';
+  if(file){
+    if(file.size>1024*1024) { toast('File maksimal 1 MB.'); return; }
+    if(!/\\.(csv|txt)$/i.test(file.name)){toast('Untuk saat ini pilih CSV atau TXT.');return;}
+    fileContext='\\n\\nISI FILE '+file.name+':\\n'+(await file.text()).slice(0,12000);
+  }
+  aiMessages.push({ role: 'user', content: question+(fileContext?'\\n\\n'+fileContext:'') });
   aiMessages = aiMessages.slice(-12);
   aiBusy = true;
   await render();
