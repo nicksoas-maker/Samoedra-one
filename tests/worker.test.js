@@ -106,7 +106,7 @@ response = await worker.fetch(new Request('https://example.test/api/ai', {
 assert.equal(response.status, 401, 'AI endpoint harus meminta login Cloudflare Access');
 
 env.AI = { async run(model, input) {
-  assert.equal(model, '@cf/meta/llama-3.1-8b-instruct-fast');
+  assert.equal(model, '@cf/meta/llama-3.1-8b-instruct-fp8-fast');
   assert.equal(input.messages.at(-1).content, 'Bantu analisis usaha saya.');
   return { response: 'Mulailah dari pencatatan penjualan dan biaya harian.' };
 } };
