@@ -24,7 +24,7 @@ assert.match(app, /page === 'customers'/);
 assert.match(app, /page === 'products'/);
 assert.match(app, /\['customers','Pelanggan','customer'\]/);
 assert.match(app, /\['products','Produk','cash'\]/);
-assert.match(app, /data-page=\"customers\"/);\n
+assert.match(app, /data-page=\"customers\"/);
 assert.match(app, /page === 'sales'/);
 assert.match(app, /page === 'purchases'/);
 assert.match(app, /Laporan usaha/);
