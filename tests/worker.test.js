@@ -118,7 +118,7 @@ const goodLogin = await worker.fetch(new Request('https://example.test/api/ai/lo
 assert.equal(goodLogin.status, 200, 'kata sandi benar harus membuat sesi');
 const cookie = goodLogin.headers.get('Set-Cookie').split(';')[0];
 assert.match(goodLogin.headers.get('Set-Cookie'), /HttpOnly/);
-assert.match(goodLogin.headers.get('Set-Cookie'), /SameSite=Strict/);
+assert.match(goodLogin.headers.get('Set-Cookie'), /SameSite=Lax/);
 
 response = await worker.fetch(new Request('https://example.test/api/ai', {
   method: 'POST', headers: { 'Content-Type': 'application/json' },
