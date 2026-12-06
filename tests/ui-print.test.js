@@ -55,7 +55,7 @@ assert.match(css, /\.bottomnav[^}]*overflow-x:auto/s);
 assert.match(app, /if \(a === 'print-page'\) \{ window\.print\(\); return; \}/);
 assert.match(css, /@media print\s*\{/);
 assert.match(css, /\.bottomnav[^}]*display:none/s);
-assert.match(index, /SAMOEDRA ONE V2.47/);
+assert.match(index, /SAMOEDRA ONE V2.48/);
 assert.match(index, /name="theme-color" content="#075fe5"/);
 assert.match(sw, /samoedra-one-flat-v60/);
 console.log('Print and mobile UI tests: PASS');
