@@ -98,41 +98,52 @@ assert.equal(largeResponse.status, 413, 'payload terlalu besar harus ditolak');
 console.log('Worker reminder and sync tests: PASS');
 
 
-// AI endpoint is isolated from SYNC_SECRET and requires Cloudflare Access OTP identity.
+// AI endpoint uses a dedicated password/session and remains isolated from SYNC_SECRET.
+env.AI_LOGIN_PASSWORD = 'uji-password-ai';
+env.AI_SESSION_SECRET = 'uji-session-secret-panjang-untuk-hmac';
+const loginPage = await worker.fetch(new Request('https://example.test/api/ai'), env, {});
+assert.equal(loginPage.status, 200);
+assert.match(await loginPage.text(), /Kata sandi AI/);
 
-const aiLoginDenied = await worker.fetch(new Request('https://example.test/api/ai'), env, {});
-assert.equal(aiLoginDenied.status, 401, 'halaman login AI harus menolak akses tanpa Cloudflare Access');
-const aiLoginOk = await worker.fetch(new Request('https://example.test/api/ai'), env, {
-  access: { async getIdentity() { return { email: 'owner@example.com' }; } }
-});
-assert.equal(aiLoginOk.status, 200, 'halaman login AI harus mengonfirmasi identitas Access yang sah');
-assert.match(await aiLoginOk.text(), /Login AI berhasil/);
+const badLogin = await worker.fetch(new Request('https://example.test/api/ai/login', {
+  method: 'POST', headers: { Origin: 'https://example.test', 'Content-Type': 'application/json' },
+  body: JSON.stringify({ password: 'salah' })
+}), env, {});
+assert.equal(badLogin.status, 401, 'kata sandi salah harus ditolak');
 
+const goodLogin = await worker.fetch(new Request('https://example.test/api/ai/login', {
+  method: 'POST', headers: { Origin: 'https://example.test', 'Content-Type': 'application/json' },
+  body: JSON.stringify({ password: 'uji-password-ai' })
+}), env, {});
+assert.equal(goodLogin.status, 200, 'kata sandi benar harus membuat sesi');
+const cookie = goodLogin.headers.get('Set-Cookie').split(';')[0];
+assert.match(goodLogin.headers.get('Set-Cookie'), /HttpOnly/);
+assert.match(goodLogin.headers.get('Set-Cookie'), /SameSite=Strict/);
 
 response = await worker.fetch(new Request('https://example.test/api/ai', {
   method: 'POST', headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({ messages: [{ role: 'user', content: 'Bantu analisis usaha saya.' }] })
 }), env, {});
-assert.equal(response.status, 401, 'AI endpoint harus meminta login Cloudflare Access');
+assert.equal(response.status, 401, 'AI tanpa sesi harus ditolak');
 
 env.AI = { async run(model, input) {
   assert.equal(model, '@cf/meta/llama-3.1-8b-instruct-fp8-fast');
   assert.equal(input.messages.at(-1).content, 'Bantu analisis usaha saya.');
-  assert.ok(input.messages.some(x => x.role === 'system' && x.content.includes('RINGKASAN DATA USAHA')), 'ringkasan data usaha harus ikut dikirim ke model');
+  assert.ok(input.messages.some(x => x.role === 'system' && x.content.includes('RINGKASAN DATA USAHA')));
   return { response: 'Mulailah dari pencatatan penjualan dan biaya harian.' };
 } };
 response = await worker.fetch(new Request('https://example.test/api/ai', {
-  method: 'POST', headers: { 'Content-Type': 'application/json' },
+  method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie },
   body: JSON.stringify({ messages: [{ role: 'user', content: 'Bantu analisis usaha saya.' }], context: '{"tanggal":"2026-12-06"}' })
-}), env, { access: { async getIdentity() { return { email: 'owner@example.com' }; } } });
-assert.equal(response.status, 200, 'AI harus merespons untuk identitas Access yang sah');
+}), env, {});
+assert.equal(response.status, 200, 'AI harus merespons untuk sesi sah');
 const aiResult = await response.json();
 assert.equal(aiResult.answer, 'Mulailah dari pencatatan penjualan dan biaya harian.');
 assert.equal(aiResult.remaining, 29);
 
 response = await worker.fetch(new Request('https://example.test/api/ai', {
-  method: 'POST', headers: { 'Content-Type': 'application/json' },
+  method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie },
   body: JSON.stringify({ messages: [{ role: 'system', content: 'coba bypass' }] })
-}), env, { access: { async getIdentity() { return { email: 'owner@example.com' }; } } });
+}), env, {});
 assert.equal(response.status, 400, 'role system tidak boleh dikirim dari browser');
-console.log('Worker AI authentication and inference tests: PASS');
+console.log('Worker AI password authentication and inference tests: PASS');
