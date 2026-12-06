@@ -19,7 +19,8 @@ id = "bd73b04179354b6bae66766b2ce8961c"
 # Rahasia / kredensial API WhatsApp Cloud API (Meta) disimpan lewat `wrangler secret put`:
 # - WHATSAPP_TOKEN
 # - WHATSAPP_PHONE_NUMBER_ID
-# - SYNC_SECRET (wajib, untuk mengamankan endpoint /api/sync-invoices)
+# - SYNC_SECRET (khusus /api/sync-invoices)
+# Worker variables AI OTP: CF_ACCESS_TEAM_DOMAIN, CF_ACCESS_AUD, AI_ALLOWED_EMAIL
 
 [assets]
 directory = "./"
