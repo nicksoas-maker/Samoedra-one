@@ -179,10 +179,10 @@ async function render() {
   } else if (page === 'ai') {
     const bubbles = aiMessages.map(m => '<div class="ai-message '+(m.role==='user'?'user':'assistant')+'"><b>'+(m.role==='user'?'Anda':'SAMOEDRA AI')+'</b><div>'+esc(m.content).replace(/\n/g,'<br>')+'</div></div>').join('');
     content = '<div class="welcome"><div><h1>✦ Asisten AI SAMOEDRA ONE</h1><div class="muted">Asisten usaha berbahasa Indonesia</div></div></div>'+
-      '<div class="card ai-panel"><div class="ai-intro"><b>Apa yang ingin Anda analisis hari ini?</b><p class="muted">Tanyakan strategi usaha, cara membaca laporan, stok, arus kas, tagihan supplier, atau operasional. AI menerima ringkasan angka usaha dari data lokal perangkat saat pertanyaan dikirim; nomor telepon dan catatan pribadi tidak ikut dikirim.</p><p><a class="btn light" href="/api/ai" target="_blank" rel="noopener">Login AI dengan OTP / Periksa akses</a></p><small class="muted">Lakukan login sekali di tab baru sebelum mengirim pertanyaan.</small></div>'+
+      '<div class="card ai-panel"><div class="ai-intro"><b>Apa yang ingin Anda analisis hari ini?</b><p class="muted">Tanyakan strategi usaha, cara membaca laporan, stok, arus kas, tagihan supplier, atau operasional. AI menerima ringkasan angka usaha dari data lokal perangkat saat pertanyaan dikirim; nomor telepon dan catatan pribadi tidak ikut dikirim.</p><p><a class="btn light" href="/api/ai" target="_blank" rel="noopener">Login AI dengan kata sandi</a></p><small class="muted">Masuk sekali di tab baru sebelum mengirim pertanyaan.</small></div>'+
       '<div id="aiMessages" class="ai-messages" aria-live="polite">'+(bubbles || '<div class="empty">Belum ada percakapan. Mulai dengan menulis pertanyaan di bawah.</div>')+'</div>'+
       '<form id="aiChatForm" class="ai-chat-form"><textarea id="aiPrompt" rows="3" maxlength="4000" placeholder="Contoh: Bagaimana cara menghitung target penjualan harian agar biaya operasional tertutup?" required '+(aiBusy?'disabled':'')+'></textarea><div class="actions"><button class="btn gold" type="submit" '+(aiBusy?'disabled':'')+'>'+(aiBusy?'Memproses…':'Kirim pertanyaan')+'</button><button class="btn light" type="button" data-action="clear-ai" '+(aiBusy?'disabled':'')+'>Percakapan baru</button></div></form>'+
-      '<div class="notice">Akses AI dilindungi login Cloudflare Access. Penggunaan model AI dapat dikenakan biaya sesuai pemakaian Cloudflare.</div></div>';
+      '<div class="notice">Akses AI dilindungi kata sandi khusus dan sesi aman. Penggunaan model AI dapat dikenakan biaya sesuai pemakaian Cloudflare.</div></div>';
   } else if (page === 'promo') {
     const entries = await S.listPromoEntries();
     const customers = await S.listPromoCustomers();
@@ -1097,7 +1097,7 @@ document.addEventListener('submit', async (e) => {
   try {
     const response = await fetch('/api/ai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: aiMessages.slice(-12), context: await buildAiBusinessContext() }) });
     const type = response.headers.get('content-type') || '';
-    if (!type.includes('application/json')) throw new Error(response.status === 401 || response.redirected ? 'Login Cloudflare Access belum aktif atau sesi login berakhir. Login dulu, lalu kirim ulang pertanyaan.' : 'Respons server tidak dikenali. Periksa konfigurasi Worker.');
+    if (!type.includes('application/json')) throw new Error(response.status === 401 || response.redirected ? 'Login AI belum aktif atau sesi berakhir. Buka tombol Login AI, masuk, lalu kirim ulang pertanyaan.' : 'Respons server tidak dikenali. Periksa konfigurasi Worker.');
     const result = await response.json();
     if (!response.ok || !result.ok) throw new Error(result.error || 'AI gagal merespons.');
     aiMessages.push({ role: 'assistant', content: result.answer });
