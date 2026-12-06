@@ -19,7 +19,12 @@ assert.match(app, /s31-compact-alert/);
 assert.match(css, /s31-hero/);
 assert.ok(app.includes("if (!/\\.csv$/i.test(file.name))"), 'CSV import accepts .csv filenames');
 assert.match(app, /data-action="print-page"/);
-assert.match(app, /page === 'masters'/);\nassert.match(app, /page === 'customers'/);\nassert.match(app, /page === 'products'/);\nassert.match(app, /\['customers','Pelanggan','customer'\]/);\nassert.match(app, /\['products','Produk','cash'\]/);\nassert.match(app, /data-page=\"customers\"/);\n
+assert.match(app, /page === 'masters'/);
+assert.match(app, /page === 'customers'/);
+assert.match(app, /page === 'products'/);
+assert.match(app, /\['customers','Pelanggan','customer'\]/);
+assert.match(app, /\['products','Produk','cash'\]/);
+assert.match(app, /data-page=\"customers\"/);\n
 assert.match(app, /page === 'sales'/);
 assert.match(app, /page === 'purchases'/);
 assert.match(app, /Laporan usaha/);
