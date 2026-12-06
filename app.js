@@ -2,8 +2,9 @@ import * as S from './store.js';
 import { requestPersistentStorage, getStorageMode } from './storage-idb.js';
 import { exportBackupPayload, restoreBackupPayload } from './backup-engine.js';
 import { exportMasterCSV, importMasterCSV } from './master-transfer.js';
+import { previewProductReportCSV, saveProductReportRows, listProductReportRows, exportProductReportCSV } from './product-report-transfer.js';
 
-const APP_VERSION = 'V2.42';
+const APP_VERSION = 'V2.43';
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -146,11 +147,11 @@ function status(i) {
 }
 
 async function data() {
-  const [suppliers, invoices, payments, cashflows, profile, reminderCfg, recipients, sales, customers, products, purchases, salesReturns, purchaseReturns, supplierCreditApplications, supplierCreditSettlements] = await Promise.all([
+  const [suppliers, invoices, payments, cashflows, profile, reminderCfg, recipients, sales, customers, products, purchases, salesReturns, purchaseReturns, supplierCreditApplications, supplierCreditSettlements, productReportRows] = await Promise.all([
     S.listSuppliers(), S.listInvoices(), S.listPayments(), S.listCashflows(), S.profile(),
-    S.getReminderConfig(), S.listRecipients(), S.listSales(), S.listCustomers(), S.listProducts(), S.listPurchases(), S.listSalesReturns(), S.listPurchaseReturns(), S.listSupplierCreditApplications(), S.listSupplierCreditSettlements()
+    S.getReminderConfig(), S.listRecipients(), S.listSales(), S.listCustomers(), S.listProducts(), S.listPurchases(), S.listSalesReturns(), S.listPurchaseReturns(), S.listSupplierCreditApplications(), S.listSupplierCreditSettlements(), listProductReportRows()
   ]);
-  return { suppliers, invoices, payments, cashflows, profile, reminderCfg, recipients, sales, customers, products, purchases, salesReturns, purchaseReturns, supplierCreditApplications, supplierCreditSettlements };
+  return { suppliers, invoices, payments, cashflows, profile, reminderCfg, recipients, sales, customers, products, purchases, salesReturns, purchaseReturns, supplierCreditApplications, supplierCreditSettlements, productReportRows };
 }
 
 function table(headers, rows, empty = 'Belum ada data.') {
@@ -431,7 +432,7 @@ async function render() {
       '<div class="section"><h2>Akumulasi pembelian per supplier</h2>'+table(['Supplier','Total pembelian'],supplierRows,'Belum ada data pembelian.')+'</div>'+
       '<div class="section"><h2>Produk terlaris berdasarkan omzet</h2>'+table(['Produk','Jumlah terjual','Omzet'],productRows,'Belum ada data penjualan.')+'</div>'+
       '<div class="section"><h2>Daftar piutang pelanggan</h2>'+table(['Pelanggan','Nota terbuka','Transaksi tertua','Sisa piutang'],receivableRows,'Tidak ada piutang pelanggan.')+'</div>'+
-      '<div class="section"><h2>Arus kas per kategori</h2>'+table(['Kategori','Kas masuk','Kas keluar'],cashCategoryRows,'Belum ada transaksi kas.')+'</div>'+
+      '<div class="section"><h2>Arus kas per kategori</h2>'+table(['Kategori','Kas masuk','Kas keluar'],cashCategoryRows,'Belum ada transaksi kas.')+'</div>'+'<div class="section"><h2>Riwayat impor laporan produk</h2><div class="grid">'+stat('Baris impor',String(d.productReportRows.length),'Baris laporan historis')+stat('Jumlah terjual',d.productReportRows.reduce((n,x)=>n+Number(x.quantitySold||0),0).toLocaleString('id-ID'),'Akumulasi dari file impor')+stat('Total profit',fmt(d.productReportRows.reduce((n,x)=>n+Number(x.totalProfit||0),0)),'Nilai sesuai file sumber')+stat('Penukaran / klaim supplier',String(d.productReportRows.filter(x=>x.classification==='supplier_reward_exchange').length),'Profit negatif dipisahkan')+'</div>'+table(['Produk','Satuan','Jumlah terjual','Total profit','Klasifikasi'],d.productReportRows.slice().sort((a,b)=>a.productName.localeCompare(b.productName,'id')).map(x=>'<tr><td>'+esc(x.productName)+'</td><td>'+esc(x.unit)+'</td><td>'+Number(x.quantitySold).toLocaleString('id-ID')+'</td><td class="amount">'+Number(x.totalProfit).toLocaleString('id-ID',{maximumFractionDigits:2})+'</td><td>'+(x.classification==='supplier_reward_exchange'?'Penukaran hadiah / klaim supplier':'Penjualan produk')+'</td></tr>'),'Belum ada laporan produk yang diimpor.')+'</div>'+
       '<div class="section notice">Laba kotor sudah memperhitungkan retur penjualan dan dikurangi harga modal yang tercatat saat penjualan. Belum dikurangi biaya operasional, pajak, dan biaya lain yang belum dicatat. Laporan mengikuti transaksi yang sudah dimasukkan.</div>';
   } else if (page === 'settings') {
     const cfg = d.reminderCfg;
@@ -473,6 +474,16 @@ async function render() {
           <input id="masterImportFile" type="file" accept=".csv,text/csv" hidden>
         </div>
         <div class="muted" style="margin-top:8px">Kolom template: jenis,nama,supplier. Jenis: supplier, pelanggan, produk. Untuk produk, isi nama suppliernya.</div>
+      </div>
+      <div class="section card">
+        <h3>Impor &amp; Ekspor Laporan Produk</h3>
+        <p class="muted">Impor CSV hasil simpan dari Excel. Data disimpan sebagai laporan historis terpisah, tidak mengubah stok, transaksi penjualan, pembelian, atau profit operasional. Baris profit negatif diberi klasifikasi penukaran hadiah / klaim supplier sesuai keterangan usaha.</p>
+        <div class="actions">
+          <button class="btn gold" data-action="import-product-report">Impor laporan produk CSV</button>
+          <button class="btn light" data-action="export-product-report">Ekspor laporan produk CSV</button>
+          <input id="productReportImportFile" type="file" accept=".csv,text/csv" hidden>
+        </div>
+        <div class="muted" style="margin-top:8px">Kolom wajib: Nama Produk, Satuan, Jumlah Terjual, Total Profit. Impor ulang file yang sama tidak menggandakan baris.</div>
       </div>
       <div class="section card">
         <h3>Backup &amp; pemulihan</h3>
@@ -807,6 +818,17 @@ async function action(a, trigger) {
     toast('Ekspor master data berhasil');
   }
   if (a === 'import-masters') $('#masterImportFile').click();
+  if (a === 'import-product-report') $('#productReportImportFile').click();
+  if (a === 'export-product-report') {
+    const blob = new Blob([await exportProductReportCSV()], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `SAMOEDRA-ONE-LAPORAN-PRODUK-${today()}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+    toast('Ekspor laporan produk berhasil');
+  }
   if (a === 'restore') $('#restoreFile').click();
   if (a === 'close') {
     modal = null;
@@ -1048,6 +1070,22 @@ document.addEventListener('change', async (e) => {
       await render();
     } catch (x) {
       toast(x.message || 'Impor master data gagal.');
+    }
+    e.target.value = '';
+  }
+  if (e.target.id === 'productReportImportFile' && e.target.files[0]) {
+    try {
+      const file = e.target.files[0];
+      if (!/\\.csv$/i.test(file.name)) throw new Error('Untuk tahap ini, simpan file Excel sebagai CSV UTF-8 terlebih dahulu.');
+      const preview = previewProductReportCSV(await file.text());
+      const message = 'Periksa sebelum import\\n\\nBaris: '+preview.totalRows+'\\nProduk unik: '+preview.uniqueProducts+'\\nJumlah terjual: '+preview.totalQuantity.toLocaleString('id-ID')+'\\nTotal profit: Rp '+preview.totalProfit.toLocaleString('id-ID',{maximumFractionDigits:2})+'\\nBaris penukaran/klaim supplier: '+preview.negativeRows+'\\nNama produk berulang: '+preview.duplicateRows+'\\n\\nData akan disimpan sebagai laporan historis terpisah dan tidak mengubah transaksi atau stok. Lanjutkan?';
+      if (confirm(message)) {
+        const result = await saveProductReportRows(preview,file.name);
+        toast('Import selesai: '+result.totalRows+' baris tersimpan.');
+        await render();
+      }
+    } catch (x) {
+      toast(x.message || 'Import laporan produk gagal.');
     }
     e.target.value = '';
   }
