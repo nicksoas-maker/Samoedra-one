@@ -11,6 +11,19 @@ export default {
       return new Response(null, { status: 204, headers: corsHeaders });
     }
 
+    if (url.pathname === '/api/ai' && request.method === 'GET') {
+      if (!ctx?.access) {
+        return new Response(JSON.stringify({ error: 'Login Cloudflare Access diperlukan.' }), {
+          status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
+        });
+      }
+      const identity = await ctx.access.getIdentity();
+      const email = String(identity?.email || 'pengguna terverifikasi').replace(/[<>&"]/g, '');
+      return new Response('<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI SAMOEDRA ONE</title><body style="font:16px system-ui;max-width:560px;margin:12vh auto;padding:24px;color:#17324d"><h2>Login AI berhasil</h2><p>Akses SAMOEDRA ONE AI sudah aktif untuk '+email+'.</p><p><a style="display:inline-block;padding:12px 18px;background:#075fe5;color:white;border-radius:10px;text-decoration:none" href="/">Kembali ke SAMOEDRA ONE</a></p><p>Tab ini boleh ditutup setelah kembali ke aplikasi.</p></body></html>', {
+        status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }
+      });
+    }
+
     if (url.pathname === '/api/ai' && request.method === 'POST') {
       // AI uses Cloudflare Access identity (OTP), never the invoice SYNC_SECRET.
       if (!ctx?.access) return Response.json({ error: 'Login Cloudflare Access diperlukan untuk menggunakan AI.' }, { status: 401, headers: corsHeaders });
