@@ -5,7 +5,7 @@ import { exportMasterCSV, importMasterCSV } from './master-transfer.js';
 import { previewProductReportCSV, saveProductReportRows, listProductReportRows, exportProductReportCSV } from './product-report-transfer.js';
 import { KASIR_SAKU_PRODUCT_NAMES } from './kasir-saku-product-names.js';
 
-const APP_VERSION = 'V2.45';
+const APP_VERSION = 'V2.46';
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -310,7 +310,7 @@ async function render() {
       '<div class="section card"><div class="section-head"><h2>Pelanggan</h2><button class="btn gold small" data-action="new-master-customer">+ Pelanggan</button></div>'+table(['Nama pelanggan','Aksi'],customerRows,'Belum ada pelanggan. Tambahkan data pelanggan pertama.')+'</div>'+
       '<div class="section card"><div class="section-head"><h2>Produk</h2><button class="btn gold small" data-action="new-master-product">+ Produk</button></div>'+
       '<div class="muted" style="margin-bottom:10px">Setiap produk terhubung dengan satu supplier. Data supplier dikelola pada menu Supplier.</div>'+table(['Produk / SKU','Supplier','Stok','Harga jual','Aksi'],productRows,'Belum ada produk. Tambahkan produk dan hubungkan ke supplier.')+'</div>'+
-      '<details class="section card"><summary><b>Arsip Produk Historis Kasir Saku</b> · '+historicalProductNames.length+' nama</summary><div class="muted" style="margin:10px 0">Arsip historis 2022–2026. Nama CLAIM dan TUKAR dipisahkan agar tidak tercampur dengan produk jual biasa. Arsip ini tidak mengubah stok atau transaksi.</div>'+(function(){const claim=historicalProductNames.filter(n=>/\bCLAIM\b/i.test(n));const tukar=historicalProductNames.filter(n=>/\bTUKAR\b/i.test(n));const ordinary=historicalProductNames.filter(n=>!claim.includes(n)&&!tukar.includes(n));const list=(title,items)=>'<div style="margin-top:14px"><b>'+title+' · '+items.length+'</b><ol style="columns:2;column-gap:28px;padding-left:22px;max-height:300px;overflow:auto">'+items.map(name=>'<li style="break-inside:avoid;margin:3px 0">'+esc(name)+'</li>').join('')+'</ol></div>';return list('PRODUK',ordinary)+list('CLAIM SUPPLIER',claim)+list('TUKAR / PENUKARAN',tukar);})()+'</details>'+
+      '<section class="section card"><div class="section-head"><h2>Master Produk Historis Kasir Saku</h2><span class="badge">'+historicalProductNames.length+' nama</span></div><div class="muted" style="margin:0 0 10px">Satu master besar dengan dua kategori. CLAIM dan TUKAR digabung dalam satu kategori; produk dagangan lainnya berada di kategori Produk Biasa. Arsip historis 2022–2026 ini tidak mengubah stok atau transaksi.</div>'+table(['Nama produk','Kategori'],historicalProductNames.slice().sort((a,b)=>a.localeCompare(b,'id')).map(name=>'<tr><td><b>'+esc(name)+'</b></td><td><span class="badge">'+(/\\b(?:CLAIM|TUKAR)\\b/i.test(name)?'CLAIM & TUKAR':'PRODUK BIASA')+'</span></td></tr>'),'Belum ada nama produk historis.')+'</section>'+
       '<div class="section notice">Master data pelanggan dan produk digunakan bersama modul penjualan serta Promo Claim. Stok akan berkurang otomatis saat penjualan dicatat.</div>';
   } else if (page === 'sales') {
     const saleItems=await S.listSaleItems();
