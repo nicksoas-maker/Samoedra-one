@@ -118,6 +118,7 @@ assert.equal(response.status, 401, 'AI endpoint harus meminta login Cloudflare A
 env.AI = { async run(model, input) {
   assert.equal(model, '@cf/meta/llama-3.1-8b-instruct-fp8-fast');
   assert.equal(input.messages.at(-1).content, 'Bantu analisis usaha saya.');
+  assert.ok(input.messages.some(x => x.role === 'system' && x.content.includes('RINGKASAN DATA USAHA')), 'ringkasan data usaha harus ikut dikirim ke model');
   return { response: 'Mulailah dari pencatatan penjualan dan biaya harian.' };
 } };
 response = await worker.fetch(new Request('https://example.test/api/ai', {
