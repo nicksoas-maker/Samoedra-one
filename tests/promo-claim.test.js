@@ -302,7 +302,7 @@ assert.throws(() => validateBackupPayload(unsafeIdBackup), /ID promoEntries tida
 
 const backup = await exportBackupPayload();
 assert.ok(validateBackupPayload(backup).promoDistributors.some(x => x.id === sharedCreated.id), 'Backup harus membawa master distributor/supplier gabungan');
-assert.equal(backup.schemaVersion, 10);
+assert.equal(backup.schemaVersion, 11);
 assert.equal(validateBackupPayload(backup).promoEntries.length, (await S.listPromoEntries()).length);
 assert.ok(validateBackupPayload(backup).promoDistributors.length >= 2);
 assert.ok(validateBackupPayload(backup).promoProducts.length >= 2);
@@ -510,7 +510,7 @@ assert.ok((await S.listInvoices()).some(x=>x.id===purchaseResult.invoice.id&&x.p
 await assert.rejects(S.createPurchase({supplierId:savedDistributor.id,date:'2026-12-05',dueDate:'2026-12-04',items:[{productId:salesProduct.id,quantity:1,unitCost:1}]}),/jatuh tempo tidak valid/);
 await assert.rejects(S.createPurchase({supplierId:savedDistributor.id,date:'2026-12-05',dueDate:'2026-12-05',items:[{productId:salesProduct.id,quantity:1,unitCost:1},{productId:'produk-bukan-supplier',quantity:1,unitCost:1}]}),/Produk tidak terdaftar/);
 const purchaseBackup=await exportBackupPayload();
-assert.equal(purchaseBackup.schemaVersion,10);
+assert.equal(purchaseBackup.schemaVersion,11);
 assert.ok(validateBackupPayload(purchaseBackup).purchases.some(x=>x.id===purchaseResult.purchase.id),'Backup harus menyimpan pembelian');
 const adjustment=await S.adjustStock({productId:salesProduct.id,quantity:3,date:'2026-12-05',note:'Stok opname - selisih lebih'});
 assert.equal(adjustment.product.stock,16);
