@@ -697,3 +697,23 @@ export function redeemPromoEntry(entryId, values) {
 export function redeemPromoBatch(values) {
   return withPromoMutationLock(() => redeemPromoBatchUnlocked(values));
 }
+
+
+// Arsip nama produk historis Kasir Saku; disimpan di meta agar tidak mengubah master stok aktif.
+export async function seedHistoricalProductNames(names){
+ const existing=(await db.all('meta')).find(x=>x.key==='kasirSakuProductNames');
+ if(existing)return {seeded:false,count:Array.isArray(existing.value)?existing.value.length:0};
+ const seen=new Set(),cleaned=[];
+ for(const raw of (Array.isArray(names)?names:[])){
+  const name=String(raw??'').trim(),k=name.toLocaleLowerCase('id-ID');
+  if(!name||seen.has(k))continue;
+  seen.add(k);cleaned.push(name);
+ }
+ const row={id:'kasirSakuProductNames',key:'kasirSakuProductNames',value:cleaned,source:'Kasir Saku 2022–2026',importedAt:new Date().toISOString()};
+ await db.put('meta',row);
+ return {seeded:true,count:cleaned.length};
+}
+export async function listHistoricalProductNames(){
+ const row=(await db.all('meta')).find(x=>x.key==='kasirSakuProductNames');
+ return Array.isArray(row?.value)?row.value:[];
+}
