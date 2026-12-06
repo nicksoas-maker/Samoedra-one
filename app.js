@@ -179,7 +179,7 @@ async function render() {
   } else if (page === 'ai') {
     const bubbles = aiMessages.map(m => '<div class="ai-message '+(m.role==='user'?'user':'assistant')+'"><b>'+(m.role==='user'?'Anda':'SAMOEDRA AI')+'</b><div>'+esc(m.content).replace(/\n/g,'<br>')+'</div></div>').join('');
     content = '<div class="welcome"><div><h1>✦ Asisten AI SAMOEDRA ONE</h1><div class="muted">Asisten usaha berbahasa Indonesia</div></div></div>'+
-      '<div class="card ai-panel"><div class="ai-intro"><b>Apa yang ingin Anda analisis hari ini?</b><p class="muted">Tanyakan strategi usaha, cara membaca laporan, stok, arus kas, tagihan supplier, atau operasional. AI hanya mengetahui data yang Anda tulis atau kirim dalam percakapan.</p><p><a class="btn light" href="/api/ai" target="_blank" rel="noopener">Login AI dengan OTP / Periksa akses</a></p><small class="muted">Lakukan login sekali di tab baru sebelum mengirim pertanyaan.</small></div>'+
+      '<div class="card ai-panel"><div class="ai-intro"><b>Apa yang ingin Anda analisis hari ini?</b><p class="muted">Tanyakan strategi usaha, cara membaca laporan, stok, arus kas, tagihan supplier, atau operasional. AI menerima ringkasan angka usaha dari data lokal perangkat saat pertanyaan dikirim; nomor telepon dan catatan pribadi tidak ikut dikirim.</p><p><a class="btn light" href="/api/ai" target="_blank" rel="noopener">Login AI dengan OTP / Periksa akses</a></p><small class="muted">Lakukan login sekali di tab baru sebelum mengirim pertanyaan.</small></div>'+
       '<div id="aiMessages" class="ai-messages" aria-live="polite">'+(bubbles || '<div class="empty">Belum ada percakapan. Mulai dengan menulis pertanyaan di bawah.</div>')+'</div>'+
       '<form id="aiChatForm" class="ai-chat-form"><textarea id="aiPrompt" rows="3" maxlength="4000" placeholder="Contoh: Bagaimana cara menghitung target penjualan harian agar biaya operasional tertutup?" required '+(aiBusy?'disabled':'')+'></textarea><div class="actions"><button class="btn gold" type="submit" '+(aiBusy?'disabled':'')+'>'+(aiBusy?'Memproses…':'Kirim pertanyaan')+'</button><button class="btn light" type="button" data-action="clear-ai" '+(aiBusy?'disabled':'')+'>Percakapan baru</button></div></form>'+
       '<div class="notice">Akses AI dilindungi login Cloudflare Access. Penggunaan model AI dapat dikenakan biaya sesuai pemakaian Cloudflare.</div></div>';
@@ -1055,6 +1055,34 @@ document.addEventListener('click', async (e) => {
 });
 
 
+
+async function buildAiBusinessContext() {
+  const d = await data();
+  const total = (rows, pick) => rows.reduce((n, row) => n + Number(pick(row) || 0), 0);
+  const salesNet = total(d.sales, x => Math.max(0, Number(x.total || 0) - Number(x.returnedAmount || 0)));
+  const salesPaid = total(d.sales, x => Number(x.paidAmount || 0));
+  const receivables = total(d.sales, x => Math.max(0, Number(x.total || 0) - Number(x.returnedAmount || 0) - Number(x.paidAmount || 0)));
+  const payables = total(d.invoices, x => Math.max(0, Number(x.total || 0) - Number(x.returnedAmount || 0) - Number(x.paidAmount || 0) - Number(x.creditApplied || 0)));
+  const invoiceNet = total(d.invoices, x => Math.max(0, Number(x.total || 0) - Number(x.returnedAmount || 0)));
+  const invoicePaid = total(d.invoices, x => Number(x.paidAmount || 0) + Number(x.creditApplied || 0));
+  const overdue = d.invoices.filter(x => daysUntilDue(x.dueDate) < 0 && Math.max(0, Number(x.total || 0) - Number(x.returnedAmount || 0) - Number(x.paidAmount || 0) - Number(x.creditApplied || 0)) > 0).length;
+  const todaySales = total(d.sales.filter(x => x.date === today()), x => Math.max(0, Number(x.total || 0) - Number(x.returnedAmount || 0)));
+  const income = total(d.cashflows.filter(x => x.type === 'income'), x => x.amount);
+  const expense = total(d.cashflows.filter(x => x.type === 'expense'), x => x.amount);
+  const stockValueUnits = total(d.products, x => Number(x.stock || 0));
+  const noStock = d.products.filter(x => Number(x.stock || 0) <= 0).slice(0, 10).map(x => String(x.name || 'Produk').slice(0, 80));
+  return JSON.stringify({
+    tanggal: today(),
+    usaha: String(d.profile || 'BERKAH SAMOEDRA ALAM').slice(0, 100),
+    penjualan: { jumlahTransaksi: d.sales.length, omzetBersihSemuaData: salesNet, sudahDibayar: salesPaid, piutangTersisa: receivables, omzetHariIni: todaySales },
+    tagihanSupplier: { jumlahTagihan: d.invoices.length, totalBersih: invoiceNet, sudahDiselesaikan: invoicePaid, utangTersisa: payables, tagihanTerlambat: overdue },
+    arusKasTercatat: { totalPemasukan: income, totalPengeluaran: expense, selisih: income - expense },
+    persediaan: { jumlahProduk: d.products.length, totalKuantitasStok: stockValueUnits, produkStokKosong: noStock },
+    master: { jumlahSupplier: d.suppliers.length, jumlahPelanggan: d.customers.length },
+    catatan: 'Ringkasan dihitung dari data lokal pada perangkat ini. Nomor telepon, alamat, nama pelanggan, catatan transaksi, dan token tidak dikirim.'
+  });
+}
+
 document.addEventListener('submit', async (e) => {
   if (e.target?.id !== 'aiChatForm') return;
   e.preventDefault();
@@ -1067,7 +1095,7 @@ document.addEventListener('submit', async (e) => {
   aiBusy = true;
   await render();
   try {
-    const response = await fetch('/api/ai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: aiMessages.slice(-12) }) });
+    const response = await fetch('/api/ai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: aiMessages.slice(-12), context: await buildAiBusinessContext() }) });
     const type = response.headers.get('content-type') || '';
     if (!type.includes('application/json')) throw new Error(response.status === 401 || response.redirected ? 'Login Cloudflare Access belum aktif atau sesi login berakhir. Login dulu, lalu kirim ulang pertanyaan.' : 'Respons server tidak dikenali. Periksa konfigurasi Worker.');
     const result = await response.json();
