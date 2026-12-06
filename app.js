@@ -181,7 +181,7 @@ async function render() {
     content = '<div class="welcome"><div><h1>✦ Asisten AI SAMOEDRA ONE</h1><div class="muted">Asisten usaha berbahasa Indonesia</div></div></div>'+
       '<div class="card ai-panel"><div class="ai-intro"><b>Apa yang ingin Anda analisis hari ini?</b><p class="muted">Tanyakan strategi usaha, cara membaca laporan, stok, arus kas, tagihan supplier, atau operasional. AI menerima ringkasan angka usaha dari data lokal perangkat saat pertanyaan dikirim; nomor telepon dan catatan pribadi tidak ikut dikirim.</p><p><a class="btn light" href="/api/ai" target="_blank" rel="noopener">Login AI dengan kata sandi</a></p><small class="muted">Masuk sekali di tab baru sebelum mengirim pertanyaan.</small></div>'+
       '<div id="aiMessages" class="ai-messages" aria-live="polite">'+(bubbles || '<div class="empty">Belum ada percakapan. Mulai dengan menulis pertanyaan di bawah.</div>')+'</div>'+
-      '<form id="aiChatForm" class="ai-chat-form"><label for="aiFile" class="muted">Lampirkan dokumen (CSV atau TXT, maksimal 1 MB)</label><input id="aiFile" type="file" accept=".csv,.txt,text/csv,text/plain" '+(aiBusy?'disabled':'')+'><textarea id="aiPrompt" rows="3" maxlength="4000" placeholder="Contoh: Bagaimana cara menghitung target penjualan harian agar biaya operasional tertutup?" required '+(aiBusy?'disabled':'')+'></textarea><div class="actions"><button class="btn gold" type="submit" '+(aiBusy?'disabled':'')+'>'+(aiBusy?'Memproses…':'Kirim pertanyaan')+'</button><button class="btn light" type="button" data-action="clear-ai" '+(aiBusy?'disabled':'')+'>Percakapan baru</button></div></form>'+
+      '<form id="aiChatForm" class="ai-chat-form"><label for="aiFile" class="muted">Lampirkan Excel (.xlsx), CSV, atau TXT (maksimal 1 MB; Excel dibaca dari sheet pertama)</label><input id="aiFile" type="file" accept=".xlsx,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain" '+(aiBusy?'disabled':'')+'><textarea id="aiPrompt" rows="3" maxlength="4000" placeholder="Contoh: Bagaimana cara menghitung target penjualan harian agar biaya operasional tertutup?" required '+(aiBusy?'disabled':'')+'></textarea><div class="actions"><button class="btn gold" type="submit" '+(aiBusy?'disabled':'')+'>'+(aiBusy?'Memproses…':'Kirim pertanyaan')+'</button><button class="btn light" type="button" data-action="clear-ai" '+(aiBusy?'disabled':'')+'>Percakapan baru</button></div></form>'+
       '<div class="notice">Akses AI dilindungi kata sandi khusus dan sesi aman. Penggunaan model AI dapat dikenakan biaya sesuai pemakaian Cloudflare.</div></div>';
   } else if (page === 'promo') {
     const entries = await S.listPromoEntries();
@@ -1083,6 +1083,31 @@ async function buildAiBusinessContext() {
   });
 }
 
+let sheetJsLoader = null;
+async function readAiAttachment(file) {
+  if (/\\.xlsx$/i.test(file.name)) {
+    if (!sheetJsLoader) {
+      sheetJsLoader = new Promise((resolve, reject) => {
+        if (window.XLSX) return resolve(window.XLSX);
+        const script = document.createElement('script');
+        script.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+        script.onload = () => window.XLSX ? resolve(window.XLSX) : reject(new Error('Pustaka Excel tidak berhasil dimuat.'));
+        script.onerror = () => reject(new Error('Gagal memuat pembaca Excel. Periksa koneksi internet lalu coba lagi.'));
+        document.head.append(script);
+      });
+    }
+    const XLSX = await sheetJsLoader;
+    const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+    const firstSheet = workbook.SheetNames[0];
+    if (!firstSheet) throw new Error('File Excel tidak memiliki sheet.');
+    const csv = XLSX.utils.sheet_to_csv(workbook.Sheets[firstSheet]);
+    if (!csv.trim()) throw new Error('Sheet pertama Excel kosong.');
+    return 'DATA EXCEL (' + firstSheet + '):\\n' + csv.slice(0, 3000);
+  }
+  if (/\\.(csv|txt)$/i.test(file.name)) return 'ISI FILE ' + file.name + ':\\n' + (await file.text()).slice(0, 3000);
+  throw new Error('Pilih file Excel .xlsx, CSV, atau TXT.');
+}
+
 async function handleAiDataCommand(question) {
   let m = question.match(/^\s*(?:tolong\s+)?(?:tambahkan|tambah|buat)\s+supplier\s+(.{2,120})\s*$/i);
   if (m) {
@@ -1126,8 +1151,8 @@ document.addEventListener('submit', async (e) => {
   let fileContext='';
   if(file){
     if(file.size>1024*1024) { toast('File maksimal 1 MB.'); return; }
-    if(!/\.(csv|txt)$/i.test(file.name)){toast('Untuk saat ini pilih CSV atau TXT.');return;}
-    fileContext='\n\nISI FILE '+file.name+':\n'+(await file.text()).slice(0,3000);
+    try { fileContext='\\n\\n'+await readAiAttachment(file); }
+    catch(error) { toast(error?.message || 'File tidak dapat dibaca.'); return; }
   }
   aiMessages.push({ role: 'user', content: question+(fileContext?'\n\n'+fileContext:'') });
   aiMessages = aiMessages.slice(-12);
