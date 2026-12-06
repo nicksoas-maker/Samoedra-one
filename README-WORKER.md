@@ -25,12 +25,13 @@ Folder ini berisi implementasi sisi server untuk mengirim pengingat tagihan otom
 3. Jalankan `npx wrangler deploy`.
 4. Di aplikasi **SAMOEDRA ONE**, buka menu **Pengaturan**, isi **Nomor WhatsApp Pemilik**, **URL Cloudflare Worker**, dan **Sync Secret Token** (wajib), lalu tekan **Sinkronkan tagihan ke server sekarang**.
 
-## Asisten AI SAMOEDRA ONE (Workers AI + Cloudflare Access)
+## Asisten AI SAMOEDRA ONE (Workers AI + kata sandi khusus)
 - Endpoint AI adalah `POST /api/ai` dan memakai binding Workers AI `AI` pada `wrangler.toml`.
-- Endpoint AI **tidak memakai `SYNC_SECRET`**. Sinkronisasi tagihan tetap memakai `SYNC_SECRET` hanya pada `/api/sync-invoices`.
-- Akses AI wajib melalui Cloudflare Access. Worker membaca identitas yang telah diverifikasi melalui `ctx.access`; jangan menghapus pemeriksaan ini atau menaruh token AI di JavaScript browser.
-- Di Cloudflare Zero Trust, buat aplikasi Self-hosted untuk hostname `samoedra-one.nicksoas.workers.dev` dengan path `/api/ai*`. Buat Allow policy yang hanya mengizinkan email pemilik yang ditentukan. Aktifkan metode login One-time PIN bila ingin menerima kode OTP melalui email.
-- Setelah Access aktif, endpoint menerima maksimal 12 pesan percakapan (maksimal 4.000 karakter per pesan dan 12.000 karakter total), membatasi 30 pertanyaan per hari per email, dan menyimpan penghitung di KV menggunakan key terpisah `AI_RATE:`.
-- Workers AI memiliki alokasi gratis 10.000 Neurons per hari; penggunaan di atas alokasi harian memerlukan Workers Paid dan dikenakan tarif sesuai model. Model yang dipakai adalah Llama 3.1 8B FP8 Fast. Cloudflare Access Zero Trust Free tersedia hingga 50 pengguna; pilih paket Free saat onboarding. Akses Free dan pemakaian AI di bawah alokasi harian tidak otomatis menimbulkan biaya.
-- Pengujian: `node --experimental-default-type=module tests/worker.test.js`. Pengujian mencakup penolakan tanpa Access, respons model untuk identitas Access sah, dan penolakan role pesan yang tidak diizinkan.
-
+- AI tidak memakai `SYNC_SECRET`; sinkronisasi tagihan tetap memakai `SYNC_SECRET` hanya pada `/api/sync-invoices`.
+- Untuk login AI, buat dua **Worker Secret** melalui Cloudflare Dashboard → Workers & Pages → samoedra-one → Settings → Variables and Secrets:
+  - `AI_LOGIN_PASSWORD`: kata sandi AI baru yang kuat dan unik (jangan gunakan kata sandi akun Cloudflare).
+  - `AI_SESSION_SECRET`: secret acak panjang minimal 32 karakter.
+- Jangan kirim nilai secret melalui chat, jangan menaruhnya di kode aplikasi, dan jangan mengubah `SYNC_SECRET`.
+- Login menghasilkan cookie sesi HttpOnly, Secure, SameSite=Strict selama 12 jam. Maksimal 30 pertanyaan per hari untuk pemilik.
+- Workers AI menggunakan model Llama 3.1 8B FP8 Fast. Penggunaan tunduk pada kuota dan tarif Cloudflare; periksa dashboard penggunaan sebelum pemakaian besar.
+- Pengujian: `node --experimental-default-type=module tests/worker.test.js`. Uji mencakup password salah/benar, sesi, penolakan tanpa sesi, pemrosesan AI, dan isolasi endpoint sinkronisasi.
