@@ -1,9 +1,10 @@
-const CACHE = 'samoedra-one-flat-v59';
+const CACHE = 'samoedra-one-flat-v61';
 const SHELL = [
   './',
   './index.html',
   './app.css',
   './app.js',
+  './ai-assistant.js',
   './store.js',
   './storage-idb.js',
   './backup-engine.js',
