@@ -3,8 +3,9 @@ import { requestPersistentStorage, getStorageMode } from './storage-idb.js';
 import { exportBackupPayload, restoreBackupPayload } from './backup-engine.js';
 import { exportMasterCSV, importMasterCSV } from './master-transfer.js';
 import { previewProductReportCSV, saveProductReportRows, listProductReportRows, exportProductReportCSV } from './product-report-transfer.js';
+import { KASIR_SAKU_PRODUCT_NAMES } from './kasir-saku-product-names.js';
 
-const APP_VERSION = 'V2.43';
+const APP_VERSION = 'V2.44';
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -301,6 +302,7 @@ async function render() {
     const customers=await S.listPromoCustomers();
     const products=await S.listPromoProducts();
     const suppliers=await S.listSuppliers();
+    const historicalProductNames=await S.listHistoricalProductNames();
     const customerRows=customers.slice().sort((a,b)=>a.name.localeCompare(b.name,'id')).map(x=>'<tr><td><b>'+esc(x.name)+'</b><div class="muted">'+esc(x.phone||'-')+(x.address?' • '+esc(x.address):'')+'</div></td><td><div class="actions"><button class="btn light small" data-edit-customer="'+esc(x.id)+'">Edit</button><button class="btn danger small" data-del-customer="'+esc(x.id)+'">Hapus</button></div></td></tr>');
     const supplierMap=new Map(suppliers.map(x=>[x.id,x.name]));
     const productRows=products.slice().sort((a,b)=>a.name.localeCompare(b.name,'id')).map(x=>'<tr><td><b>'+esc(x.name)+'</b><div class="muted">'+esc(x.sku||'-')+'</div></td><td>'+esc(supplierMap.get(x.distributorId)||x.distributorName||'-')+'</td><td>'+Number(x.stock||0)+' '+esc(x.unit||'pcs')+'</td><td>'+fmt(x.sellPrice||0)+'</td><td><div class="actions"><button class="btn light small" data-edit-product="'+esc(x.id)+'">Edit</button><button class="btn danger small" data-del-product="'+esc(x.id)+'">Hapus</button></div></td></tr>');
@@ -308,6 +310,7 @@ async function render() {
       '<div class="section card"><div class="section-head"><h2>Pelanggan</h2><button class="btn gold small" data-action="new-master-customer">+ Pelanggan</button></div>'+table(['Nama pelanggan','Aksi'],customerRows,'Belum ada pelanggan. Tambahkan data pelanggan pertama.')+'</div>'+
       '<div class="section card"><div class="section-head"><h2>Produk</h2><button class="btn gold small" data-action="new-master-product">+ Produk</button></div>'+
       '<div class="muted" style="margin-bottom:10px">Setiap produk terhubung dengan satu supplier. Data supplier dikelola pada menu Supplier.</div>'+table(['Produk / SKU','Supplier','Stok','Harga jual','Aksi'],productRows,'Belum ada produk. Tambahkan produk dan hubungkan ke supplier.')+'</div>'+
+      '<details class="section card"><summary><b>Arsip Nama Produk Kasir Saku</b> · '+historicalProductNames.length+' nama</summary><div class="muted" style="margin:10px 0">Arsip historis 2022–2026. Daftar ini tidak mengubah stok atau transaksi dan belum menjadi produk aktif karena supplier, satuan aktif, serta harga belum dipetakan.</div><ol style="columns:2;column-gap:28px;padding-left:22px;max-height:420px;overflow:auto">'+historicalProductNames.map(name=>'<li style="break-inside:avoid;margin:3px 0">'+esc(name)+'</li>').join('')+'</ol></details>'+
       '<div class="section notice">Master data pelanggan dan produk digunakan bersama modul penjualan serta Promo Claim. Stok akan berkurang otomatis saat penjualan dicatat.</div>';
   } else if (page === 'sales') {
     const saleItems=await S.listSaleItems();
@@ -1107,6 +1110,7 @@ document.addEventListener('change', async (e) => {
 (async () => {
   try {
     await S.init();
+    await S.seedHistoricalProductNames(KASIR_SAKU_PRODUCT_NAMES);
     await requestPersistentStorage();
     await render();
   } catch (e) {
