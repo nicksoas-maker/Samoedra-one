@@ -99,6 +99,16 @@ console.log('Worker reminder and sync tests: PASS');
 
 
 // AI endpoint is isolated from SYNC_SECRET and requires Cloudflare Access OTP identity.
+
+const aiLoginDenied = await worker.fetch(new Request('https://example.test/api/ai'), env, {});
+assert.equal(aiLoginDenied.status, 401, 'halaman login AI harus menolak akses tanpa Cloudflare Access');
+const aiLoginOk = await worker.fetch(new Request('https://example.test/api/ai'), env, {
+  access: { async getIdentity() { return { email: 'owner@example.com' }; } }
+});
+assert.equal(aiLoginOk.status, 200, 'halaman login AI harus mengonfirmasi identitas Access yang sah');
+assert.match(await aiLoginOk.text(), /Login AI berhasil/);
+
+
 response = await worker.fetch(new Request('https://example.test/api/ai', {
   method: 'POST', headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({ messages: [{ role: 'user', content: 'Bantu analisis usaha saya.' }] })
