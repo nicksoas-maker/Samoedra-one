@@ -73,7 +73,7 @@ assert.match(app, /CLAIM &amp; TUKAR|CLAIM & TUKAR/);
 assert.match(app, /PRODUK BIASA/);
 assert.match(app, /\\b\(\?:CLAIM\|TUKAR\)\\b/);
 
-assert.match(app, /const menu=\[\['sales','Penjualan','sales'\].*\['reports','Laporan','report'\]\];/);
+assert.match(app, /const menu=.*\['invoices','Tagihan Supplier','cash'\].*\['promo','Promo & Hadiah','reminder'\].*\['reports','Laporan','report'\]/);
 assert.match(app, /const monthPurchases=d\.purchases\.filter/);
 assert.match(app, /s31-kpi-purchase.*data-page=\"purchases\"/);
 assert.match(css, /\.s31-kpi-purchase\{background:/);
