@@ -61,9 +61,9 @@ assert.match(css, /\.bottomnav[^}]*overflow-x:auto/s);
 assert.match(app, /if \(a === 'print-page'\) \{ window\.print\(\); return; \}/);
 assert.match(css, /@media print\s*\{/);
 assert.match(css, /\.bottomnav[^}]*display:none/s);
-assert.match(index, /SAMOEDRA ONE V2.60/);
+assert.match(index, /SAMOEDRA ONE V2.61/);
 assert.match(index, /name="theme-color" content="#0759b4"/);
-assert.match(sw, /samoedra-one-enterprise-v66/);
+assert.match(sw, /samoedra-one-enterprise-v67/);
 console.log('Print and mobile UI tests: PASS');
 
 assert.match(css, /s31-compact-menu-card/);
