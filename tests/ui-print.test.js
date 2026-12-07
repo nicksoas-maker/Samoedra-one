@@ -83,3 +83,6 @@ assert.match(css, /\.s31-compact-menu-card\{min-height:146px/);
 assert.match(css, /@media\(min-width:900px\)[\s\S]*\.bottomnav\{top:0;bottom:0;left:0/);
 assert.match(css, /@media\(max-width:899px\)[\s\S]*\.s31-compact-menu-grid\{grid-template-columns:repeat\(2/);
 console.log('Enterprise visual hierarchy checks: PASS');
+
+assert.match(css, /@media\\(max-width:430px\\)\\{\\.s31-color-kpi:nth-child\\(5\\)\\{grid-column:1\\/-1;width:calc\\(50% - 4\\.5px\\);justify-self:center\\}\\}/);
+console.log('Narrow mobile five-KPI balance check: PASS');
