@@ -893,3 +893,6 @@ tr:hover td{background:#f8fbff}
 .s31-kpi-purchase{background:linear-gradient(140deg,#11a6c8,#087b9e)}
 @media(min-width:1200px){.s31-color-kpis{grid-template-columns:repeat(5,minmax(0,1fr))}}
 @media(min-width:900px) and (max-width:1199px){.s31-color-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* Balance the fifth KPI on narrow phones instead of leaving a lonely half-row. */
+@media(max-width:430px){.s31-color-kpi:nth-child(5){grid-column:1/-1;width:calc(50% - 4.5px);justify-self:center}}
