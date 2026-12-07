@@ -74,6 +74,10 @@ assert.match(app, /PRODUK BIASA/);
 assert.match(app, /\\b\(\?:CLAIM\|TUKAR\)\\b/);
 
 assert.match(app, /const menu=\[\['sales','Penjualan','sales'\].*\['reports','Laporan','report'\]\];/);
+assert.match(app, /const monthPurchases=d\.purchases\.filter/);
+assert.match(app, /s31-kpi-purchase.*data-page=\"purchases\"/);
+assert.match(css, /\.s31-kpi-purchase\{background:/);
+assert.match(css, /@media\(min-width:1200px\)\{\.s31-color-kpis\{grid-template-columns:repeat\(5/);
 assert.match(css, /\.btn\{min-height:48px/);
 assert.match(css, /\.s31-compact-menu-card\{min-height:146px/);
 assert.match(css, /@media\(min-width:900px\)[\s\S]*\.bottomnav\{top:0;bottom:0;left:0/);
