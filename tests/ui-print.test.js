@@ -9,7 +9,8 @@ const [app, store, css, index, sw] = await Promise.all([
   readFile(new URL('../sw.js', import.meta.url), 'utf8')
 ]);
 
-assert.match(app, /const APP_VERSION = 'V2.50';/);
+assert.match(app, /const APP_VERSION = 'V2.61';/);
+assert.match(app, /usaha: String\(d\.profile \|\| 'Perusahaan'\)/, 'Export defaults to a neutral business name');
 assert.match(app, /s31-color-summary/);
 assert.match(app, /s31-compact-menu-grid/);
 assert.match(app, /\['reminders'.*'Pengingat'\]/);
@@ -60,9 +61,9 @@ assert.match(css, /\.bottomnav[^}]*overflow-x:auto/s);
 assert.match(app, /if \(a === 'print-page'\) \{ window\.print\(\); return; \}/);
 assert.match(css, /@media print\s*\{/);
 assert.match(css, /\.bottomnav[^}]*display:none/s);
-assert.match(index, /SAMOEDRA ONE V2.50/);
-assert.match(index, /name="theme-color" content="#075fe5"/);
-assert.match(sw, /samoedra-one-flat-v63/);
+assert.match(index, /SAMOEDRA ONE V2.61/);
+assert.match(index, /name="theme-color" content="#0759b4"/);
+assert.match(sw, /samoedra-one-enterprise-v67/);
 console.log('Print and mobile UI tests: PASS');
 
 assert.match(css, /s31-compact-menu-card/);
@@ -71,3 +72,18 @@ assert.match(css, /s31-compact-kpis/);
 assert.match(app, /CLAIM &amp; TUKAR|CLAIM & TUKAR/);
 assert.match(app, /PRODUK BIASA/);
 assert.match(app, /\\b\(\?:CLAIM\|TUKAR\)\\b/);
+
+assert.match(app, /const menu=.*\['invoices','Tagihan Supplier','cash'\].*\['promo','Promo & Hadiah','reminder'\].*\['reports','Laporan','report'\]/);
+assert.match(app, /const monthPurchases=d\.purchases\.filter/);
+assert.match(app, /s31-kpi-purchase.*data-page=\"purchases\"/);
+assert.match(css, /\.s31-kpi-purchase\{background:/);
+assert.match(css, /@media\(min-width:1200px\)\{\.s31-color-kpis\{grid-template-columns:repeat\(5/);
+assert.match(css, /\.btn\{min-height:48px/);
+assert.match(css, /\.s31-compact-menu-card\{min-height:146px/);
+assert.match(css, /@media\(min-width:900px\)[\s\S]*\.bottomnav\{top:0;bottom:0;left:0/);
+assert.match(css, /@media\(max-width:899px\)[\s\S]*\.s31-compact-menu-grid\{grid-template-columns:repeat\(2/);
+console.log('Enterprise visual hierarchy checks: PASS');
+
+
+assert.ok(css.includes('@media(max-width:430px){.s31-color-kpi:nth-child(5){grid-column:1/-1;width:calc(50% - 4.5px);justify-self:center}}'));
+console.log('Narrow mobile five-KPI balance check: PASS');
