@@ -887,3 +887,9 @@ tr:hover td{background:#f8fbff}
   th,td{padding:13px 12px}
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+
+/* Five business KPIs: fit desktop widths without shrinking phone cards */
+.s31-kpi-purchase{background:linear-gradient(140deg,#11a6c8,#087b9e)}
+@media(min-width:1200px){.s31-color-kpis{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(min-width:900px) and (max-width:1199px){.s31-color-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
