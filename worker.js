@@ -123,7 +123,9 @@ export default {
         }
         await env.REMINDER_KV.put(rateKey, String(registrations + 1), { expirationTtl: 60 * 60 * 24 });
       }
-      await env.REMINDER_KV.put(subscriptionKey, JSON.stringify({ endpoint: sub.endpoint, keys: sub.keys, createdAt: existing ? undefined : new Date().toISOString() }));
+      const previous = existing ? JSON.parse(existing) : {};
+      const now = new Date().toISOString();
+      await env.REMINDER_KV.put(subscriptionKey, JSON.stringify({ endpoint: sub.endpoint, keys: sub.keys, createdAt: previous.createdAt || now, updatedAt: now }));
       return Response.json({ ok: true }, { headers: { ...corsHeaders, ...noStoreHeaders() } });
     }
 
