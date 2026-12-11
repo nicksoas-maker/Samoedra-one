@@ -1023,3 +1023,66 @@ tr:hover td{background:#f7fbff}
 @media(prefers-reduced-motion:reduce){
  .card,.s31-color-kpi,.s31-compact-menu-card,.focus-menu button,.btn,.navbtn{transition:none}
 }
+
+
+/* V2.65 — sculpted mobile-first home and dimensional module tiles */
+.focus-home{max-width:690px;padding:5px 0 22px}
+.focus-brand{position:relative;padding:8px 3px 17px;gap:11px}
+.focus-logo{width:48px;height:48px;border-radius:16px;background:linear-gradient(145deg,#1cc5e3 0%,#087fc1 48%,#063b78 100%);color:#fff;box-shadow:0 9px 17px #07598538,inset 0 2px 3px #ffffff8a,inset 0 -5px 8px #002c5c55}
+.focus-logo svg{width:37px;height:37px;filter:drop-shadow(0 2px 2px #003b7055)}
+.focus-brand b{font-size:16px;letter-spacing:.65px}
+.focus-brand small{font-size:8px;letter-spacing:.75px}
+.focus-brand-mark{margin-left:auto;padding:6px 9px;border:1px solid #cfe5f4;border-radius:99px;background:linear-gradient(145deg,#fff,#e8f5ff);color:#39708e;font-size:8px;font-weight:850;letter-spacing:.7px;box-shadow:0 3px 8px #07598510}
+.focus-welcome{min-height:156px;padding:23px 21px 15px;border-radius:23px;display:flex;flex-direction:column;justify-content:space-between}
+.focus-welcome-copy{position:relative;z-index:1}
+.focus-welcome h1{font-size:clamp(25px,6vw,30px);letter-spacing:-.8px}
+.focus-welcome p{max-width:245px;font-size:12px;line-height:1.55}
+.focus-welcome-orb{position:absolute;right:23px;top:21px;width:104px;height:104px;border:1px solid #ffffff55;border-radius:50%;background:radial-gradient(circle at 32% 25%,#ffffff65 0 3%,#54d6ee55 4% 18%,#087fc155 43%,#032d6455 75%);box-shadow:inset 0 4px 12px #ffffff42,inset 0 -12px 20px #002e6c77,0 12px 25px #002e6c45}
+.focus-welcome-orb:before,.focus-welcome-orb:after{content:"";position:absolute;border:1px solid #ffffff60;border-radius:50%;inset:12px;transform:rotateX(65deg) rotate(-25deg)}
+.focus-welcome-orb:after{inset:-7px 17px;transform:rotateY(68deg) rotate(25deg)}
+.focus-welcome-orb span{position:absolute;width:13px;height:13px;right:21px;top:17px;border-radius:50%;background:#b8f7ff;box-shadow:0 0 18px #a4f5ff}
+.focus-welcome-orb i{position:absolute;left:20px;bottom:18px;width:18px;height:18px;border-radius:50%;background:linear-gradient(145deg,#fff,#7de4f5);box-shadow:0 3px 9px #001f4b66}
+.focus-welcome-foot{position:relative;z-index:1;display:flex;gap:8px;align-items:center;color:#c8edff;font-size:8px;letter-spacing:1px}
+.focus-section-head{display:flex;align-items:end;justify-content:space-between;margin:21px 2px 10px}
+.focus-section-head b{display:block;color:#123c5b;font-size:12px;letter-spacing:1px}
+.focus-section-head small{display:block;margin-top:3px;color:#8299aa;font-size:10px}
+.focus-section-head>span{color:#6d91a8;font-size:9px;font-weight:850;letter-spacing:1px}
+.focus-menu{gap:11px;margin-top:0}
+.focus-menu button{min-height:125px;padding:14px 13px 13px 15px;border-radius:19px;overflow:hidden;isolation:isolate;box-shadow:0 9px 20px #0b416316,inset 0 1px 0 #fff}
+.focus-menu button:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(135deg,#fff 0%,#f8fcff 48%,#eaf5fd 100%)}
+.focus-menu button:after{content:"";position:absolute;z-index:-1;width:94px;height:94px;right:-39px;top:-43px;border:1px solid #1684bd1c;border-radius:50%;box-shadow:0 0 0 12px #1684bd08,0 0 0 25px #1684bd05}
+.focus-menu button .focus-icon{width:47px;height:47px;margin:0 0 11px;border-radius:15px;display:grid;place-items:center;background:linear-gradient(145deg,#fff 0%,#e6f4ff 52%,#cfe7f8 100%);color:#0878b6;border:1px solid #ffffff;box-shadow:0 7px 13px #0a4c7924,inset 0 2px 3px #fff,inset 0 -3px 5px #8cb8d333}
+.focus-menu button .focus-icon svg{width:29px;height:29px;filter:drop-shadow(0 2px 2px #0b58862b)}
+.focus-menu button b{font-size:13px;letter-spacing:-.1px}
+.focus-menu button small{font-size:10px;line-height:1.4;margin-top:4px;padding-right:7px}
+.focus-menu button i{right:13px;bottom:12px;font-size:20px;color:#7799ad}
+.focus-menu .focus-ai .focus-icon{color:#6843bd;background:linear-gradient(145deg,#fff,#eee7ff 65%,#d9ccfa)}
+.focus-menu .focus-wa .focus-icon{color:#0b9367;background:linear-gradient(145deg,#fff,#e4faef 65%,#c6eedb)}
+.focus-menu .focus-product .focus-icon{color:#0878b6}
+.focus-menu .focus-data .focus-icon{color:#b66a22;background:linear-gradient(145deg,#fff,#fff1e3 65%,#f5d8b8)}
+.focus-menu .focus-promo .focus-icon{color:#bc6a24;background:linear-gradient(145deg,#fff,#fff0df 65%,#f5d1a8)}
+.focus-menu .focus-ai{border-color:#ded3f4}
+.focus-menu .focus-wa{border-color:#ccebdc}
+.focus-menu .focus-promo{border-color:#f0dcc4}
+.focus-note{display:flex;align-items:center;justify-content:center;gap:7px;padding:15px 8px 4px;font-size:10px}
+.focus-note span{font-size:17px;color:#0c9cc4}
+@media(max-width:430px){
+ .focus-home{padding-top:2px}
+ .focus-brand-mark{font-size:7px;padding:5px 7px}
+ .focus-welcome{min-height:145px;padding:20px 17px 13px}
+ .focus-welcome-orb{width:88px;height:88px;right:17px;top:23px;opacity:.9}
+ .focus-welcome p{max-width:205px;font-size:11px}
+ .focus-menu{gap:9px}
+ .focus-menu button{min-height:119px;padding:12px 11px 11px 13px}
+ .focus-menu button .focus-icon{width:43px;height:43px;margin-bottom:9px}
+ .focus-menu button .focus-icon svg{width:26px;height:26px}
+ .focus-menu button b{font-size:12px}
+ .focus-menu button small{font-size:9px}
+}
+@media(max-width:360px){
+ .focus-brand-mark{display:none}
+ .focus-menu button{min-height:116px}
+ .focus-menu button b{font-size:11px}
+}
+@media(hover:hover){.focus-menu button:hover{transform:translateY(-4px) scale(1.012);box-shadow:0 15px 27px #0b416326,inset 0 1px 0 #fff}}
+@media(prefers-reduced-motion:reduce){.focus-menu button{transition:none}}
