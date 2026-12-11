@@ -1310,9 +1310,9 @@ async function handleAiDataCommand(question) {
     const shown=filtered.slice(0,100).map((x,i)=>kind==='produk'
       ? (i+1)+'. '+x.name+' | Supplier: '+(x.distributorName||suppliers.find(s=>s.id===x.distributorId)?.name||'-')+' | SKU: '+(x.sku||'-')+' | Stok: '+Number(x.stock||0)+' '+(x.unit||'pcs')+' | Modal: '+fmt(x.costPrice||0)+' | Jual: '+fmt(x.sellPrice||0)+' | ID: '+x.id
       : (i+1)+'. '+x.name+' | ID: '+x.id);
-    return 'Data '+label+' ('+filtered.length+' data'+(filtered.length>100?', ditampilkan 100 pertama':'')+'):\\n'+shown.join('\\n');
+    return 'Data '+label+' ('+filtered.length+' data'+(filtered.length>100?', ditampilkan 100 pertama':'')+'):\n'+shown.join('\n');
   }
-  let editMatch=normalizedQuery.match(/^\\s*ubah\\s+pelanggan\\s*;([\\s\\S]+)$/i);
+  let editMatch=normalizedQuery.match(/^\s*ubah\s+pelanggan\s*;([\s\\S]+)$/i);
   if(editMatch){
     const f=parseAiFields(editMatch[1]), oldName=f.nama||f.lama||'', newName=f.baru||f.nama_baru||'';
     const rows=await S.listCustomers(), matches=rows.filter(x=>x.name.toLocaleLowerCase('id-ID')===oldName.toLocaleLowerCase('id-ID'));
@@ -1322,7 +1322,7 @@ async function handleAiDataCommand(question) {
     await S.updateCustomer(matches[0].id,{...matches[0],name:newName});
     return 'Nama pelanggan berhasil diperbarui menjadi '+newName+'.';
   }
-  editMatch=normalizedQuery.match(/^\\s*ubah\\s+supplier\\s*;([\\s\\S]+)$/i);
+  editMatch=normalizedQuery.match(/^\s*ubah\s+supplier\s*;([\s\\S]+)$/i);
   if(editMatch){
     const f=parseAiFields(editMatch[1]), oldName=f.nama||f.lama||'', newName=f.baru||f.nama_baru||'';
     const rows=await S.listSuppliers(), matches=rows.filter(x=>x.name.toLocaleLowerCase('id-ID')===oldName.toLocaleLowerCase('id-ID'));
@@ -1332,7 +1332,7 @@ async function handleAiDataCommand(question) {
     await S.updateSupplier(matches[0].id,{...matches[0],name:newName});
     return 'Supplier berhasil diperbarui. Nama supplier pada produk terkait ikut disinkronkan.';
   }
-  editMatch=normalizedQuery.match(/^\\s*ubah\\s+produk\\s*;([\\s\\S]+)$/i);
+  editMatch=normalizedQuery.match(/^\s*ubah\s+produk\s*;([\s\\S]+)$/i);
   if(editMatch){
     const f=parseAiFields(editMatch[1]), oldName=f.nama||f.lama||'';
     const rows=await S.listProducts(), matches=rows.filter(x=>x.name.toLocaleLowerCase('id-ID')===oldName.toLocaleLowerCase('id-ID'));
@@ -1342,8 +1342,8 @@ async function handleAiDataCommand(question) {
     const supplier=supplierName?suppliers.find(x=>x.name.toLocaleLowerCase('id-ID')===supplierName.toLocaleLowerCase('id-ID')):suppliers.find(x=>x.id===old.distributorId);
     if(!supplier)return 'Supplier tidak ditemukan. Gunakan nama supplier yang sudah terdaftar.';
     const values={name:f.baru||f.nama_baru||old.name,supplierId:supplier.id,sku:f.sku??old.sku,unit:f.satuan??old.unit,costPrice:f.modal===undefined?old.costPrice:Number(f.modal),sellPrice:f.jual===undefined?old.sellPrice:Number(f.jual)};
-    const summary='Nama: '+old.name+' → '+values.name+'\\nSupplier: '+supplier.name+'\\nSKU: '+(values.sku||'-')+'\\nSatuan: '+values.unit+'\\nModal: '+fmt(values.costPrice)+'\\nJual: '+fmt(values.sellPrice)+'\\nStok tetap: '+Number(old.stock||0);
-    if(!confirm('Konfirmasi ubah data produk?\\n\\n'+summary))return 'Perubahan produk dibatalkan.';
+    const summary='Nama: '+old.name+' → '+values.name+'\nSupplier: '+supplier.name+'\nSKU: '+(values.sku||'-')+'\nSatuan: '+values.unit+'\nModal: '+fmt(values.costPrice)+'\nJual: '+fmt(values.sellPrice)+'\nStok tetap: '+Number(old.stock||0);
+    if(!confirm('Konfirmasi ubah data produk?\n\n'+summary))return 'Perubahan produk dibatalkan.';
     await S.updateProduct(old.id,values);
     return 'Data produk '+values.name+' berhasil diperbarui. Stok tidak diubah.';
   }
