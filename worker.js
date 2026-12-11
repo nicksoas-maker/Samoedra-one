@@ -227,9 +227,8 @@ export default {
   },
 
   async scheduled(event, env, ctx) {
-    // Mode gratis: pengiriman WhatsApp Cloud API otomatis dinonaktifkan.
-    // Pengingat dikirim manual oleh pemilik/karyawan melalui WhatsApp biasa.
-    console.log('Pengingat otomatis dinonaktifkan; gunakan pengiriman WhatsApp manual dari aplikasi.');
+    // WhatsApp tetap manual/gratis; notifikasi Android memakai Web Push.
+    ctx.waitUntil(runScheduledPushReminders(env));
   }
 };
 
