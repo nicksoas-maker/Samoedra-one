@@ -115,7 +115,7 @@ const devicePair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: '
 const devicePublic = new Uint8Array(await crypto.subtle.exportKey('raw', devicePair.publicKey));
 const authSecret = crypto.getRandomValues(new Uint8Array(16));
 const subscription = {
-  endpoint: 'https://push.example/send/test-device',
+  endpoint: 'https://fcm.googleapis.com/fcm/send/test-device',
   keys: { p256dh: b64url(devicePublic), auth: b64url(authSecret) }
 };
 const subscribeResponse = await worker.fetch(new Request('https://example.test/api/push/subscribe', {
