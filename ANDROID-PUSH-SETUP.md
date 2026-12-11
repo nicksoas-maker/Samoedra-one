@@ -27,10 +27,11 @@ The existing `REMINDER_KV` binding stores device subscriptions and per-day deliv
 ## Device setup
 
 1. Deploy this branch to a staging Worker first.
-2. Open the installed SAMOEDRA ONE PWA in Chrome on each Android device.
-3. Open Pengaturan, then tap **Aktifkan notifikasi otomatis Android**.
-4. Allow notifications. Repeat on each owner's/employee's device.
-5. Create a test invoice due in three days (or use a controlled staging KV fixture) and wait for the next Cron run. Verify delivery with the app closed and phone locked.
+2. In SAMOEDRA ONE, open Pengaturan → Server Notifikasi Android. Enter the Worker URL and the same `SYNC_SECRET` already configured in Cloudflare, then tap **Simpan & sinkronkan tagihan**.
+3. Open the installed SAMOEDRA ONE PWA in Chrome on each Android device.
+4. Open Pengaturan, then tap **Aktifkan notifikasi otomatis Android**.
+5. Allow notifications. Repeat on each owner's/employee's device.
+6. Create a test invoice due in three days (or use a controlled staging KV fixture) and wait for the next Cron run. Verify delivery with the app closed and phone locked.
 
 ## Important behavior and limits
 
