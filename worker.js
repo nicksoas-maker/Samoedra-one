@@ -207,9 +207,9 @@ export default {
   },
 
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(runScheduledReminders(env).catch((err) => {
-      console.error('Proses pengingat terjadwal gagal:', err?.message || err);
-    }));
+    // Mode gratis: pengiriman WhatsApp Cloud API otomatis dinonaktifkan.
+    // Pengingat dikirim manual oleh pemilik/karyawan melalui WhatsApp biasa.
+    console.log('Pengingat otomatis dinonaktifkan; gunakan pengiriman WhatsApp manual dari aplikasi.');
   }
 };
 
