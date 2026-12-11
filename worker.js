@@ -456,7 +456,7 @@ async function hmacSha256(keyBytes, data) {
   return new Uint8Array(await crypto.subtle.sign('HMAC', key, data));
 }
 async function hkdfExpand(prk, info, length) {
-  const infoBytes = new TextEncoder().encode(info);
+  const infoBytes = typeof info === 'string' ? new TextEncoder().encode(info) : new Uint8Array(info);
   let previous = new Uint8Array(0), output = new Uint8Array(0), counter = 1;
   while (output.length < length) {
     previous = await hmacSha256(prk, concatBytes(previous, infoBytes, new Uint8Array([counter++])));
@@ -476,7 +476,7 @@ async function encryptWebPush(subscription, payload, vapidPublicKey) {
   const shared = new Uint8Array(await crypto.subtle.deriveBits({ name:'ECDH', public:uaKey }, serverKeys.privateKey, 256));
   const authPrk = await hmacSha256(authSecret, shared);
   const keyInfo = concatBytes(new TextEncoder().encode('WebPush: info\\0'), uaPublic, serverPublic);
-  const ikm = await hkdfExpand(authPrk, new TextDecoder().decode(keyInfo), 32);
+  const ikm = await hkdfExpand(authPrk, keyInfo, 32);
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const prk = await hmacSha256(salt, ikm);
   const cek = await hkdfExpand(prk, 'Content-Encoding: aes128gcm\\0', 16);
