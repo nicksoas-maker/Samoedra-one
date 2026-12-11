@@ -1106,6 +1106,8 @@ document.addEventListener('click', async (e) => {
     if (confirm('Hapus faktur ini?')) {
       try {
         await S.removeInvoice(di);
+        const cfg = await S.getReminderConfig();
+        if (cfg.workerUrl) S.syncInvoicesToWorker().catch((error) => console.warn('Sinkronisasi pengingat tertunda:', error));
         toast('Faktur dihapus');
         render();
       } catch (x) {
