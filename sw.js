@@ -1,4 +1,4 @@
-const CACHE = 'samoedra-one-enterprise-v77';
+const CACHE = 'samoedra-one-enterprise-v78';
 const SHELL = [
   './',
   './index.html',
@@ -48,4 +48,38 @@ self.addEventListener('fetch', (e) => {
       return res;
     }).catch(() => caches.match(e.request).then((hit) => hit || caches.match('./index.html')))
   );
+});
+
+
+self.addEventListener('push', event => {
+  event.waitUntil((async () => {
+    let payload = {};
+    try { payload = event.data ? event.data.json() : {}; } catch (_) {
+      payload = { title: 'Pengingat SAMOEDRA ONE', body: event.data ? event.data.text() : 'Ada tagihan yang perlu diperhatikan.' };
+    }
+    await self.registration.showNotification(payload.title || 'Pengingat SAMOEDRA ONE', {
+      body: payload.body || 'Ada tagihan supplier yang perlu diperhatikan.',
+      icon: './icon-192.png',
+      badge: './icon-192.png',
+      tag: payload.tag || 'samoedra-invoice-reminder',
+      renotify: false,
+      data: { url: payload.url || './' }
+    });
+  })());
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const target = new URL(event.notification.data?.url || './', self.location.origin).href;
+  event.waitUntil((async () => {
+    const windows = await clients.matchAll({ type:'window', includeUncontrolled:true });
+    for (const client of windows) {
+      if (client.url.startsWith(self.location.origin) && 'focus' in client) {
+        await client.focus();
+        if ('navigate' in client) await client.navigate(target);
+        return;
+      }
+    }
+    if (clients.openWindow) await clients.openWindow(target);
+  })());
 });
