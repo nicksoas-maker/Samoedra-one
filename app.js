@@ -1150,8 +1150,17 @@ async function buildAiBusinessContext() {
     pengingatWhatsApp: {
       aktif: reminderCfg.reminderEnabled !== false,
       workerSudahDiatur: Boolean(String(reminderCfg.workerUrl || '').trim()),
+      nomorUtamaSudahDiatur: Boolean(String(reminderCfg.ownerWaPhone || '').trim()),
       jumlahPenerimaTerdaftar: d.recipients.length,
-      catatan: 'Nomor telepon, URL Worker, dan secret tidak dikirim ke AI.'
+      aturanOtomatis: 'H-3 sebelum jatuh tempo, pada hari jatuh tempo, lalu setiap hari selama tagihan terlambat. Pengingat berhenti otomatis ketika sisa tagihan menjadi nol setelah pembayaran, retur, dan kredit supplier.',
+      tagihanYangPerluDiingatkan: dueRows.slice(0, 30).map(x => ({
+        supplier: supplierById.get(x.supplierId) || 'Supplier tidak ditemukan',
+        nomorTagihan: String(x.invoiceNumber || '-').slice(0, 60),
+        tanggalJatuhTempo: x.dueDate,
+        sisaTagihan: balance(x),
+        status: daysUntilDue(x.dueDate) < 0 ? 'Terlambat ' + Math.abs(daysUntilDue(x.dueDate)) + ' hari' : daysUntilDue(x.dueDate) === 0 ? 'Jatuh tempo hari ini' : 'Jatuh tempo dalam ' + daysUntilDue(x.dueDate) + ' hari'
+      })),
+      catatan: 'AI dapat membaca ringkasan konfigurasi dan tagihan dari perangkat ini. Nomor telepon, URL Worker, dan secret tidak dikirim ke AI. AI tidak mengubah konfigurasi atau mengirim WhatsApp.'
     },
     promoHadiah: {
       jumlahCatatanHadiah: d.promoEntries.length,
