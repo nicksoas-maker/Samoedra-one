@@ -509,6 +509,8 @@ async function render() {
         <div class="field"><label>Nomor WhatsApp saya (pemilik)</label><input id="ownerWaPhone" type="tel" placeholder="081234567890 atau 6281234567890" value="${esc(cfg.ownerWaPhone)}"></div>
         <div class="actions" style="margin-top:14px">
           <button class="btn gold" data-action="save-reminder-config">Simpan penerima pengingat</button>
+          <button class="btn light" data-action="enable-android-push">🔔 Aktifkan notifikasi otomatis Android</button>
+          <div class="muted">Aktifkan sekali di setiap HP pemilik/karyawan. Notifikasi dapat masuk saat aplikasi tidak dibuka, selama perangkat mengizinkan aktivitas latar belakang.</div>
         </div>
       </div>
       <div class="section card">
