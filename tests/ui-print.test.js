@@ -15,7 +15,7 @@ assert.match(app, /s31-color-summary/);
 assert.match(app, /s31-compact-menu-grid/);
 assert.match(app, /\['reminders'.*'Pengingat WA'\]/);
 assert.match(app, /page === 'reminders'/);
-assert.match(app, /data-preview-reminder=/);
+assert.match(app, /data-send-multi-reminder=/);
 assert.match(app, /s31-compact-alert/);
 assert.match(css, /s31-hero/);
 assert.ok(app.includes("if (!/\\.csv$/i.test(file.name))"), 'CSV import accepts .csv filenames');
