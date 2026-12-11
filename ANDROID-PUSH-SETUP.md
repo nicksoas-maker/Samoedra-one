@@ -20,6 +20,8 @@ npx wrangler secret put VAPID_SUBJECT
 
 Use the exact generated values. Never commit the private key. Keep the existing `SYNC_SECRET` unchanged; VAPID keys are separate.
 
+Set the Worker variable `APP_ORIGINS` to the exact HTTPS origin where the SAMOEDRA ONE app is opened only when the app origin differs from the Worker URL (example: `https://app.example.com`, without a trailing slash). The Worker already accepts its own origin. The browser must be allowed by this origin list for device registration and invoice sync.
+
 The existing `REMINDER_KV` binding stores device subscriptions and per-day delivery deduplication. The existing Cron runs at 08:00 WIB daily. Ensure the Worker has the existing `REMINDER_KV` binding and Cron trigger.
 
 ## Device setup
@@ -37,4 +39,5 @@ The existing `REMINDER_KV` binding stores device subscriptions and per-day deliv
 - Push delivery depends on browser/device notification permissions, network connectivity, and the browser push service.
 - Cloudflare Workers/KV quotas apply. This does not use WhatsApp Cloud API.
 - Subscriptions are stored per device in KV. A stale endpoint is removed when the push service responds 404/410.
+- Android push sync does not require a WhatsApp owner number or recipient; `SYNC_SECRET` is still required to protect invoice synchronization.
 - Test encryption and delivery on a staging Worker before production deployment.
