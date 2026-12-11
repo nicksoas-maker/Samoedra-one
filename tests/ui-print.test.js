@@ -9,7 +9,7 @@ const [app, store, css, index, sw] = await Promise.all([
   readFile(new URL('../sw.js', import.meta.url), 'utf8')
 ]);
 
-assert.match(app, /const APP_VERSION = 'V2.66';/);
+assert.match(app, /const APP_VERSION = 'V2.67';/);
 assert.match(app, /usaha: String\(d\.profile \|\| 'Perusahaan'\)/, 'Export defaults to a neutral business name');
 assert.match(app, /s31-color-summary/);
 assert.match(app, /s31-compact-menu-grid/);
@@ -61,7 +61,7 @@ assert.match(css, /\.bottomnav[^}]*overflow-x:auto/s);
 assert.match(app, /if \(a === 'print-page'\) \{ window\.print\(\); return; \}/);
 assert.match(css, /@media print\s*\{/);
 assert.match(css, /\.bottomnav[^}]*display:none/s);
-assert.match(index, /SAMOEDRA ONE V2.66/);
+assert.match(index, /SAMOEDRA ONE V2.67/);
 assert.match(index, /name="theme-color" content="#0759b4"/);
 assert.match(sw, /samoedra-one-enterprise-v72/);
 
@@ -107,7 +107,7 @@ console.log('Narrow mobile five-KPI balance check: PASS');
 assert.match(app, /class="neo-ai-hero"/);
 assert.match(app, /class="neo-module neo-promo"/);
 assert.match(app, /<svg viewBox="0 0 48 48"/);
-assert.match(css, /V2.66 — complete premium depth system/);
+assert.match(css, /V2.67 — complete premium depth system/);
 assert.match(css, /\.neo-ai-orb/);
 assert.match(css, /\.neo-module-icon/);
 console.log('Premium home V2.65 checks: PASS');
