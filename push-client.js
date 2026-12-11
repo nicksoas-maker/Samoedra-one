@@ -4,7 +4,7 @@ async function enableSamoedraPush() {
     throw new Error('Browser ini belum mendukung notifikasi push. Gunakan Chrome Android dan instal SAMOEDRA ONE.');
   }
   const config = await getReminderConfig();
-  const workerBase = String(config.workerUrl || location.origin).replace(/\\/+$/,'');
+  const workerBase = String(config.workerUrl || location.origin).replace(/\/+$/,'');
   const permission = await Notification.requestPermission();
   if (permission !== 'granted') throw new Error('Izin notifikasi belum diberikan. Aktifkan izin notifikasi SAMOEDRA ONE di pengaturan browser.');
   const registration = await navigator.serviceWorker.ready;
