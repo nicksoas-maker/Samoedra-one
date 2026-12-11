@@ -430,7 +430,7 @@ export async function syncInvoicesToWorker(){
   const cfg=await getReminderConfig();
   if(!cfg.workerUrl)throw Error('URL Cloudflare Worker belum diisi di menu Pengaturan');
   const [suppliers,invoices,recipients]=await Promise.all([listSuppliers(),listInvoices(),listRecipients()]);
-  if(!cfg.ownerWaPhone && !recipients.length)throw Error('Tambahkan minimal satu penerima WhatsApp atau isi nomor pemilik di menu Pengaturan');
+  // Sinkronisasi tagihan diperlukan untuk push Android; penerima WhatsApp tidak wajib.
   const endpoint=cfg.workerUrl.replace(/\/+$/,'')+'/api/sync-invoices';
   const headers={'Content-Type':'application/json'};
   if(cfg.syncSecret)headers['Authorization']='Bearer '+cfg.syncSecret;
