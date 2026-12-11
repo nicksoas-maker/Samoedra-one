@@ -5,7 +5,7 @@ import { exportMasterCSV, importMasterCSV } from './master-transfer.js';
 import { previewProductReportCSV, saveProductReportRows, listProductReportRows, exportProductReportCSV } from './product-report-transfer.js';
 import { KASIR_SAKU_PRODUCT_NAMES } from './kasir-saku-product-names.js';
 
-const APP_VERSION = 'V2.65';
+const APP_VERSION = 'V2.66';
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -16,8 +16,8 @@ let aiMessages = [];
 let aiBusy = false;
 
 const nav = [
-  ['home', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>', 'Beranda'],
   ['ai', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1"/><circle cx="12" cy="12" r="4"/></svg>', 'AI SAMOEDRA'],
+  ['home', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>', 'Beranda'],
   ['reminders', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>', 'Pengingat WA'],
   ['products', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="M3 8v9l9 5 9-5V8M12 13v9"/></svg>', 'Produk'],
   ['datahub', '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20v-1.5A4.5 4.5 0 0 1 7 14h4a4.5 4.5 0 0 1 4.5 4.5V20M17 4.8a3.5 3.5 0 0 1 0 6.4M18 14.5a4 4 0 0 1 3.5 4V20"/></svg>', 'Data Master']
@@ -172,7 +172,30 @@ async function render() {
 
 
   if (page === 'home') {
-    content='<section class="focus-home"><div class="focus-brand"><div class="focus-logo"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 34V14l16 13 16-13v20M8 14l16 13 16-13" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="24" cy="27" r="3" fill="#7de5f4"/></svg></div><div><b>SAMOEDRA ONE</b><small>SATU APLIKASI. SELURUH BISNIS TERKENDALI.</small></div><span class="focus-brand-mark">BUSINESS CONTROL</span></div><div class="focus-welcome"><div class="focus-welcome-copy"><span>BERKAH SAMOEDRA ALAM</span><h1>Selamat datang</h1><p>Satu platform untuk mengendalikan seluruh bisnis.</p></div><div class="focus-welcome-orb" aria-hidden="true"><span></span><i></i></div><div class="focus-welcome-foot"><b>TERINTEGRASI</b><span>•</span><b>LEBIH TERKENDALI</b></div></div><div class="focus-section-head"><div><b>MENU UTAMA</b><small>Layanan bisnis Anda</small></div><span>05 MODUL</span></div><div class="focus-menu"><button data-page="ai" class="focus-ai"><span class="focus-icon"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 5l4.4 12.6L41 22l-12.6 4.4L24 39l-4.4-12.6L7 22l12.6-4.4z" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round"/><path d="M37 5l1.7 4.3L43 11l-4.3 1.7L37 17l-1.7-4.3L31 11l4.3-1.7z" fill="currentColor"/></svg></span><b>AI SAMOEDRA</b><small>Asisten cerdas untuk bisnis Anda</small><i>›</i></button><button data-page="reminders" class="focus-wa"><span class="focus-icon"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 37l2.2-7A17 17 0 1 1 17 37l-9 0z" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round"/><path d="M18 17c1 7 5 11 12 13l3-4-5-3-3 2c-2-1-4-3-5-5l2-3-3-5z" fill="currentColor"/></svg></span><b>Pengingat WhatsApp</b><small>Kelola pengingat tagihan supplier</small><i>›</i></button><button data-page="products" class="focus-product"><span class="focus-icon"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 15l17-9 17 9v19l-17 9-17-9z" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round"/><path d="M7 15l17 10 17-10M24 25v18M16 10l17 10" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/></svg></span><b>Produk</b><small>Data produk, merek, harga dan satuan</small><i>›</i></button><button data-page="datahub" class="focus-data"><span class="focus-icon"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="18" cy="15" r="8" fill="none" stroke="currentColor" stroke-width="2.8"/><path d="M4 40v-4c0-7 6-12 14-12s14 5 14 12v4M34 10a8 8 0 0 1 0 15M37 28c5 2 7 6 7 12" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg></span><b>Data Pelanggan & Supplier</b><small>Database relasi bisnis terintegrasi</small><i>›</i></button><button data-page="promo" class="focus-promo"><span class="focus-icon"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 20h34v22H7zM5 12h38v9H5zM24 12v30M24 12H13a5 5 0 1 1 5-5c0 5 6 5 6 5zm0 0h11a5 5 0 1 0-5-5c0 5-6 5-6 5z" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linejoin="round"/></svg></span><b>Promo & Hadiah</b><small>Catat hadiah toko dan penukaran supplier</small><i>›</i></button></div><div class="focus-note"><span>⌁</span> Modul lainnya tetap tersimpan dan dapat diaktifkan kembali.</div></section>';
+    content = `
+      <section class="neo-home">
+        <div class="neo-brand">
+          <div class="neo-brand-mark"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 34V14l17 13 17-13v20M7 14l17 13 17-13" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+          <div><b>SAMOEDRA ONE</b><small>BERKAH SAMOEDRA ALAM</small></div>
+          <span class="neo-live"><i></i> BUSINESS CONTROL</span>
+        </div>
+        <button class="neo-ai-hero" data-page="ai">
+          <span class="neo-ai-kicker">INTELLIGENCE CENTER • SAMOEDRA ONE</span>
+          <span class="neo-ai-title">AI SAMOEDRA</span>
+          <span class="neo-ai-desc">Asisten cerdas untuk mengendalikan dan menganalisis bisnis Anda.</span>
+          <span class="neo-ai-action">Buka asisten AI <b>→</b></span>
+          <span class="neo-ai-orb" aria-hidden="true"><i></i><b></b><em></em></span>
+          <span class="neo-ai-chip">AI</span>
+        </button>
+        <div class="neo-section-title"><div><b>MODUL BISNIS</b><small>Semua kebutuhan usaha dalam satu tempat</small></div><span>04 MODUL</span></div>
+        <div class="neo-modules">
+          <button data-page="reminders" class="neo-module neo-wa"><span class="neo-module-icon"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 37l2-7A17 17 0 1 1 17 37l-9 0z" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round"/><path d="M18 17c1 7 5 11 12 13l3-4-5-3-3 2c-2-1-4-3-5-5l2-3-3-5z" fill="currentColor"/></svg></span><b>Pengingat WhatsApp</b><small>Tagihan dan jatuh tempo supplier</small><i>↗</i></button>
+          <button data-page="products" class="neo-module neo-products"><span class="neo-module-icon"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 15l17-9 17 9v19l-17 9-17-9zM7 15l17 10 17-10M24 25v18" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round"/></svg></span><b>Produk</b><small>Produk, merek, harga dan satuan</small><i>↗</i></button>
+          <button data-page="datahub" class="neo-module neo-data"><span class="neo-module-icon"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="18" cy="15" r="8" fill="none" stroke="currentColor" stroke-width="2.8"/><path d="M4 40v-4c0-7 6-12 14-12s14 5 14 12v4M34 10a8 8 0 0 1 0 15M37 28c5 2 7 6 7 12" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg></span><b>Pelanggan & Supplier</b><small>Satu database relasi bisnis</small><i>↗</i></button>
+          <button data-page="promo" class="neo-module neo-promo"><span class="neo-module-icon"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 20h34v22H7zM5 12h38v9H5zM24 12v30M24 12H13a5 5 0 1 1 5-5c0 5 6 5 6 5zm0 0h11a5 5 0 1 0-5-5c0 5-6 5-6 5z" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linejoin="round"/></svg></span><b>Promo & Hadiah</b><small>Hadiah toko dan penukaran supplier</small><i>↗</i></button>
+        </div>
+        <div class="neo-foot"><span>◆</span> SATU APLIKASI. SELURUH BISNIS TERKENDALI.</div>
+      </section>`;
   } else if (page === 'datahub') {
     content='<div class="simple-hub"><h1>Data Pelanggan & Supplier</h1><p>Satu database bersama untuk seluruh aktivitas SAMOEDRA ONE.</p><div class="simple-hub-grid"><button data-page="customers"><span>♙</span><b>Pelanggan</b><small>'+d.customers.length+' data • Penjualan & Promo Hadiah</small></button><button data-page="suppliers"><span>♧</span><b>Supplier</b><small>'+d.suppliers.length+' data • Pembelian, tagihan & penukaran</small></button></div><div class="section notice"><b>Terintegrasi otomatis</b><br>Data pelanggan yang dibuat di sini juga tersedia pada transaksi penjualan dan Promo & Hadiah. Data supplier yang dibuat di sini juga tersedia pada pembelian, tagihan, produk, pengingat WhatsApp, dan penukaran hadiah. Setiap nama hanya dikelola dari database utamanya.</div></div>';
   } else if (page === 'transhub') {
