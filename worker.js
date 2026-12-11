@@ -89,6 +89,46 @@ export default {
       }
     }
 
+    if (url.pathname === '/api/push/public-key' && request.method === 'GET') {
+      if (!env.VAPID_PUBLIC_KEY) return Response.json({ error: 'VAPID_PUBLIC_KEY belum dipasang di Cloudflare.' }, { status: 503, headers: { ...corsHeaders, ...noStoreHeaders() } });
+      return Response.json({ ok: true, publicKey: env.VAPID_PUBLIC_KEY }, { headers: { ...corsHeaders, ...noStoreHeaders() } });
+    }
+
+    if (url.pathname === '/api/push/subscribe' && request.method === 'POST') {
+      if (!env.REMINDER_KV) return Response.json({ error: 'Penyimpanan pengingat belum tersedia.' }, { status: 503, headers: { ...corsHeaders, ...noStoreHeaders() } });
+      let sub;
+      try { sub = await request.json(); } catch (_) { return Response.json({ error: 'Data perangkat tidak valid.' }, { status: 400, headers: { ...corsHeaders, ...noStoreHeaders() } }); }
+      let endpointUrl;
+      try { endpointUrl = new URL(String(sub?.endpoint || '')); } catch (_) {}
+      const pushHost = endpointUrl?.hostname?.toLowerCase() || '';
+      const trustedPushHost = pushHost === 'fcm.googleapis.com' ||
+        pushHost === 'updates.push.services.mozilla.com' ||
+        pushHost === 'web.push.apple.com' ||
+        pushHost.endsWith('.notify.windows.com');
+      if (!sub || !endpointUrl || endpointUrl.protocol !== 'https:' || endpointUrl.port ||
+          endpointUrl.username || endpointUrl.password || !trustedPushHost ||
+          typeof sub.keys?.p256dh !== 'string' || typeof sub.keys?.auth !== 'string' ||
+          sub.endpoint.length > 2048 || sub.keys.p256dh.length > 256 || sub.keys.auth.length > 128) {
+        return Response.json({ error: 'Endpoint atau kunci langganan push tidak valid.' }, { status: 400, headers: { ...corsHeaders, ...noStoreHeaders() } });
+      }
+      const id = await sha256Base64Url(sub.endpoint);
+      const subscriptionKey = 'PUSH_SUB:' + id;
+      const existing = await env.REMINDER_KV.get(subscriptionKey);
+      if (!existing) {
+        const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+        const rateKey = 'PUSH_REG_RATE:' + await sha256Base64Url(ip + ':' + todayWibIso());
+        const registrations = Number(await env.REMINDER_KV.get(rateKey) || 0);
+        if (registrations >= 20) {
+          return Response.json({ error: 'Batas pendaftaran perangkat hari ini tercapai. Coba lagi besok.' }, { status: 429, headers: { ...corsHeaders, ...noStoreHeaders() } });
+        }
+        await env.REMINDER_KV.put(rateKey, String(registrations + 1), { expirationTtl: 60 * 60 * 24 });
+      }
+      const previous = existing ? JSON.parse(existing) : {};
+      const now = new Date().toISOString();
+      await env.REMINDER_KV.put(subscriptionKey, JSON.stringify({ endpoint: sub.endpoint, keys: sub.keys, createdAt: previous.createdAt || now, updatedAt: now }));
+      return Response.json({ ok: true }, { headers: { ...corsHeaders, ...noStoreHeaders() } });
+    }
+
     if (url.pathname === '/api/sync-invoices' && request.method === 'POST') {
       // Tolak sinkronisasi jika secret belum dipasang; jangan biarkan endpoint terbuka.
       if (!env.SYNC_SECRET) {
@@ -207,9 +247,8 @@ export default {
   },
 
   async scheduled(event, env, ctx) {
-    // Mode gratis: pengiriman WhatsApp Cloud API otomatis dinonaktifkan.
-    // Pengingat dikirim manual oleh pemilik/karyawan melalui WhatsApp biasa.
-    console.log('Pengingat otomatis dinonaktifkan; gunakan pengiriman WhatsApp manual dari aplikasi.');
+    // WhatsApp tetap manual/gratis; notifikasi Android memakai Web Push.
+    ctx.waitUntil(runScheduledPushReminders(env));
   }
 };
 
@@ -415,6 +454,143 @@ async function runScheduledReminders(env) {
         // Kegagalan jaringan satu penerima tidak boleh menghentikan penerima lainnya.
         console.error('Gangguan pengiriman WhatsApp ke nomor akhir', recipient.phone.slice(-4), err?.message || err);
       }
+    }
+  }
+}
+
+
+function base64UrlToBytes(value) {
+  const normalized = String(value || '').replace(/-/g, '+').replace(/_/g, '/');
+  const binary = atob(normalized + '='.repeat((4 - normalized.length % 4) % 4));
+  return Uint8Array.from(binary, ch => ch.charCodeAt(0));
+}
+function concatBytes(...parts) {
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let offset = 0;
+  for (const part of parts) { out.set(part, offset); offset += part.length; }
+  return out;
+}
+async function hmacSha256(keyBytes, data) {
+  const key = await crypto.subtle.importKey('raw', keyBytes, { name:'HMAC', hash:'SHA-256' }, false, ['sign']);
+  return new Uint8Array(await crypto.subtle.sign('HMAC', key, data));
+}
+async function hkdfExpand(prk, info, length) {
+  const infoBytes = typeof info === 'string' ? new TextEncoder().encode(info) : new Uint8Array(info);
+  let previous = new Uint8Array(0), output = new Uint8Array(0), counter = 1;
+  while (output.length < length) {
+    previous = await hmacSha256(prk, concatBytes(previous, infoBytes, new Uint8Array([counter++])));
+    output = concatBytes(output, previous);
+  }
+  return output.slice(0, length);
+}
+async function sha256Base64Url(value) {
+  return bytesToBase64Url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))));
+}
+async function encryptWebPush(subscription, payload, vapidPublicKey) {
+  const uaPublic = base64UrlToBytes(subscription.keys.p256dh);
+  const authSecret = base64UrlToBytes(subscription.keys.auth);
+  const serverKeys = await crypto.subtle.generateKey({ name:'ECDH', namedCurve:'P-256' }, true, ['deriveBits']);
+  const serverPublic = new Uint8Array(await crypto.subtle.exportKey('raw', serverKeys.publicKey));
+  const uaKey = await crypto.subtle.importKey('raw', uaPublic, { name:'ECDH', namedCurve:'P-256' }, false, []);
+  const shared = new Uint8Array(await crypto.subtle.deriveBits({ name:'ECDH', public:uaKey }, serverKeys.privateKey, 256));
+  const authPrk = await hmacSha256(authSecret, shared);
+  const keyInfo = concatBytes(new TextEncoder().encode('WebPush: info\0'), uaPublic, serverPublic);
+  const ikm = await hkdfExpand(authPrk, keyInfo, 32);
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const prk = await hmacSha256(salt, ikm);
+  const cek = await hkdfExpand(prk, 'Content-Encoding: aes128gcm\0', 16);
+  const nonce = await hkdfExpand(prk, 'Content-Encoding: nonce\0', 12);
+  const aesKey = await crypto.subtle.importKey('raw', cek, { name:'AES-GCM' }, false, ['encrypt']);
+  const plaintext = concatBytes(new TextEncoder().encode(JSON.stringify(payload)), new Uint8Array([2]));
+  const ciphertext = new Uint8Array(await crypto.subtle.encrypt({ name:'AES-GCM', iv:nonce, tagLength:128 }, aesKey, plaintext));
+  const header = new Uint8Array(21);
+  header.set(salt, 0);
+  new DataView(header.buffer).setUint32(16, 4096, false);
+  header[20] = serverPublic.length;
+  return concatBytes(header, serverPublic, ciphertext);
+}
+async function createVapidAuthorization(endpoint, env) {
+  const publicBytes = base64UrlToBytes(env.VAPID_PUBLIC_KEY);
+  const privateBytes = base64UrlToBytes(env.VAPID_PRIVATE_KEY);
+  if (publicBytes.length !== 65 || privateBytes.length !== 32) throw new Error('Format VAPID key tidak valid; gunakan pasangan kunci P-256.');
+  const jwk = {
+    kty:'EC', crv:'P-256',
+    x:bytesToBase64Url(publicBytes.slice(1,33)),
+    y:bytesToBase64Url(publicBytes.slice(33,65)),
+    d:bytesToBase64Url(privateBytes),
+    ext:true, key_ops:['sign']
+  };
+  const key = await crypto.subtle.importKey('jwk', jwk, { name:'ECDSA', namedCurve:'P-256' }, false, ['sign']);
+  const audience = new URL(endpoint).origin;
+  const now = Math.floor(Date.now()/1000);
+  const enc = new TextEncoder();
+  const head = bytesToBase64Url(enc.encode(JSON.stringify({ typ:'JWT', alg:'ES256' })));
+  const subject = String(env.VAPID_SUBJECT || '').trim();
+  if (!(subject.startsWith('mailto:') || subject.startsWith('https://'))) throw new Error('VAPID_SUBJECT harus berupa alamat mailto: atau URL HTTPS kontak.');
+  const body = bytesToBase64Url(enc.encode(JSON.stringify({ aud:audience, exp:now+12*60*60, sub:subject })));
+  const unsigned = head + '.' + body;
+  const signature = new Uint8Array(await crypto.subtle.sign({ name:'ECDSA', hash:'SHA-256' }, key, enc.encode(unsigned)));
+  return 'vapid t=' + unsigned + '.' + bytesToBase64Url(signature) + ', k=' + env.VAPID_PUBLIC_KEY;
+}
+async function sendWebPush(subscription, payload, env) {
+  const body = await encryptWebPush(subscription, payload, env.VAPID_PUBLIC_KEY);
+  const authorization = await createVapidAuthorization(subscription.endpoint, env);
+  return fetch(subscription.endpoint, {
+    method:'POST',
+    headers:{
+      'Authorization':authorization,
+      'Content-Encoding':'aes128gcm',
+      'Content-Type':'application/octet-stream',
+      'TTL':'86400',
+      'Urgency':'high'
+    },
+    body
+  });
+}
+async function runScheduledPushReminders(env) {
+  if (!env.REMINDER_KV) { console.error('REMINDER_KV belum tersedia; push dilewati.'); return; }
+  if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY || !env.VAPID_SUBJECT) { console.error('VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, dan VAPID_SUBJECT harus dikonfigurasi; push dilewati.'); return; }
+  const state = await env.REMINDER_KV.get('SAMOEDRA_STATE', { type:'json' });
+  // Pengingat push Android berdiri sendiri; jangan ikut dinonaktifkan oleh mode WhatsApp manual.
+  if (!state) return;
+  const listed = await env.REMINDER_KV.list({ prefix:'PUSH_SUB:', limit:1000 });
+  const subscriptions = [];
+  for (const key of listed.keys) {
+    const item = await env.REMINDER_KV.get(key.name, { type:'json' });
+    if (item?.endpoint && item?.keys?.p256dh && item?.keys?.auth) subscriptions.push({ id:key.name.slice(9), ...item });
+  }
+  if (!subscriptions.length) return;
+  const today = todayWibIso();
+  const supplierMap = new Map((state.suppliers || []).map(s => [s.id, s]));
+  for (const inv of (state.invoices || [])) {
+    const total = Math.max(0, Number(inv.total || 0) - Number(inv.returnedAmount || 0));
+    const paid = Number(inv.paidAmount || 0);
+    const credit = Number(inv.creditApplied || 0);
+    const remaining = Math.max(0, total - paid - credit);
+    if (remaining <= 0 || inv.status === 'paid') continue;
+    const days = diffDaysIso(today, inv.dueDate);
+    if (!(days === 3 || days === 0 || days < 0)) continue;
+    const supplier = supplierMap.get(inv.supplierId);
+    const label = days < 0 ? 'TERLAMBAT ' + Math.abs(days) + ' HARI' : days === 0 ? 'JATUH TEMPO HARI INI' : 'JATUH TEMPO 3 HARI LAGI';
+    const payload = {
+      title: 'Pengingat Tagihan SAMOEDRA ONE',
+      body: (supplier?.name || 'Supplier') + ' • ' + (inv.invoiceNumber || 'Tagihan') + ' • ' + label + ' • Sisa ' + formatRupiah(remaining),
+      tag:'invoice-' + inv.id,
+      url:'./'
+    };
+    for (const sub of subscriptions) {
+      const dedup = 'PUSH_SENT:' + inv.id + ':' + today + ':' + remaining + ':' + sub.id;
+      if (await env.REMINDER_KV.get(dedup)) continue;
+      try {
+        const response = await sendWebPush(sub, payload, env);
+        if (response.ok) {
+          await env.REMINDER_KV.put(dedup, '1', { expirationTtl:60*60*24*60 });
+        } else if (response.status === 404 || response.status === 410) {
+          await env.REMINDER_KV.delete('PUSH_SUB:' + sub.id);
+        } else {
+          console.error('Push gagal:', response.status, (await response.text()).slice(0,300));
+        }
+      } catch (error) { console.error('Push gagal diproses:', error?.message || error); }
     }
   }
 }

@@ -13,10 +13,11 @@
 </head>
 <body>
   <div id="app"><div class="boot">SAMOEDRA ONE V2.71 <span>Memuat aplikasi…</span></div></div>
-  <script type="module" src="./app.js?v=272"></script>
+  <script type="module" src="./app.js?v=274"></script>
+  <script type="module" src="./push-client.js?v=1"></script>
   <script>
     if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=77').catch(console.error));
+      window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js?v=79').catch(console.error));
     }
   </script>
 </body>

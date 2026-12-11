@@ -19,12 +19,13 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           set -e
-          for file in app.js store.js worker.js storage-idb.js backup-engine.js master-transfer.js product-report-transfer.js authorization.js; do
+          for file in app.js store.js worker.js push-client.js sw.js storage-idb.js backup-engine.js master-transfer.js product-report-transfer.js authorization.js; do
             if [ -f "$file" ]; then
               echo "Checking $file"
               node --input-type=module --check < "$file"
             fi
           done
+          node --check scripts/generate-vapid-keys.cjs
       - name: Test Promo Claim data integrity
         run: node --experimental-default-type=module tests/promo-claim.test.js
       - name: Test print and mobile UI wiring
