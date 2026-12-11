@@ -518,7 +518,7 @@ async function render() {
         <p class="muted">Hubungkan aplikasi ke Cloudflare Worker agar pengingat Android dapat dikirim otomatis meskipun aplikasi ditutup. Secret sinkronisasi hanya disimpan di perangkat ini dan tidak dibagikan ke penerima.</p>
         <div class="field"><label>URL Cloudflare Worker</label><input id="workerUrl" type="url" placeholder="https://nama-worker.workers.dev" value="${esc(cfg.workerUrl || '')}"></div>
         <div class="field"><label>SYNC_SECRET</label><input id="syncSecret" type="password" autocomplete="off" placeholder="Masukkan secret yang sama dengan Cloudflare" value="${esc(cfg.syncSecret || '')}"></div>
-        <div class="actions"><button class="btn gold" data-action="sync-worker">Simpan &amp; sinkronkan tagihan</button></div>
+        <div class="actions"><button class="btn gold" data-action="sync-worker">Simpan &amp; sinkronkan tagihan</button><button class="btn light" data-action="test-android-push">Kirim notifikasi percobaan</button></div>
         <div class="muted">WhatsApp tetap manual. Fitur ini memakai notifikasi push Android dan tidak membutuhkan nomor WhatsApp penerima.</div>
       </div>
       <div class="section card">
