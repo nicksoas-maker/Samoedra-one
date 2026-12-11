@@ -1183,7 +1183,19 @@ async function buildAiBusinessContext() {
     },
     arusKasTercatat: { totalPemasukan: income, totalPengeluaran: expense, selisih: income - expense },
     persediaan: { jumlahProduk: d.products.length, totalKuantitasStok: stockValueUnits, produkStokKosong: noStock },
-    master: { jumlahSupplier: d.suppliers.length, jumlahPelanggan: d.customers.length },
+    master: {
+      jumlahSupplier: d.suppliers.length,
+      jumlahPelanggan: d.customers.length,
+      daftarSupplier: d.suppliers.slice(0, 45).map(x => ({ id: x.id, nama: String(x.name || '').slice(0, 100) })),
+      daftarPelanggan: d.customers.slice(0, 45).map(x => ({ id: x.id, nama: String(x.name || '').slice(0, 100) })),
+      daftarProduk: d.products.slice(0, 65).map(x => ({
+        id: x.id, nama: String(x.name || '').slice(0, 100), merek: String(x.brand || '').slice(0, 80),
+        supplier: String(x.distributorName || supplierById.get(x.distributorId) || '-').slice(0, 100),
+        sku: String(x.sku || '').slice(0, 40), satuan: String(x.unit || 'pcs').slice(0, 20),
+        stok: Number(x.stock || 0), hargaModal: Number(x.costPrice || 0), hargaJual: Number(x.sellPrice || 0)
+      })),
+      catatanDaftar: 'Daftar master yang dikirim dibatasi untuk konteks. Untuk pencarian lengkap, AI menjalankan pencarian lokal langsung ke database. Nomor telepon dan alamat tidak dikirim.'
+    },
     catatan: 'Ringkasan dihitung dari data lokal pada perangkat ini saat pertanyaan dikirim. Tidak mengirim nomor telepon, alamat, token, secret, atau URL Worker. Catatan promo dibatasi 30 entri terbaru dan tagihan 20 entri terdekat.'
   };
   let serialized = JSON.stringify(context);
@@ -1284,6 +1296,56 @@ async function handleAiDataCommand(question) {
     if (!confirm('Konfirmasi penukaran hadiah ke supplier?\n\n'+summary)) return 'Penukaran hadiah dibatalkan.';
     const redemption = await S.redeemPromoEntry(row.id, { distributor: supplierRow.name, cashHanded, items });
     return 'Penukaran hadiah berhasil dicatat untuk '+redemption.shop+' ke supplier '+redemption.distributor+'.';
+  }
+  let m;
+  const normalizedQuery = question.trim();
+  const listMatch = normalizedQuery.match(/^\s*(?:daftar|lihat|tampilkan|cari)\s+(supplier|pelanggan|customer|produk)(?:\s+(.+))?\s*$/i);
+  if (listMatch) {
+    const kind=listMatch[1].toLowerCase(), term=String(listMatch[2]||'').trim().toLocaleLowerCase('id-ID');
+    const [suppliers,customers,products]=await Promise.all([S.listSuppliers(),S.listCustomers(),S.listProducts()]);
+    const rows=kind==='supplier'?suppliers:kind==='produk'?products:customers;
+    const filtered=term?rows.filter(x=>[x.name,x.sku,x.brand,x.distributorName].some(v=>String(v||'').toLocaleLowerCase('id-ID').includes(term))):rows;
+    const label=kind==='customer'?'pelanggan':kind;
+    if(!filtered.length)return 'Tidak ada '+label+' yang cocok'+(term?' dengan kata kunci "'+term+'"':'')+'.';
+    const shown=filtered.slice(0,100).map((x,i)=>kind==='produk'
+      ? (i+1)+'. '+x.name+' | Supplier: '+(x.distributorName||suppliers.find(s=>s.id===x.distributorId)?.name||'-')+' | SKU: '+(x.sku||'-')+' | Stok: '+Number(x.stock||0)+' '+(x.unit||'pcs')+' | Modal: '+fmt(x.costPrice||0)+' | Jual: '+fmt(x.sellPrice||0)+' | ID: '+x.id
+      : (i+1)+'. '+x.name+' | ID: '+x.id);
+    return 'Data '+label+' ('+filtered.length+' data'+(filtered.length>100?', ditampilkan 100 pertama':'')+'):\\n'+shown.join('\\n');
+  }
+  let editMatch=normalizedQuery.match(/^\\s*ubah\\s+pelanggan\\s*;([\\s\\S]+)$/i);
+  if(editMatch){
+    const f=parseAiFields(editMatch[1]), oldName=f.nama||f.lama||'', newName=f.baru||f.nama_baru||'';
+    const rows=await S.listCustomers(), matches=rows.filter(x=>x.name.toLocaleLowerCase('id-ID')===oldName.toLocaleLowerCase('id-ID'));
+    if(matches.length!==1)return matches.length?'Nama pelanggan tidak unik. Gunakan nama yang lebih spesifik.':'Pelanggan tidak ditemukan.';
+    if(!newName)return 'Format: ubah pelanggan; nama=Nama Lama; baru=Nama Baru.';
+    if(!confirm('Ubah nama pelanggan "'+oldName+'" menjadi "'+newName+'"?'))return 'Perubahan pelanggan dibatalkan.';
+    await S.updateCustomer(matches[0].id,{...matches[0],name:newName});
+    return 'Nama pelanggan berhasil diperbarui menjadi '+newName+'.';
+  }
+  editMatch=normalizedQuery.match(/^\\s*ubah\\s+supplier\\s*;([\\s\\S]+)$/i);
+  if(editMatch){
+    const f=parseAiFields(editMatch[1]), oldName=f.nama||f.lama||'', newName=f.baru||f.nama_baru||'';
+    const rows=await S.listSuppliers(), matches=rows.filter(x=>x.name.toLocaleLowerCase('id-ID')===oldName.toLocaleLowerCase('id-ID'));
+    if(matches.length!==1)return matches.length?'Nama supplier tidak unik. Gunakan nama yang lebih spesifik.':'Supplier tidak ditemukan.';
+    if(!newName)return 'Format: ubah supplier; nama=Nama Lama; baru=Nama Baru.';
+    if(!confirm('Ubah supplier "'+oldName+'" menjadi "'+newName+'" dan sinkronkan nama supplier pada produk terkait?'))return 'Perubahan supplier dibatalkan.';
+    await S.updateSupplier(matches[0].id,{...matches[0],name:newName});
+    return 'Supplier berhasil diperbarui. Nama supplier pada produk terkait ikut disinkronkan.';
+  }
+  editMatch=normalizedQuery.match(/^\\s*ubah\\s+produk\\s*;([\\s\\S]+)$/i);
+  if(editMatch){
+    const f=parseAiFields(editMatch[1]), oldName=f.nama||f.lama||'';
+    const rows=await S.listProducts(), matches=rows.filter(x=>x.name.toLocaleLowerCase('id-ID')===oldName.toLocaleLowerCase('id-ID'));
+    if(matches.length!==1)return matches.length?'Ada beberapa produk bernama sama. Cari dulu dengan "cari produk Nama" dan gunakan nama unik.':'Produk tidak ditemukan.';
+    const old=matches[0], supplierName=f.supplier;
+    const suppliers=await S.listSuppliers();
+    const supplier=supplierName?suppliers.find(x=>x.name.toLocaleLowerCase('id-ID')===supplierName.toLocaleLowerCase('id-ID')):suppliers.find(x=>x.id===old.distributorId);
+    if(!supplier)return 'Supplier tidak ditemukan. Gunakan nama supplier yang sudah terdaftar.';
+    const values={name:f.baru||f.nama_baru||old.name,supplierId:supplier.id,sku:f.sku??old.sku,unit:f.satuan??old.unit,costPrice:f.modal===undefined?old.costPrice:Number(f.modal),sellPrice:f.jual===undefined?old.sellPrice:Number(f.jual)};
+    const summary='Nama: '+old.name+' → '+values.name+'\\nSupplier: '+supplier.name+'\\nSKU: '+(values.sku||'-')+'\\nSatuan: '+values.unit+'\\nModal: '+fmt(values.costPrice)+'\\nJual: '+fmt(values.sellPrice)+'\\nStok tetap: '+Number(old.stock||0);
+    if(!confirm('Konfirmasi ubah data produk?\\n\\n'+summary))return 'Perubahan produk dibatalkan.';
+    await S.updateProduct(old.id,values);
+    return 'Data produk '+values.name+' berhasil diperbarui. Stok tidak diubah.';
   }
   let m = question.match(/^\s*(?:tolong\s+)?(?:tambahkan|tambah|buat)\s+supplier\s+(.{2,120})\s*$/i);
   if (m) {
