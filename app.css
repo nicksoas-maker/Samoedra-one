@@ -1202,15 +1202,15 @@ body{background:radial-gradient(ellipse at 50% -15%,#d9f2ff 0%,#f2f8fd 48%,#eaf2
 
 
 /* V2.68 — compact multi-product Promo & Hadiah entry */
-.promo-entry-head{margin-bottom:14px}
+.promo-entry-head{margin-bottom:12px}
 .promo-products-head{display:flex;align-items:center;justify-content:space-between;margin:8px 0}
 .promo-products-head b{display:block;color:#123c5d;font-size:13px}
 .promo-products-head small{display:block;margin-top:3px;font-size:10px}
-.promo-product-card{margin:9px 0;padding:11px;border:1px solid #cfe3f2;border-radius:15px;background:linear-gradient(145deg,#fff 0%,#f4faff 65%,#e8f4fc 100%);box-shadow:0 4px 0 #0b568014,0 8px 15px #0b568012,inset 0 1px 0 #fff}
-.promo-product-card .formgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px}
-.promo-product-card .formgrid>.field:first-child,.promo-product-card .promo-supplier-info,.promo-product-card .promo-goods{grid-column:1/-1}
-.promo-supplier-info{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid #d5e9f5;border-radius:10px;background:linear-gradient(145deg,#f5fbff,#e6f4fc);font-size:10px;color:#68839a}
-.promo-supplier-info b{color:#0876ac;font-size:11px;text-align:right}
-.promo-product-card .promo-goods textarea{width:100%;min-height:58px;padding:9px 10px;border:1px solid #d5e3ed;border-radius:10px;background:#fff;font:inherit;font-size:12px;resize:vertical}
-.promo-product-card .promo-goods textarea:focus{outline:0;border-color:#32a9d4;box-shadow:0 0 0 3px #20b9dc29}
-@media(max-width:360px){.promo-product-card{padding:8px}.promo-product-card .formgrid{gap:7px}.promo-supplier-info{font-size:9px}.promo-supplier-info b{font-size:10px}}
+.promo-product-card{margin:8px 0;padding:10px;border:1px solid #cfe3f2;border-radius:13px;background:linear-gradient(145deg,#fff 0%,#f4faff 65%,#e8f4fc 100%);box-shadow:0 3px 0 #0b568014,0 6px 12px #0b568012,inset 0 1px 0 #fff}
+.promo-product-select .field{margin:0}
+.promo-product-fields{display:grid;grid-template-columns:1.1fr .8fr 1fr;gap:8px;margin-top:9px;align-items:end}
+.promo-product-fields .field{min-width:0;margin:0}
+.promo-product-fields label{font-size:10px;white-space:nowrap}
+.promo-product-fields input,.promo-product-fields select{width:100%;min-width:0;padding:9px 7px;font-size:12px}
+.promo-product-fields [data-add-promo-unit]{margin-top:5px;width:100%;padding:6px;font-size:10px}
+@media(max-width:360px){.promo-product-card{padding:8px}.promo-product-fields{gap:5px}.promo-product-fields label{font-size:9px}.promo-product-fields input,.promo-product-fields select{padding:8px 5px;font-size:11px}}
