@@ -3,7 +3,7 @@ const SHELL = [
   './',
   './index.html',
   './app.css',
-  './app.js',
+  './app.js',\n  './push-client.js',
   './store.js',
   './storage-idb.js',
   './backup-engine.js',
