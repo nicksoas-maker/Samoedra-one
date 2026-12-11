@@ -475,12 +475,12 @@ async function encryptWebPush(subscription, payload, vapidPublicKey) {
   const uaKey = await crypto.subtle.importKey('raw', uaPublic, { name:'ECDH', namedCurve:'P-256' }, false, []);
   const shared = new Uint8Array(await crypto.subtle.deriveBits({ name:'ECDH', public:uaKey }, serverKeys.privateKey, 256));
   const authPrk = await hmacSha256(authSecret, shared);
-  const keyInfo = concatBytes(new TextEncoder().encode('WebPush: info\\0'), uaPublic, serverPublic);
+  const keyInfo = concatBytes(new TextEncoder().encode('WebPush: info\0'), uaPublic, serverPublic);
   const ikm = await hkdfExpand(authPrk, keyInfo, 32);
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const prk = await hmacSha256(salt, ikm);
-  const cek = await hkdfExpand(prk, 'Content-Encoding: aes128gcm\\0', 16);
-  const nonce = await hkdfExpand(prk, 'Content-Encoding: nonce\\0', 12);
+  const cek = await hkdfExpand(prk, 'Content-Encoding: aes128gcm\0', 16);
+  const nonce = await hkdfExpand(prk, 'Content-Encoding: nonce\0', 12);
   const aesKey = await crypto.subtle.importKey('raw', cek, { name:'AES-GCM' }, false, ['encrypt']);
   const plaintext = concatBytes(new TextEncoder().encode(JSON.stringify(payload)), new Uint8Array([2]));
   const ciphertext = new Uint8Array(await crypto.subtle.encrypt({ name:'AES-GCM', iv:nonce, tagLength:128 }, aesKey, plaintext));
