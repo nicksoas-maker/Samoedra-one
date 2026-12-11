@@ -1232,7 +1232,7 @@ async function handleAiDataCommand(question) {
     if (!bits[0] || !Number.isSafeInteger(quantity) || quantity <= 0 || !bits[2]) throw Error('Nama, jumlah, dan satuan barang harus valid.');
     return { name: bits[0], quantity, unit: bits[2] };
   });
-  let promoMatch = question.match(/^\\s*catat\\s+hadiah\\s*;([\\s\\S]+)$/i);
+  let promoMatch = question.match(/^\s*catat\s+hadiah\s*;([\s\S]+)$/i);
   if (promoMatch) {
     const fields = parseAiFields(promoMatch[1]);
     const shop = fields.toko || '', product = fields.produk || '', supplier = fields.supplier || '';
@@ -1240,17 +1240,17 @@ async function handleAiDataCommand(question) {
     const items = fields.barang ? promoItemsFromText(fields.barang) : [];
     if (!shop || !product) return 'Format belum lengkap. Isi toko dan produk. Contoh: catat hadiah; toko=Toko Sri; produk=Aquviva; supplier=Mayora; uang=35000; barang=Botol|2|karton';
     if (!Number.isSafeInteger(cashAmount) || cashAmount < 0) return 'Nominal uang harus berupa angka rupiah tanpa titik.';
-    const summary = 'Toko: '+shop+'\\nProduk: '+product+'\\nSupplier: '+(supplier || 'belum ditentukan')+'\\nUang: '+fmt(cashAmount)+'\\nBarang: '+(items.map(x=>x.name+' '+x.quantity+' '+x.unit).join(', ') || '-');
-    if (!confirm('Konfirmasi catat hadiah Promo & Hadiah?\\n\\n'+summary)) return 'Pencatatan hadiah dibatalkan.';
+    const summary = 'Toko: '+shop+'\nProduk: '+product+'\nSupplier: '+(supplier || 'belum ditentukan')+'\nUang: '+fmt(cashAmount)+'\nBarang: '+(items.map(x=>x.name+' '+x.quantity+' '+x.unit).join(', ') || '-');
+    if (!confirm('Konfirmasi catat hadiah Promo & Hadiah?\n\n'+summary)) return 'Pencatatan hadiah dibatalkan.';
     const row = await S.addPromoEntry({ shop, product, distributor: supplier, cashAmount, items });
     return 'Catatan hadiah berhasil disimpan untuk '+row.shop+' — '+row.product+'. Status pelanggan: Belum Tukar.';
   }
 
-  promoMatch = question.match(/^\\s*status\\s+hadiah\\s*;([\\s\\S]+)$/i);
+  promoMatch = question.match(/^\s*status\s+hadiah\s*;([\s\S]+)$/i);
   if (promoMatch) {
     const fields = parseAiFields(promoMatch[1]);
     const shop = fields.toko || '', date = fields.tanggal || '';
-    const status = /^(sudah\\s*tukar|sudah)$/i.test(fields.status || '') ? 'Sudah Tukar' : /^(belum\\s*tukar|belum)$/i.test(fields.status || '') ? 'Belum Tukar' : '';
+    const status = /^(sudah\s*tukar|sudah)$/i.test(fields.status || '') ? 'Sudah Tukar' : /^(belum\s*tukar|belum)$/i.test(fields.status || '') ? 'Belum Tukar' : '';
     if (!shop || !status) return 'Format: status hadiah; toko=Nama Toko; tanggal=YYYY-MM-DD; status=Sudah Tukar atau Belum Tukar.';
     let rows = (await S.listPromoEntries()).filter(x => String(x.shop || '').trim().toLocaleLowerCase('id-ID') === shop.toLocaleLowerCase('id-ID'));
     if (date) rows = rows.filter(x => x.collectionDate === date);
@@ -1262,7 +1262,7 @@ async function handleAiDataCommand(question) {
     return 'Status hadiah '+row.shop+' berhasil diubah menjadi '+status+'.';
   }
 
-  promoMatch = question.match(/^\\s*tukar\\s+hadiah\\s+ke\\s+supplier\\s*;([\\s\\S]+)$/i);
+  promoMatch = question.match(/^\s*tukar\s+hadiah\s+ke\s+supplier\s*;([\s\S]+)$/i);
   if (promoMatch) {
     const fields = parseAiFields(promoMatch[1]);
     const shop = fields.toko || '', date = fields.tanggal || '', supplier = fields.supplier || '';
@@ -1275,8 +1275,8 @@ async function handleAiDataCommand(question) {
     if (!rows.length) return 'Catatan hadiah untuk '+shop+(date?' tanggal '+date:'')+' tidak ditemukan.';
     if (rows.length > 1) return 'Ada '+rows.length+' catatan untuk '+shop+'. Tambahkan tanggal penerimaan agar catatan yang tepat dipilih.';
     const row = rows[0];
-    const summary = 'Toko: '+row.shop+' ('+row.collectionDate+')\\nSupplier: '+supplier+'\\nUang diserahkan: '+fmt(cashHanded)+'\\nBarang: '+(items.map(x=>x.name+' '+x.quantity+' '+x.unit).join(', ') || '-');
-    if (!confirm('Konfirmasi penukaran hadiah ke supplier?\\n\\n'+summary)) return 'Penukaran hadiah dibatalkan.';
+    const summary = 'Toko: '+row.shop+' ('+row.collectionDate+')\nSupplier: '+supplier+'\nUang diserahkan: '+fmt(cashHanded)+'\nBarang: '+(items.map(x=>x.name+' '+x.quantity+' '+x.unit).join(', ') || '-');
+    if (!confirm('Konfirmasi penukaran hadiah ke supplier?\n\n'+summary)) return 'Penukaran hadiah dibatalkan.';
     const redemption = await S.redeemPromoEntry(row.id, { distributor: supplier, cashHanded, items });
     return 'Penukaran hadiah berhasil dicatat untuk '+redemption.shop+' ke supplier '+redemption.distributor+'.';
   }
