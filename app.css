@@ -1178,3 +1178,28 @@ body{background:radial-gradient(ellipse at 50% -15%,#d9f2ff 0%,#f2f8fd 48%,#eaf2
 }
 @media(hover:hover){.neo-module:hover{transform:translateY(-4px);box-shadow:0 9px 0 #0a4c7810,0 17px 26px #0a4c7823,inset 0 1px 0 #fff}.neo-ai-hero:hover{transform:translateY(-3px);box-shadow:0 11px 0 #053e7020,0 22px 38px #064d8540,inset 0 1px 0 #ffffff55}}
 @media(prefers-reduced-motion:reduce){.neo-module,.neo-ai-hero,.btn,.card{transition:none}}
+
+
+/* V2.66 COLOR BOOST — vivid 3D module surfaces */
+.neo-ai-hero{background:radial-gradient(circle at 85% 25%,#45e5f4 0%,#13a6dc 19%,transparent 42%),linear-gradient(125deg,#24106f 0%,#0756b5 43%,#008fce 72%,#08b9c2 100%);border-color:#78eaff;box-shadow:0 9px 0 #192d7c35,0 22px 36px #064d8560,inset 0 2px 3px #ffffff88,inset 0 -8px 16px #00285c55}
+.neo-ai-orb{background:radial-gradient(circle at 28% 22%,#fff 0 2%,#d7ffff 3% 8%,#8cf7ff 11%,#2dd8ec 25%,#087fc1 49%,#14236f 80%);box-shadow:inset -13px -16px 25px #07164fa8,inset 8px 8px 17px #ffffffb5,0 20px 30px #001b5c80,0 0 30px #3ceaff65}
+.neo-ai-chip{padding:6px 10px;border:1px solid #a4f5ff88;border-radius:10px;background:linear-gradient(145deg,#ffffff36,#ffffff0a);box-shadow:inset 0 1px 0 #fff8,0 5px 12px #001d4b55}
+.neo-module{border-color:#ffffff;background:linear-gradient(145deg,#fff 0%,var(--neo-card-mid,#f3f8ff) 57%,var(--neo-card-end,#e7f0ff) 100%);box-shadow:0 7px 0 var(--neo-card-edge,#cbdff4),0 15px 25px var(--neo-card-shadow,#174a7026),inset 0 2px 3px #fff,inset 0 -2px 5px #5a8bb01a}
+.neo-module:before{content:"";position:absolute;right:-23px;top:-32px;width:98px;height:98px;border-radius:50%;background:radial-gradient(circle at 30% 28%,#ffffffb8,#ffffff05 68%);border:1px solid #ffffff8c;box-shadow:0 0 0 9px #ffffff20,0 0 0 20px #ffffff12;pointer-events:none}
+.neo-wa{--neo-card-mid:#e4fff2;--neo-card-end:#c9f3df;--neo-card-edge:#a8ddc3;--neo-card-shadow:#07865330}
+.neo-products{--neo-card-mid:#e4f5ff;--neo-card-end:#c9e8ff;--neo-card-edge:#a9d5f2;--neo-card-shadow:#087fc135}
+.neo-data{--neo-card-mid:#fff1dd;--neo-card-end:#ffdfb6;--neo-card-edge:#f0c58f;--neo-card-shadow:#b96c2430}
+.neo-promo{--neo-card-mid:#f4eaff;--neo-card-end:#e2d0ff;--neo-card-edge:#cdb4f0;--neo-card-shadow:#7541b635}
+.neo-wa .neo-module-icon{background:linear-gradient(145deg,#fff,#a9f2cf 72%,#72dbaa);box-shadow:0 6px 0 #149a6925,0 10px 16px #0c8b5c35,inset 0 2px 3px #fff}
+.neo-products .neo-module-icon{background:linear-gradient(145deg,#fff,#b5e4ff 72%,#73c7f4);box-shadow:0 6px 0 #087fc125,0 10px 16px #087fc135,inset 0 2px 3px #fff}
+.neo-data .neo-module-icon{background:linear-gradient(145deg,#fff,#ffdcae 72%,#f4b96d);box-shadow:0 6px 0 #bd762425,0 10px 16px #bd762435,inset 0 2px 3px #fff}
+.neo-promo .neo-module-icon{background:linear-gradient(145deg,#fff,#e0caff 72%,#bd9af2);box-shadow:0 6px 0 #7541b625,0 10px 16px #7541b635,inset 0 2px 3px #fff}
+.neo-wa .neo-module-icon svg{filter:drop-shadow(0 2px 2px #07865355)}
+.neo-products .neo-module-icon svg{filter:drop-shadow(0 2px 2px #087fc155)}
+.neo-data .neo-module-icon svg{filter:drop-shadow(0 2px 2px #b96c2455)}
+.neo-promo .neo-module-icon svg{filter:drop-shadow(0 2px 2px #7541b655)}
+.neo-module>b{color:#123b5d;text-shadow:0 1px 0 #fff}
+.neo-module>i{display:grid;place-items:center;width:25px;height:25px;border-radius:9px;background:#ffffffa8;box-shadow:0 3px 7px #143e5d18;color:#245c82}
+.neo-brand-mark{background:linear-gradient(145deg,#55e5f1 0%,#0b9ed0 36%,#2451a5 72%,#27146f 100%);box-shadow:0 8px 0 #092c6528,0 14px 23px #07598555,inset 0 2px 4px #ffffffc0,inset 0 -6px 9px #071d5d70}
+.navbtn.active .nav-icon{background:linear-gradient(145deg,#54e7f3,#128fd0 48%,#273b9b);box-shadow:0 6px 0 #073e7b2e,0 9px 14px #07598555,inset 0 2px 3px #ffffff80}
+@media(max-width:430px){.neo-module{box-shadow:0 5px 0 var(--neo-card-edge,#cbdff4),0 11px 19px var(--neo-card-shadow,#174a7026),inset 0 2px 3px #fff}}
