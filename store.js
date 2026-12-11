@@ -72,6 +72,18 @@ export function addSupplier(name,phone='',notes=''){
   await db.put('suppliers',row);return row;
  });
 }
+export function updateSupplier(supplierId,values){
+ return withSaleMutationLock(async()=>{
+  const old=(await listSuppliers()).find(x=>x.id===supplierId);if(!old)throw Error('Supplier tidak ditemukan');
+  const name=String(values.name||'').trim();if(!name)throw Error('Nama supplier wajib diisi');if(name.length>120)throw Error('Nama maksimal 120 karakter');
+  if((await listSuppliers()).some(x=>x.id!==supplierId&&String(x.name||'').trim().toLocaleLowerCase('id-ID')===name.toLocaleLowerCase('id-ID')))throw Error('Nama supplier sudah digunakan');
+  const row={...old,name,phone:String(values.phone??old.phone??'').trim(),notes:String(values.notes??old.notes??'').trim()};
+  await db.put('suppliers',row);
+  const products=await listProducts(),writes=products.filter(x=>x.distributorId===supplierId).map(x=>({store:'promoProducts',row:{...x,distributorName:name,updatedAt:new Date().toISOString()}}));
+  if(writes.length)await db.putManyAtomic(writes);
+  return row;
+ });
+}
 export function addInvoice(v){return withSaleMutationLock(async()=>{const suppliers=await listSuppliers();if(!suppliers.some(s=>s.id===v.supplierId))throw Error('Pilih supplier');if(!validIsoDate(v.issueDate)||!validIsoDate(v.dueDate))throw Error('Tanggal faktur atau jatuh tempo tidak valid');if(v.dueDate<v.issueDate)throw Error('Tanggal jatuh tempo tidak boleh sebelum tanggal faktur');const rawNum=String(v.invoiceNumber||'').trim();const number=rawNum||`TAG-${Date.now().toString(36).toUpperCase()}`;if(rawNum&&(await listInvoices()).some(x=>x.supplierId===v.supplierId&&String(x.invoiceNumber||'').toLowerCase()===number.toLowerCase()))throw Error('Nomor faktur sudah ada untuk supplier ini');const total=Number(v.total);if(!Number.isSafeInteger(total)||total<=0||total>100000000000)throw Error('Nominal faktur tidak valid');const row={id:id(),supplierId:v.supplierId,invoiceNumber:number,issueDate:v.issueDate,dueDate:v.dueDate,total,paidAmount:0,status:'unpaid',notes:String(v.notes||'').trim(),createdAt:new Date().toISOString()};await db.put('invoices',row);return row;});}
 async function addPaymentUnlocked(invoiceId,amount,date=today(),note=''){
  const n=Number(amount);
