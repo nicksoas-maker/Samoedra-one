@@ -9,7 +9,7 @@ const [app, store, css, index, sw] = await Promise.all([
   readFile(new URL('../sw.js', import.meta.url), 'utf8')
 ]);
 
-assert.match(app, /const APP_VERSION = 'V2.67';/);
+assert.match(app, /const APP_VERSION = 'V2.68';/);
 assert.match(app, /usaha: String\(d\.profile \|\| 'Perusahaan'\)/, 'Export defaults to a neutral business name');
 assert.match(app, /s31-color-summary/);
 assert.match(app, /s31-compact-menu-grid/);
@@ -61,9 +61,9 @@ assert.match(css, /\.bottomnav[^}]*overflow-x:auto/s);
 assert.match(app, /if \(a === 'print-page'\) \{ window\.print\(\); return; \}/);
 assert.match(css, /@media print\s*\{/);
 assert.match(css, /\.bottomnav[^}]*display:none/s);
-assert.match(index, /SAMOEDRA ONE V2.67/);
+assert.match(index, /SAMOEDRA ONE V2.68/);
 assert.match(index, /name="theme-color" content="#0759b4"/);
-assert.match(sw, /samoedra-one-enterprise-v72/);
+assert.match(sw, /samoedra-one-enterprise-v73/);
 
 assert.match(app, /\['ai'.*'AI SAMOEDRA'\]/);
 assert.match(app, /\['home'.*'Beranda'\]/);
@@ -73,6 +73,12 @@ assert.match(app, /\['datahub'.*'Data Master'\]/);
 assert.match(app, /page === 'home'/);
 assert.match(app, /Data Pelanggan & Supplier/);
 assert.match(app, /<b>Promo & Hadiah<\/b>/);
+assert.match(app, /data-promo-product-row/);
+assert.match(app, /data-add-promo-product/);
+assert.match(app, /Supplier otomatis/);
+assert.match(app, /S\.addPromoEntriesBatch\(/);
+assert.match(store, /export function addPromoEntriesBatch\(/);
+
 assert.match(app, /Satu database bersama untuk seluruh aktivitas SAMOEDRA ONE/);
 assert.match(app, /Penjualan & Promo Hadiah/);
 assert.match(app, /Pembelian, tagihan & penukaran/);

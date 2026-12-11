@@ -619,6 +619,43 @@ export async function addPromoEntry(v){
  const row={id:id(),shop,brand,product:brand,productId:productRow?.id||null,distributorId:distributorRow?.id||null,distributor,collectionDate,cashAmount:cash,items,redeemedCash:0,redeemedItems:[],customerStatus:'Belum Tukar',customerSettledAt:null,notes:String(v.notes||'').trim(),createdAt:new Date().toISOString()};
  await db.put('promoEntries',row);return row;
 }
+export function addPromoEntriesBatch(values){
+ return withSaleMutationLock(async()=>{
+  const shop=String(values.shop||'').trim();
+  const collectionDate=values.collectionDate||today();
+  const notes=String(values.notes||'').trim();
+  const requested=Array.isArray(values.entries)?values.entries:[];
+  if(!shop)throw Error('Pilih toko atau pelanggan');
+  if(!(await listCustomers()).some(x=>String(x.name||'').trim()===shop))throw Error('Pelanggan tidak ditemukan di database utama');
+  if(!validPromoDate(collectionDate))throw Error('Tanggal penerimaan hadiah tidak valid');
+  if(!requested.length)throw Error('Tambahkan minimal satu produk');
+  const products=await listProducts(),suppliers=await listSuppliers(),brandRows=await db.all('promoBrands');
+  const seenProducts=new Set(),writes=[],createdBrands=new Set(),rows=[];
+  for(const raw of requested){
+   const productId=String(raw.productId||'');
+   const product=products.find(x=>x.id===productId);
+   if(!product)throw Error('Pilih produk dari master produk');
+   if(seenProducts.has(product.id))throw Error('Produk yang sama dipilih lebih dari sekali. Gabungkan hadiah pada satu baris produk.');
+   seenProducts.add(product.id);
+   const supplier=suppliers.find(x=>x.id===product.distributorId);
+   if(!supplier)throw Error('Supplier untuk produk '+product.name+' belum terhubung di master produk');
+   const cash=Number(raw.cashAmount||0);
+   if(!Number.isSafeInteger(cash)||cash<0)throw Error('Nominal uang untuk '+product.name+' tidak valid');
+   const items=normalizePromoItems(raw.items);
+   if(cash===0&&!items.length)throw Error('Isi nominal uang atau hadiah barang untuk '+product.name);
+   const row={id:id(),shop,brand:product.name,product:product.name,productId:product.id,distributorId:supplier.id,distributor:supplier.name,collectionDate,cashAmount:cash,items,redeemedCash:0,redeemedItems:[],customerStatus:'Belum Tukar',customerSettledAt:null,notes,createdAt:new Date().toISOString()};
+   rows.push(row);
+   const brandKey=String(product.name).trim().toLocaleLowerCase('id-ID');
+   if(!brandRows.some(x=>String(x.name||'').trim().toLocaleLowerCase('id-ID')===brandKey)&&!createdBrands.has(brandKey)){
+    createdBrands.add(brandKey);
+    writes.push({store:'promoBrands',row:{id:id(),name:product.name,distributor:supplier.name,createdAt:new Date().toISOString()}});
+   }
+   writes.push({store:'promoEntries',row});
+  }
+  await db.putManyAtomic(writes);
+  return rows;
+ });
+}
 export function promoCustomerStatus(e){return e.customerStatus==='Sudah Tukar'?'Sudah Tukar':'Belum Tukar';}
 export async function setPromoCustomerStatus(entryId,status){
  if(!['Belum Tukar','Sudah Tukar'].includes(status))throw Error('Status penukaran pelanggan tidak valid');

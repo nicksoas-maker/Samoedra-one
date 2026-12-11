@@ -5,7 +5,7 @@ import { exportMasterCSV, importMasterCSV } from './master-transfer.js';
 import { previewProductReportCSV, saveProductReportRows, listProductReportRows, exportProductReportCSV } from './product-report-transfer.js';
 import { KASIR_SAKU_PRODUCT_NAMES } from './kasir-saku-product-names.js';
 
-const APP_VERSION = 'V2.67';
+const APP_VERSION = 'V2.68';
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -308,7 +308,7 @@ async function render() {
     });
     const distributorList=distributors.map(x=>esc(x.name)).join(', ')||'Belum ada';
     const productList=products.map(x=>esc(x.name)+' ('+esc(x.supplierName)+')').join(', ')||'Belum ada';
-    content='<div class="welcome"><div><h1>🎁 Promo Claim</h1><div class="muted">Pembukuan pelanggan dan klaim ke supplier terpisah</div></div><div class="actions"><button class="btn light" data-action="batch-promo">Akumulasi ke supplier</button><button class="btn gold" data-action="new-promo">+ Catat hadiah pelanggan</button></div></div><div class="section card"><b>Rekap WhatsApp bulan ini ('+nowMonth+')</b><div class="muted">Berdasarkan tanggal hadiah diterima.</div><div class="actions" style="margin-top:10px"><a class="btn wa" href="'+esc(waMonthUrl)+'" target="_blank" rel="noopener noreferrer">Siapkan laporan WhatsApp</a></div></div><div class="section"><div class="actions"><h2 style="margin-right:auto">Database Pelanggan & Supplier</h2><button class="btn light small" data-action="new-promo-customer">+ Pelanggan</button><button class="btn light small" data-action="new-promo-distributor">+ Supplier</button><button class="btn light small" data-action="new-promo-product">+ Produk</button></div><div class="muted">Pelanggan: '+(customers.map(x=>esc(x.name)).join(', ')||'Belum ada')+'</div><div class="muted">Supplier: '+distributorList+'</div><div class="muted">Produk terhubung ke supplier: '+productList+'</div></div><div class="grid">'+stat('Belum Tukar',pending,'Status pelanggan')+stat('Sudah Tukar',done,'Status pelanggan')+stat('Total catatan',entries.length,'Semua toko dan produk')+stat('Database toko / supplier / produk',customers.length+' / '+distributors.length+' / '+products.length,'Tersimpan otomatis')+'</div><div class="section"><h2>Akumulasi hadiah yang belum diajukan</h2><div class="muted">Total uang dan barang dipisah per supplier, produk, dan satuan. Angka berkurang setelah penukaran ke supplier dicatat.</div>'+table(['Supplier / Sisa uang','Produk, nominal & barang','Laporan'],summaryRows,'Belum ada hadiah yang menunggu penukaran.')+'</div><div class="section-head"><input class="search" id="search" placeholder="Cari toko atau produk..." value="'+esc(search)+'"></div>'+table(['Toko / Tanggal','Produk','Hadiah diterima','Status ke toko','Klaim ke supplier','Aksi'],rows,'Belum ada hadiah promo yang dicatat.')+'<div class="section"><h2>Riwayat penukaran ke supplier</h2>'+table(['Tanggal','Supplier','Produk','Nominal diserahkan','Barang diserahkan','Laporan WA'],redRows,'Belum ada penukaran supplier.')+'</div>';
+    content='<div class="welcome"><div><h1>🎁 Promo Claim</h1><div class="muted">Pembukuan pelanggan dan klaim ke supplier terpisah</div></div><div class="actions"><button class="btn light" data-action="batch-promo">Akumulasi ke supplier</button><button class="btn gold" data-action="new-promo">+ Catat hadiah pelanggan</button></div></div><div class="section card"><b>Rekap WhatsApp bulan ini ('+nowMonth+')</b><div class="muted">Berdasarkan tanggal hadiah diterima.</div><div class="actions" style="margin-top:10px"><a class="btn wa" href="'+esc(waMonthUrl)+'" target="_blank" rel="noopener noreferrer">Siapkan laporan WhatsApp</a></div></div><div class="section"><div class="actions"><h2 style="margin-right:auto">Master data terintegrasi</h2><button class="btn light small" data-page="customers">Kelola Pelanggan</button><button class="btn light small" data-page="suppliers">Kelola Supplier</button><button class="btn light small" data-page="products">Kelola Produk</button></div><div class="muted">Pelanggan: '+customers.length+' • Supplier: '+distributors.length+' • Produk: '+products.length+'</div><div class="muted">Promo & Hadiah memakai database utama. Supplier terisi otomatis dari produk yang dipilih; tidak ada daftar supplier atau produk duplikat.</div></div><div class="grid">'+stat('Belum Tukar',pending,'Status pelanggan')+stat('Sudah Tukar',done,'Status pelanggan')+stat('Total catatan',entries.length,'Semua toko dan produk')+stat('Database toko / supplier / produk',customers.length+' / '+distributors.length+' / '+products.length,'Tersimpan otomatis')+'</div><div class="section"><h2>Akumulasi hadiah yang belum diajukan</h2><div class="muted">Total uang dan barang dipisah per supplier, produk, dan satuan. Angka berkurang setelah penukaran ke supplier dicatat.</div>'+table(['Supplier / Sisa uang','Produk, nominal & barang','Laporan'],summaryRows,'Belum ada hadiah yang menunggu penukaran.')+'</div><div class="section-head"><input class="search" id="search" placeholder="Cari toko atau produk..." value="'+esc(search)+'"></div>'+table(['Toko / Tanggal','Produk','Hadiah diterima','Status ke toko','Klaim ke supplier','Aksi'],rows,'Belum ada hadiah promo yang dicatat.')+'<div class="section"><h2>Riwayat penukaran ke supplier</h2>'+table(['Tanggal','Supplier','Produk','Nominal diserahkan','Barang diserahkan','Laporan WA'],redRows,'Belum ada penukaran supplier.')+'</div>';
   } else if (page === 'dashboard') {
     const todayKey=today(),monthKey=todayKey.slice(0,7);
     const todaySales=d.sales.filter(x=>x.date===todayKey).reduce((n,x)=>n+Number(x.total||0)-Number(x.returnedAmount||0),0);
@@ -631,6 +631,15 @@ function promoGoodsRow(index) {
   return '<div data-goods-row="'+index+'" class="section" style="border:1px solid var(--line);border-radius:10px;padding:9px;margin:6px 0"><div class="formgrid">'+field('Nama barang','goods_name_'+index,'text',false,'maxlength="80" placeholder="Contoh: Air mineral"')+field('Jumlah','goods_qty_'+index,'number',false,'min="1" step="1" placeholder="0"')+selectField('Satuan','goods_unit_'+index,unitOptions)+'</div></div>';
 }
 
+function promoProductRow(index, productOptions) {
+  return '<div class="promo-product-card" data-promo-product-row="'+index+'"><div class="formgrid">'+
+    selectField('Produk','promo_product_'+index,'<option value="" selected disabled>Pilih produk...</option>'+productOptions)+
+    '<div class="promo-supplier-info"><span>Supplier otomatis</span><b data-promo-supplier-label>Pilih produk terlebih dahulu</b></div>'+
+    field('Hadiah uang (Rp)','promo_cash_'+index,'number',false,'min="0" step="1" value="0"')+
+    '<div class="field promo-goods"><label>Hadiah barang (opsional)</label><textarea name="promo_goods_'+index+'" rows="2" placeholder="Botol=2 karton&#10;Gelas=5 pack"></textarea><small class="muted">Format: nama=jumlah satuan, satu per baris.</small></div>'+
+    '</div></div>';
+}
+
 async function action(a, trigger) {
   if (a === 'clear-ai') {
     aiMessages = [];
@@ -675,27 +684,36 @@ async function action(a, trigger) {
     modalForm('Tambah produk', '<div class="formgrid">'+selectField('Supplier','distributorId',distributors.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join(''))+field('Nama produk','name','text',true,'maxlength="100" placeholder="Contoh: Teh Pucuk"')+'</div>',f=>S.addPromoProduct(f.get('name'),f.get('distributorId')));
   }
   if (a === 'new-promo') {
-    const customers=await S.listPromoCustomers(),distributors=await S.listPromoDistributors(),products=await S.listPromoProducts();
-    const customerOptions=customers.map(x=>'<option value="'+esc(x.name)+'"></option>').join('');
-    const distributorOptions=distributors.map(x=>'<option value="'+esc(x.name)+'"></option>').join('');
-    const productOptions=products.map(x=>'<option value="'+esc(x.name)+'" data-supplier="'+esc(x.supplierName)+'"></option>').join('');
-    const goodsRow=promoGoodsRow(0);
-    const formHtml='<div class="formgrid"><div class="field"><label>Nama toko / pelanggan</label><input name="shop" list="promoCustomersList" required autocomplete="off"><datalist id="promoCustomersList">'+customerOptions+'</datalist></div><div class="field"><label>Supplier</label><input name="supplier" list="promoSuppliersList" required autocomplete="off" maxlength="100" data-promo-supplier placeholder="Pilih atau ketik supplier baru"><datalist id="promoSuppliersList">'+distributorOptions+'</datalist><small class="muted">Nama baru otomatis masuk database.</small></div><div class="field full"><label>Produk</label><input name="product" list="promoProductsList" required autocomplete="off" maxlength="100" data-promo-product placeholder="Pilih atau ketik produk baru"><datalist id="promoProductsList">'+productOptions+'</datalist><small class="muted">Produk otomatis disimpan di bawah distributor yang dipilih.</small></div>'+field('Tanggal diterima','collectionDate','date',true,'value="'+today()+'"')+field('Nominal hadiah uang (Rp)','cashAmount','number',false,'min="0" step="1" value="0"')+'<div class="field full"><label>Hadiah barang</label><small class="muted">Isi hanya jika ada hadiah barang. Tambah baris bila diperlukan.</small></div><div class="field full" id="promoGoodsRows" data-next-index="1">'+goodsRow+'</div><div class="field full"><button class="btn light small" type="button" data-add-promo-goods>+ Tambah Barang</button></div><div class="field full"><label>Catatan</label><textarea name="notes" rows="2"></textarea></div></div>';
-    modalForm('Catat hadiah promo pelanggan',formHtml,
-      f => {
-        const items=[];
-        const goodsRows=[...$('#entryForm').querySelectorAll('[data-goods-row]')];
-        for(const row of goodsRows){
-          const i=row.dataset.goodsRow;
-          const name=String(f.get('goods_name_'+i)||'').trim(),rawQty=String(f.get('goods_qty_'+i)||'').trim();
-          if(!name&&!rawQty)continue;
-          const quantity=Number(rawQty),unit=String(f.get('goods_unit_'+i)||'');
-          if(!name||!Number.isSafeInteger(quantity)||quantity<=0)throw new Error('Barang '+(Number(i)+1)+': isi nama dan jumlah dengan benar.');
-          if(!['botol','pack','karton'].includes(unit))throw new Error('Barang '+(Number(i)+1)+': pilih satuan Botol, Pack, atau Karton.');
-          items.push({name,quantity,unit});
-        }
-        return S.addPromoEntry({shop:f.get('shop'),product:f.get('product'),distributor:f.get('supplier'),collectionDate:f.get('collectionDate'),cashAmount:f.get('cashAmount')||0,items,notes:f.get('notes')});
-      });
+    const customers=await S.listCustomers(),products=await S.listProducts(),suppliers=await S.listSuppliers();
+    if(!customers.length){toast('Tambahkan pelanggan melalui Data Master terlebih dahulu');page='customers';return render();}
+    if(!products.length){toast('Tambahkan produk dan hubungkan ke supplier terlebih dahulu');page='products';return render();}
+    const customerOptions='<option value="" selected disabled>Pilih toko / pelanggan...</option>'+customers.map(x=>'<option value="'+esc(x.name)+'">'+esc(x.name)+'</option>').join('');
+    const productOptions=products.map(x=>{
+      const supplier=suppliers.find(s=>s.id===x.distributorId);
+      return '<option value="'+esc(x.id)+'" data-supplier-name="'+esc(supplier?.name||x.distributorName||'Supplier belum terhubung')+'">'+esc(x.name)+' — '+esc(supplier?.name||x.distributorName||'Supplier belum terhubung')+'</option>';
+    }).join('');
+    const formHtml='<div class="formgrid promo-entry-head">'+selectField('Nama toko / pelanggan','shop',customerOptions)+field('Tanggal diterima','collectionDate','date',true,'value="'+today()+'"')+'</div>'+
+      '<div class="promo-products-head"><div><b>Produk dan hadiah</b><small class="muted">Satu toko boleh memiliki beberapa produk. Supplier mengikuti master produk.</small></div></div>'+
+      '<div id="promoProductRows" data-next-index="1">'+promoProductRow(0,productOptions)+'</div>'+
+      '<button class="btn light small" type="button" data-add-promo-product>+ Tambah produk</button>'+
+      '<div class="field section"><label>Catatan umum (opsional)</label><input name="notes" maxlength="250" placeholder="Catatan untuk toko ini"></div>'+
+      '<div class="notice">Setiap produk disimpan sebagai catatan terpisah agar penukaran ke supplier bisa dilakukan per produk. Semua baris tersimpan dalam satu kali tekan.</div>';
+    modalForm('Catat hadiah promo pelanggan',formHtml,async f=>{
+      const productRows=[...$('#entryForm').querySelectorAll('[data-promo-product-row]')];
+      const entries=[],seen=new Set();
+      for(const row of productRows){
+        const i=row.dataset.promoProductRow,productId=String(f.get('promo_product_'+i)||'');
+        if(!productId)throw new Error('Pilih produk pada baris '+(Number(i)+1));
+        if(seen.has(productId))throw new Error('Produk yang sama dipilih lebih dari sekali. Gabungkan pada satu baris.');
+        seen.add(productId);
+        const cashAmount=Number(f.get('promo_cash_'+i)||0);
+        if(!Number.isSafeInteger(cashAmount)||cashAmount<0)throw new Error('Nominal uang pada baris '+(Number(i)+1)+' tidak valid.');
+        const items=parseNameQuantityLines(f.get('promo_goods_'+i),'Hadiah barang produk '+(Number(i)+1));
+        if(cashAmount===0&&!items.length)throw new Error('Isi hadiah uang atau barang pada baris '+(Number(i)+1));
+        entries.push({productId,cashAmount,items});
+      }
+      return S.addPromoEntriesBatch({shop:f.get('shop'),collectionDate:f.get('collectionDate'),notes:f.get('notes'),entries});
+    });
   }
 
   if (a === 'new-master-customer') {
@@ -936,6 +954,18 @@ document.addEventListener('click', async (e) => {
   if(addSaleItemEl){
     const wrap=$('#saleRows');
     if(wrap){const products=(await S.listProducts()).filter(x=>Number(x.stock||0)>0&&Number(x.sellPrice||0)>0);const options=products.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+' — stok '+Number(x.stock||0)+' '+esc(x.unit||'pcs')+' — '+fmt(x.sellPrice)+'</option>').join('');const index=Number(wrap.dataset.nextIndex||1);const html='<div class="sale-line" data-sale-row="'+index+'"><div class="formgrid">'+selectField('Produk','sale_product_'+index,options)+field('Jumlah','sale_qty_'+index,'number',true,'min="1" step="1" value="1"')+'</div></div>';wrap.insertAdjacentHTML('beforeend',html);wrap.dataset.nextIndex=String(index+1);}
+    return;
+  }
+  const addPromoProductEl=findAttrTarget(e,'data-add-promo-product');
+  if(addPromoProductEl){
+    const wrap=$('#promoProductRows');
+    if(wrap){
+      const [products,suppliers]=await Promise.all([S.listProducts(),S.listSuppliers()]);
+      const options=products.map(x=>{const supplier=suppliers.find(s=>s.id===x.distributorId);return '<option value="'+esc(x.id)+'" data-supplier-name="'+esc(supplier?.name||x.distributorName||'Supplier belum terhubung')+'">'+esc(x.name)+' — '+esc(supplier?.name||x.distributorName||'Supplier belum terhubung')+'</option>';}).join('');
+      const index=Number(wrap.dataset.nextIndex||1);
+      wrap.insertAdjacentHTML('beforeend',promoProductRow(index,options));
+      wrap.dataset.nextIndex=String(index+1);
+    }
     return;
   }
   const addPromoGoodsEl=findAttrTarget(e,'data-add-promo-goods');
@@ -1433,6 +1463,11 @@ document.addEventListener('input', (e) => {
 });
 
 document.addEventListener('change', async (e) => {
+  if(e.target?.matches('[name^="promo_product_"]')){
+    const row=e.target.closest('[data-promo-product-row]');
+    const label=row?.querySelector('[data-promo-supplier-label]');
+    if(label)label.textContent=e.target.selectedOptions?.[0]?.dataset.supplierName||'Supplier belum terhubung';
+  }
   if (e.target.id === 'masterImportFile' && e.target.files[0]) {
     try {
       const file = e.target.files[0];
