@@ -7,10 +7,10 @@ This branch adds browser push subscription and scheduled encrypted Web Push for 
 Generate a VAPID key pair locally (Node.js 18+):
 
 ```bash
-node scripts/generate-vapid-keys.cjs
+node scripts/generate-vapid-keys.cjs mailto:email-kontak-aktif-anda
 ```
 
-Set the printed values as Worker secrets:
+Set the printed values as Worker secrets. Replace the example email with a real contact address you control (or pass a valid HTTPS contact URL):
 
 ```bash
 npx wrangler secret put VAPID_PUBLIC_KEY
@@ -18,7 +18,7 @@ npx wrangler secret put VAPID_PRIVATE_KEY
 npx wrangler secret put VAPID_SUBJECT
 ```
 
-Use the exact generated values. Never commit the private key. Keep the existing `SYNC_SECRET` unchanged; VAPID keys are separate.
+Use the exact generated values. Never commit the private key. The generator refuses to run without a contact subject so no business email address is guessed. Keep the existing `SYNC_SECRET` unchanged; VAPID keys are separate.
 
 Set the Worker variable `APP_ORIGINS` to the exact HTTPS origin where the SAMOEDRA ONE app is opened only when the app origin differs from the Worker URL (example: `https://app.example.com`, without a trailing slash). The Worker already accepts its own origin. The browser must be allowed by this origin list for device registration and invoice sync.
 
