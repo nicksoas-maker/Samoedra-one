@@ -1088,7 +1088,7 @@ tr:hover td{background:#f7fbff}
 @media(prefers-reduced-motion:reduce){.focus-menu button{transition:none}}
 
 
-/* V2.66 — complete premium depth system */
+/* V2.67 — complete premium depth system */
 :root{
  --neo-ink:#0a2b49;--neo-muted:#6b849a;--neo-line:#d6e7f4;
  --neo-shadow:0 14px 32px rgba(8,52,91,.11),0 3px 8px rgba(8,52,91,.06);
@@ -1179,7 +1179,7 @@ body{background:radial-gradient(ellipse at 50% -15%,#d9f2ff 0%,#f2f8fd 48%,#eaf2
 @media(hover:hover){.neo-module:hover{transform:translateY(-4px);box-shadow:0 9px 0 #0a4c7810,0 17px 26px #0a4c7823,inset 0 1px 0 #fff}.neo-ai-hero:hover{transform:translateY(-3px);box-shadow:0 11px 0 #053e7020,0 22px 38px #064d8540,inset 0 1px 0 #ffffff55}}
 @media(prefers-reduced-motion:reduce){.neo-module,.neo-ai-hero,.btn,.card{transition:none}}
 
-/* V2.66 COLOR BOOST — vivid 3D module surfaces */
+/* V2.67 COLOR BOOST — vivid 3D module surfaces */
 .neo-ai-hero{background:radial-gradient(circle at 85% 25%,#45e5f4 0%,#13a6dc 19%,transparent 42%),linear-gradient(125deg,#24106f 0%,#0756b5 43%,#008fce 72%,#08b9c2 100%);border-color:#78eaff;box-shadow:0 9px 0 #192d7c35,0 22px 36px #064d8560,inset 0 2px 3px #ffffff88,inset 0 -8px 16px #00285c55}
 .neo-ai-orb{background:radial-gradient(circle at 28% 22%,#fff 0 2%,#d7ffff 3% 8%,#8cf7ff 11%,#2dd8ec 25%,#087fc1 49%,#14236f 80%);box-shadow:inset -13px -16px 25px #07164fa8,inset 8px 8px 17px #ffffffb5,0 20px 30px #001b5c80,0 0 30px #3ceaff65}
 .neo-ai-chip{padding:6px 10px;border:1px solid #a4f5ff88;border-radius:10px;background:linear-gradient(145deg,#ffffff36,#ffffff0a);box-shadow:inset 0 1px 0 #fff8,0 5px 12px #001d4b55}
