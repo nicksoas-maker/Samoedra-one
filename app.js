@@ -830,8 +830,8 @@ async function action(a, trigger) {
       async (f) => {
         const created = await S.addInvoice(Object.fromEntries(f.entries()));
         const cfg = await S.getReminderConfig();
-        if (cfg.workerUrl && (cfg.ownerWaPhone || (await S.listRecipients()).length)) {
-          S.syncInvoicesToWorker().catch(() => {});
+        if (cfg.workerUrl) {
+          S.syncInvoicesToWorker().catch((error) => console.warn('Sinkronisasi pengingat tertunda:', error));
         }
         return created;
       }
@@ -1006,8 +1006,8 @@ document.addEventListener('click', async (e) => {
       async (f) => {
         const res = await S.addPayment(pay, f.get('amount'), f.get('date'), f.get('note'));
         const cfg = await S.getReminderConfig();
-        if (cfg.workerUrl && (cfg.ownerWaPhone || (await S.listRecipients()).length)) {
-          S.syncInvoicesToWorker().catch(() => {});
+        if (cfg.workerUrl) {
+          S.syncInvoicesToWorker().catch((error) => console.warn('Sinkronisasi pengingat tertunda:', error));
         }
         return res;
       }
