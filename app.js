@@ -976,26 +976,6 @@ document.addEventListener('click', async (e) => {
     if(wrap){const products=(await S.listProducts()).filter(x=>Number(x.stock||0)>0&&Number(x.sellPrice||0)>0);const options=products.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+' — stok '+Number(x.stock||0)+' '+esc(x.unit||'pcs')+' — '+fmt(x.sellPrice)+'</option>').join('');const index=Number(wrap.dataset.nextIndex||1);const html='<div class="sale-line" data-sale-row="'+index+'"><div class="formgrid">'+selectField('Produk','sale_product_'+index,options)+field('Jumlah','sale_qty_'+index,'number',true,'min="1" step="1" value="1"')+'</div></div>';wrap.insertAdjacentHTML('beforeend',html);wrap.dataset.nextIndex=String(index+1);}
     return;
   }
-  const addPromoUnitEl=findAttrTarget(e,'data-add-promo-unit');
-  if(addPromoUnitEl){
-    const name=String(prompt('Nama satuan baru (contoh: krat, dus, liter):')||'').trim();
-    if(name){
-      const key=name.toLocaleLowerCase('id-ID');
-      const values=promoUnitValues();
-      if(!values.some(x=>x.toLocaleLowerCase('id-ID')===key)){
-        values.push(name);
-        try{localStorage.setItem('samoedra-promo-goods-units',JSON.stringify(values));}catch{}
-      }
-      const row=addPromoUnitEl.closest('[data-promo-product-row]');
-      const select=row?.querySelector('select[name^="promo_unit_"]');
-      if(select){
-        const existing=[...select.options].find(o=>o.value===key);
-        if(!existing){const option=document.createElement('option');option.value=key;option.textContent=name;select.insertBefore(option,select.querySelector('option[value="__add__"]'));}
-        select.value=key;
-      }
-    }
-    return;
-  }
   const addPromoProductEl=findAttrTarget(e,'data-add-promo-product');
   if(addPromoProductEl){
     const wrap=$('#promoProductRows');
@@ -1504,13 +1484,20 @@ document.addEventListener('input', (e) => {
 
 document.addEventListener('change', async (e) => {
   if(e.target?.matches('select[name^="promo_unit_"]')&&e.target.value==='__add__'){
-    const row=e.target.closest('[data-promo-product-row]');
-    const add=document.createElement('button');
-    add.type='button';add.dataset.addPromoUnit='';add.className='btn light small';
-    add.textContent='＋ Tambah satuan';
-    const holder=row?.querySelector('.promo-product-fields .field:last-child');
-    if(holder&&!holder.querySelector('[data-add-promo-unit]'))holder.append(add);
-    e.target.value='';
+    const select=e.target;
+    const name=String(prompt('Nama satuan baru (contoh: krat, dus, liter):')||'').trim();
+    if(!name){select.value='';return;}
+    const key=name.toLocaleLowerCase('id-ID');
+    const values=promoUnitValues();
+    if(!values.some(x=>x.toLocaleLowerCase('id-ID')===key)){
+      values.push(name);
+      try{localStorage.setItem('samoedra-promo-goods-units',JSON.stringify(values));}catch{}
+    }
+    for(const target of document.querySelectorAll('select[name^="promo_unit_"]')){
+      let option=[...target.options].find(o=>o.value===key);
+      if(!option){option=document.createElement('option');option.value=key;option.textContent=name;target.insertBefore(option,target.querySelector('option[value="__add__"]'));}
+    }
+    select.value=key;
   }
   if (e.target.id === 'masterImportFile' && e.target.files[0]) {
     try {
