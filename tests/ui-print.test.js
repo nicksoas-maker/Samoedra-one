@@ -105,7 +105,7 @@ assert.ok(css.includes('@media(max-width:430px){.s31-color-kpi:nth-child(5){grid
 console.log('Narrow mobile five-KPI balance check: PASS');
 
 assert.match(app, /class="neo-ai-hero"/);
-assert.match(app, /class="neo-promo"/);
+assert.match(app, /class="neo-module neo-promo"/);
 assert.match(app, /<svg viewBox="0 0 48 48"/);
 assert.match(css, /V2.66 — complete premium depth system/);
 assert.match(css, /\.neo-ai-orb/);
