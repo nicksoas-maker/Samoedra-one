@@ -129,6 +129,42 @@ export default {
       return Response.json({ ok: true }, { headers: { ...corsHeaders, ...noStoreHeaders() } });
     }
 
+    if (url.pathname === '/api/push/test' && request.method === 'POST') {
+      if (!env.SYNC_SECRET) return Response.json({ error: 'SYNC_SECRET belum dikonfigurasi di Cloudflare Worker.' }, { status: 503, headers: { ...corsHeaders, ...noStoreHeaders() } });
+      if ((request.headers.get('Authorization') || '') !== `Bearer ${env.SYNC_SECRET}`) {
+        return Response.json({ error: 'Token sinkronisasi tidak cocok.' }, { status: 401, headers: { ...corsHeaders, ...noStoreHeaders() } });
+      }
+      if (!env.REMINDER_KV) return Response.json({ error: 'Penyimpanan pengingat belum tersedia.' }, { status: 503, headers: { ...corsHeaders, ...noStoreHeaders() } });
+      if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY || !env.VAPID_SUBJECT) {
+        return Response.json({ error: 'Konfigurasi VAPID belum lengkap di Cloudflare Worker.' }, { status: 503, headers: { ...corsHeaders, ...noStoreHeaders() } });
+      }
+      const listed = await env.REMINDER_KV.list({ prefix: 'PUSH_SUB:', limit: 1000 });
+      let sent = 0, failed = 0, attempted = 0;
+      for (const key of listed.keys) {
+        const sub = await env.REMINDER_KV.get(key.name, { type: 'json' });
+        if (!sub?.endpoint || !sub?.keys?.p256dh || !sub?.keys?.auth) continue;
+        attempted++;
+        try {
+          const response = await sendWebPush(sub, {
+            title: 'Tes Notifikasi SAMOEDRA ONE',
+            body: 'Berhasil! Perangkat ini siap menerima pengingat tagihan supplier.',
+            tag: 'samoedra-push-test',
+            url: '/'
+          }, env);
+          if (response.ok) sent++;
+          else {
+            failed++;
+            if (response.status === 404 || response.status === 410) await env.REMINDER_KV.delete(key.name);
+            console.error('Tes push gagal:', response.status, (await response.text()).slice(0, 200));
+          }
+        } catch (error) {
+          failed++;
+          console.error('Tes push gagal diproses:', error?.message || error);
+        }
+      }
+      return Response.json({ ok: attempted > 0 && sent > 0, attempted, sent, failed, message: attempted ? 'Permintaan tes sudah diproses.' : 'Belum ada perangkat yang mengaktifkan notifikasi.' }, { headers: { ...corsHeaders, ...noStoreHeaders() } });
+    }
+
     if (url.pathname === '/api/sync-invoices' && request.method === 'POST') {
       // Tolak sinkronisasi jika secret belum dipasang; jangan biarkan endpoint terbuka.
       if (!env.SYNC_SECRET) {
