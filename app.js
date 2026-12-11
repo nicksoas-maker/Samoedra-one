@@ -5,21 +5,22 @@ import { exportMasterCSV, importMasterCSV } from './master-transfer.js';
 import { previewProductReportCSV, saveProductReportRows, listProductReportRows, exportProductReportCSV } from './product-report-transfer.js';
 import { KASIR_SAKU_PRODUCT_NAMES } from './kasir-saku-product-names.js';
 
-const APP_VERSION = 'V2.61';
+const APP_VERSION = 'V2.62';
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-let page = 'dashboard';
+let page = 'home';
 let modal = null;
 let search = '';
 let aiMessages = [];
 let aiBusy = false;
 
 const nav = [
-  ['dashboard', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>', 'Beranda'],
-  ['transhub', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h14m-4-4 4 4-4 4M20 17H6m4-4-4 4 4 4"/></svg>', 'Transaksi'],
-  ['reminders', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>', 'Pengingat'],
-  ['more', '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="6" r="1"/><circle cx="12" cy="6" r="1"/><circle cx="19" cy="6" r="1"/><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="18" r="1"/><circle cx="12" cy="18" r="1"/><circle cx="19" cy="18" r="1"/></svg>', 'Lainnya']
+  ['home', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>', 'Beranda'],
+  ['ai', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1"/><circle cx="12" cy="12" r="4"/></svg>', 'AI SAMOEDRA'],
+  ['reminders', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>', 'Pengingat WA'],
+  ['products', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="M3 8v9l9 5 9-5V8M12 13v9"/></svg>', 'Produk'],
+  ['datahub', '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20v-1.5A4.5 4.5 0 0 1 7 14h4a4.5 4.5 0 0 1 4.5 4.5V20M17 4.8a3.5 3.5 0 0 1 0 6.4M18 14.5a4 4 0 0 1 3.5 4V20"/></svg>', 'Data Master']
 ];
 
 const today = () => {
@@ -170,8 +171,10 @@ async function render() {
   let content = '';
 
 
-  if (page === 'datahub') {
-    content='<div class="simple-hub"><h1>Data</h1><p>Kelola data usaha dalam satu tempat.</p><div class="simple-hub-grid"><button data-page="customers"><span>♙</span><b>Pelanggan & Produk</b><small>Database usaha</small></button><button data-page="suppliers"><span>♧</span><b>Supplier</b><small>Daftar pemasok</small></button><button data-page="stock"><span>▦</span><b>Stok</b><small>Persediaan barang</small></button></div></div>';
+  if (page === 'home') {
+    content='<section class="focus-home"><div class="focus-brand"><div class="focus-logo">SO</div><div><b>SAMOEDRA ONE</b><small>SATU APLIKASI. SELURUH BISNIS TERKENDALI.</small></div></div><div class="focus-welcome"><span>BERKAH SAMOEDRA ALAM</span><h1>Selamat datang</h1><p>Pilih layanan yang ingin Anda gunakan.</p></div><div class="focus-menu"><button data-page="ai" class="focus-ai"><span>✦</span><b>AI SAMOEDRA</b><small>Asisten cerdas untuk bisnis Anda</small><i>›</i></button><button data-page="reminders" class="focus-wa"><span>◉</span><b>Pengingat WhatsApp</b><small>Kelola pengingat tagihan supplier</small><i>›</i></button><button data-page="products" class="focus-product"><span>▦</span><b>Produk</b><small>Data produk, merek, harga dan satuan</small><i>›</i></button><button data-page="datahub" class="focus-data"><span>♙</span><b>Data Pelanggan & Supplier</b><small>Kelola database relasi bisnis</small><i>›</i></button></div><div class="focus-note">Modul lainnya disimpan sementara dan dapat diaktifkan kembali nanti.</div></section>';
+  } else if (page === 'datahub') {
+    content='<div class="simple-hub"><h1>Data Pelanggan & Supplier</h1><p>Kelola dua database utama usaha.</p><div class="simple-hub-grid"><button data-page="customers"><span>♙</span><b>Pelanggan</b><small>Database toko dan pelanggan</small></button><button data-page="suppliers"><span>♧</span><b>Supplier</b><small>Daftar pemasok</small></button></div></div>';
   } else if (page === 'transhub') {
     content='<div class="simple-hub"><h1>Transaksi</h1><p>Catat barang masuk dan penjualan.</p><div class="simple-hub-grid"><button data-page="sales"><span>↗</span><b>Penjualan</b><small>Transaksi pelanggan</small></button><button data-page="purchases"><span>↙</span><b>Pembelian</b><small>Barang dari supplier</small></button></div></div>';
   } else if (page === 'more') {
@@ -522,7 +525,7 @@ async function render() {
       <div class="section notice">Penting: data utama tersimpan lokal di browser/perangkat ini. Selalu simpan backup JSON secara berkala. Pengiriman manual memakai WhatsApp biasa; pengiriman otomatis server memerlukan Worker dan WhatsApp Cloud API resmi.</div>`;
   }
 
-  $('#app').innerHTML = `<header class="topbar"><div class="brand">SAMOEDRA ONE<small>ONE PLATFORM. TOTAL BUSINESS CONTROL.</small></div><div class="topbar-tools"><div class="topbar-meta">${APP_VERSION} • ${getStorageMode()}</div><button class="btn topbar-print" type="button" data-action="print-page" aria-label="Cetak halaman">▤ <span>Cetak / PDF</span></button></div></header><main class="wrap">${content}<div class="footer">SAMOEDRA ONE • SATU PLATFORM KENDALI SELURUH BISNIS</div></main><nav class="bottomnav" aria-label="Navigasi utama">${nav.map(([p, ic, t]) => `<button class="navbtn ${page === p ? 'active' : ''}" data-page="${p}" aria-label="${t}" ${page === p ? 'aria-current="page"' : ''}><span class="nav-icon">${ic}</span><span class="nav-label">${t}</span></button>`).join('')}<button class="navbtn nav-add" data-action="new-sale" aria-label="Tambah transaksi"><span class="nav-add-icon">＋</span><span class="nav-label">Tambah</span></button></nav>${modal || ''}`;
+  $('#app').innerHTML = `<header class="topbar"><div class="brand">SAMOEDRA ONE<small>ONE PLATFORM. TOTAL BUSINESS CONTROL.</small></div><div class="topbar-tools"><div class="topbar-meta">${APP_VERSION} • ${getStorageMode()}</div><button class="btn topbar-print" type="button" data-action="print-page" aria-label="Cetak halaman">▤ <span>Cetak / PDF</span></button></div></header><main class="wrap">${content}<div class="footer">SAMOEDRA ONE • SATU PLATFORM KENDALI SELURUH BISNIS</div></main><nav class="bottomnav focus-bottomnav" aria-label="Navigasi utama">${nav.map(([p, ic, t]) => `<button class="navbtn ${page === p ? 'active' : ''}" data-page="${p}" aria-label="${t}" ${page === p ? 'aria-current="page"' : ''}><span class="nav-icon">${ic}</span><span class="nav-label">${t}</span></button>`).join('')}</nav>${modal || ''}`;
 }
 
 function focusFirstFormField() {
