@@ -9,7 +9,7 @@ const [app, store, css, index, sw] = await Promise.all([
   readFile(new URL('../sw.js', import.meta.url), 'utf8')
 ]);
 
-assert.match(app, /const APP_VERSION = 'V2.64';/);
+assert.match(app, /const APP_VERSION = 'V2.65';/);
 assert.match(app, /usaha: String\(d\.profile \|\| 'Perusahaan'\)/, 'Export defaults to a neutral business name');
 assert.match(app, /s31-color-summary/);
 assert.match(app, /s31-compact-menu-grid/);
@@ -61,9 +61,9 @@ assert.match(css, /\.bottomnav[^}]*overflow-x:auto/s);
 assert.match(app, /if \(a === 'print-page'\) \{ window\.print\(\); return; \}/);
 assert.match(css, /@media print\s*\{/);
 assert.match(css, /\.bottomnav[^}]*display:none/s);
-assert.match(index, /SAMOEDRA ONE V2.64/);
+assert.match(index, /SAMOEDRA ONE V2.65/);
 assert.match(index, /name="theme-color" content="#0759b4"/);
-assert.match(sw, /samoedra-one-enterprise-v70/);
+assert.match(sw, /samoedra-one-enterprise-v71/);
 
 assert.match(app, /\['home'.*'Beranda'\]/);
 assert.match(app, /\['ai'.*'AI SAMOEDRA'\]/);
@@ -102,3 +102,12 @@ console.log('Enterprise visual hierarchy checks: PASS');
 
 assert.ok(css.includes('@media(max-width:430px){.s31-color-kpi:nth-child(5){grid-column:1/-1;width:calc(50% - 4.5px);justify-self:center}}'));
 console.log('Narrow mobile five-KPI balance check: PASS');
+
+assert.match(app, /focus-welcome-orb/);
+assert.match(app, /focus-section-head/);
+assert.match(app, /class="focus-promo"/);
+assert.match(app, /<svg viewBox="0 0 48 48"/);
+assert.match(css, /V2.65 — sculpted mobile-first home/);
+assert.match(css, /\.focus-welcome-orb/);
+assert.match(css, /\.focus-menu button \.focus-icon/);
+console.log('Premium home V2.65 checks: PASS');
