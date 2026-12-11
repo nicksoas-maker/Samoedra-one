@@ -9,7 +9,7 @@ const [app, store, css, index, sw] = await Promise.all([
   readFile(new URL('../sw.js', import.meta.url), 'utf8')
 ]);
 
-assert.match(app, /const APP_VERSION = 'V2.72';/);
+assert.match(app, /const APP_VERSION = 'V2.73';/);
 assert.match(app, /usaha: String\(d\.profile \|\| 'Perusahaan'\)/, 'Export defaults to a neutral business name');
 assert.match(app, /s31-color-summary/);
 assert.match(app, /s31-compact-menu-grid/);
@@ -17,6 +17,8 @@ assert.match(app, /\['reminders'.*'Pengingat WA'\]/);
 assert.match(app, /page === 'reminders'/);
 assert.match(app, /data-send-multi-reminder=/);
 assert.match(app, /data-action="sync-worker"/);
+assert.match(app, /Notifikasi otomatis Android/);
+assert.match(app, /data-action="test-android-push"/);
 assert.match(app, /id="workerUrl"/);
 assert.match(app, /s31-compact-alert/);
 assert.match(css, /s31-hero/);
@@ -63,9 +65,9 @@ assert.match(css, /\.bottomnav[^}]*overflow-x:auto/s);
 assert.match(app, /if \(a === 'print-page'\) \{ window\.print\(\); return; \}/);
 assert.match(css, /@media print\s*\{/);
 assert.match(css, /\.bottomnav[^}]*display:none/s);
-assert.match(index, /SAMOEDRA ONE V2.72/);
+assert.match(index, /SAMOEDRA ONE V2.73/);
 assert.match(index, /name="theme-color" content="#0759b4"/);
-assert.match(sw, /samoedra-one-enterprise-v81/);
+assert.match(sw, /samoedra-one-enterprise-v82/);
 
 assert.match(app, /\['ai'.*'AI SAMOEDRA'\]/);
 assert.match(app, /\['home'.*'Beranda'\]/);
