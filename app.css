@@ -899,3 +899,127 @@ tr:hover td{background:#f8fbff}
 
 /* V2.62 — fokus empat modul utama */
 .focus-home{max-width:760px;margin:0 auto;padding:8px 0 28px}.focus-brand{display:flex;align-items:center;gap:12px;padding:12px 4px 24px}.focus-logo{width:48px;height:48px;border-radius:15px;display:grid;place-items:center;background:linear-gradient(145deg,#087fc1,#063b78);color:#fff;font-size:20px;font-weight:900;box-shadow:0 8px 20px #07598530}.focus-brand b{display:block;font-size:17px;letter-spacing:.5px;color:#075985}.focus-brand small{display:block;font-size:9px;letter-spacing:1px;color:var(--muted);margin-top:4px}.focus-welcome{padding:25px 22px;border-radius:22px;color:#fff;background:linear-gradient(120deg,#063b78,#087fc1 72%,#21b8d5);box-shadow:0 12px 28px #07598525}.focus-welcome span{font-size:10px;letter-spacing:1.4px;color:#bfeaff;font-weight:800}.focus-welcome h1{font-size:27px;margin:9px 0 5px}.focus-welcome p{font-size:13px;color:#e1f4ff;margin:0}.focus-menu{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin-top:18px}.focus-menu button{position:relative;text-align:left;min-height:142px;border:1px solid var(--line);border-radius:18px;padding:17px;background:#fff;box-shadow:0 5px 18px #1632470b;color:var(--text)}.focus-menu button>span{width:39px;height:39px;display:grid;place-items:center;border-radius:12px;background:#eaf5fc;color:#075985;font-size:23px;margin-bottom:15px}.focus-menu button b{display:block;font-size:14px}.focus-menu button small{display:block;color:var(--muted);font-size:11px;line-height:1.45;margin-top:5px;padding-right:10px}.focus-menu button i{position:absolute;right:15px;bottom:16px;font-style:normal;font-size:22px;color:#7c94a7}.focus-menu .focus-ai{border-color:#d9d0f5}.focus-menu .focus-ai>span{background:#f0eaff;color:#6741b5}.focus-menu .focus-wa>span{background:#e5f7ef;color:#12805a}.focus-menu .focus-product>span{background:#e8f3ff;color:#1768a6}.focus-menu .focus-data>span{background:#fff1e5;color:#ad5b19}.focus-note{text-align:center;color:var(--muted);font-size:11px;padding:19px 10px}.focus-bottomnav{justify-content:space-around;gap:2px}.focus-bottomnav .navbtn{flex:1 1 0;min-width:0;padding:8px 3px}.focus-bottomnav .nav-label{font-size:10px}.focus-bottomnav .nav-icon svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}@media(max-width:430px){.focus-menu{gap:10px}.focus-menu button{min-height:135px;padding:14px}.focus-menu button b{font-size:13px}.focus-menu button small{font-size:10px}.focus-welcome{padding:22px 18px}.focus-welcome h1{font-size:24px}}
+
+
+/* SAMOEDRA ONE V2.63 — Premium dimensional business UI */
+:root{
+  --ocean-deep:#063b78;--ocean-main:#087fc1;--ocean-bright:#20b9dc;
+  --surface:#ffffff;--surface-soft:#f4faff;--ink:#153650;
+  --shadow-soft:0 10px 26px rgba(8,57,103,.09),0 2px 6px rgba(8,57,103,.04);
+  --shadow-raised:0 15px 30px rgba(8,57,103,.13),0 4px 9px rgba(8,57,103,.06);
+  --shadow-pressed:inset 0 2px 5px rgba(6,48,89,.10),0 1px 2px rgba(6,48,89,.04);
+}
+html{background:#edf5fc;scroll-behavior:smooth}
+body{
+  background:
+    radial-gradient(ellipse at 8% 0%,rgba(32,185,220,.10),transparent 34%),
+    radial-gradient(ellipse at 96% 12%,rgba(8,127,193,.08),transparent 30%),
+    linear-gradient(180deg,#f5faff 0%,#edf5fc 100%);
+  color:var(--ink);
+}
+.topbar{
+  background:linear-gradient(118deg,#052f65 0%,#07599a 48%,#0799c8 100%);
+  box-shadow:0 9px 26px rgba(4,48,91,.22);
+  position:relative;z-index:2;
+}
+.brand{letter-spacing:.7px;text-shadow:0 2px 9px rgba(0,0,0,.15)}
+.brand small{color:#c6eaff}
+.wrap{isolation:isolate}
+.card,.panel,.s31-color-summary,.s31-compact-menu-card,.focus-menu button,
+.focus-welcome,.modalbox,.notice,.reminder-alert,.s31-color-kpi{
+  box-shadow:var(--shadow-soft);
+  border:1px solid rgba(255,255,255,.82);
+}
+.card,.panel,.s31-color-summary,.s31-compact-menu-card,.focus-menu button{
+  background:linear-gradient(145deg,rgba(255,255,255,.99),rgba(242,249,255,.97));
+  border-color:#d8e9f6;
+}
+.card,.s31-color-kpi,.s31-compact-menu-card,.focus-menu button{
+  transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease,filter .2s ease;
+}
+.card:hover,.s31-compact-menu-card:hover,.focus-menu button:hover{
+  transform:translateY(-3px);
+  box-shadow:var(--shadow-raised);
+  border-color:#b7d9f0;
+}
+.s31-color-kpi{
+  position:relative;overflow:hidden;
+  border:1px solid rgba(255,255,255,.45);
+  box-shadow:0 12px 22px rgba(8,57,103,.16),inset 0 1px 0 rgba(255,255,255,.42),inset 0 -3px 8px rgba(0,36,80,.10);
+}
+.s31-color-kpi:after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(135deg,rgba(255,255,255,.23),transparent 42%,rgba(0,35,75,.07));
+}
+.s31-color-kpi-icon,.focus-menu button>span,.focus-logo,.dash-orb{
+  box-shadow:0 7px 15px rgba(4,50,91,.15),inset 0 1px 1px rgba(255,255,255,.65),inset 0 -2px 4px rgba(0,35,75,.10);
+  border:1px solid rgba(255,255,255,.55);
+}
+.s31-compact-menu-icon,.focus-menu button>span{
+  background:linear-gradient(145deg,#ffffff,#dceeff);
+  color:#0866a7;
+  text-shadow:0 1px 0 #fff;
+}
+.focus-welcome,.dash-hero{
+  background:linear-gradient(125deg,#052f65 0%,#075b9d 54%,#0ba3cf 100%);
+  box-shadow:0 17px 34px rgba(5,65,116,.23),inset 0 1px 0 rgba(255,255,255,.23),inset 0 -4px 12px rgba(0,30,73,.13);
+  border:1px solid rgba(255,255,255,.22);
+  position:relative;overflow:hidden;
+}
+.focus-welcome:after,.dash-hero:after{
+  content:"";position:absolute;width:220px;height:220px;right:-90px;top:-125px;border-radius:50%;
+  border:1px solid rgba(255,255,255,.17);box-shadow:0 0 0 22px rgba(255,255,255,.045),0 0 0 46px rgba(255,255,255,.025);
+  pointer-events:none;
+}
+.btn,.topbar-print{
+  border:1px solid rgba(255,255,255,.28);
+  background:linear-gradient(145deg,#139bd0,#0767b0);
+  box-shadow:0 6px 13px rgba(5,75,130,.19),inset 0 1px 0 rgba(255,255,255,.30),inset 0 -2px 4px rgba(0,40,90,.14);
+  transition:transform .16s ease,box-shadow .16s ease,filter .16s ease;
+}
+.btn.gold{background:linear-gradient(145deg,#36cbe0,#087fc1)}
+.btn.light{background:linear-gradient(145deg,#fff,#e5f4ff);border:1px solid #cfe4f4;color:#075985;box-shadow:0 4px 10px rgba(8,57,103,.08),inset 0 1px #fff}
+.btn.danger{background:linear-gradient(145deg,#fff,#ffe8e8);border-color:#f2caca;box-shadow:0 4px 10px rgba(150,40,40,.08)}
+.btn.wa{background:linear-gradient(145deg,#20b989,#087c62)}
+.btn:hover,.topbar-print:hover{transform:translateY(-2px);filter:brightness(1.04);box-shadow:0 10px 19px rgba(5,75,130,.22),inset 0 1px 0 rgba(255,255,255,.3)}
+.btn:active,.navbtn:active,.focus-menu button:active{transform:translateY(1px);box-shadow:var(--shadow-pressed)}
+.field input,.field select,.field textarea,.search{
+  border:1px solid #d2e3f0;background:linear-gradient(180deg,#fff,#f8fbff);
+  box-shadow:inset 0 2px 4px rgba(8,57,103,.045),0 1px 0 rgba(255,255,255,.9);
+}
+.field input:focus,.field select:focus,.field textarea:focus{
+  border-color:#32a9d4;box-shadow:0 0 0 3px rgba(32,185,220,.16),inset 0 1px 3px rgba(8,57,103,.04);
+}
+.modalbox{background:linear-gradient(145deg,#fff,#f5faff);box-shadow:0 24px 65px rgba(0,26,58,.28)}
+.modal{backdrop-filter:blur(7px)}
+.bottomnav{
+  border-color:rgba(203,224,240,.9);
+  background:rgba(255,255,255,.94);
+  box-shadow:0 -8px 28px rgba(9,54,93,.10);
+  backdrop-filter:blur(18px) saturate(150%);
+}
+.navbtn{transition:transform .16s ease,background .16s ease,color .16s ease,box-shadow .16s ease}
+.navbtn.active{
+  background:linear-gradient(145deg,#e7f5ff,#d7edff);
+  box-shadow:inset 0 1px 0 #fff,0 4px 10px rgba(7,91,154,.09);
+  color:#075b9d;
+}
+.navbtn.active .nav-icon{filter:drop-shadow(0 2px 2px rgba(7,91,154,.2))}
+table{border-color:#deebf5}
+th{background:linear-gradient(180deg,#f5faff,#eaf4fc);color:#52738d}
+tr:hover td{background:#f7fbff}
+.badge{box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 2px 4px rgba(12,50,80,.05)}
+.toast{box-shadow:0 12px 30px rgba(0,25,55,.28);border:1px solid rgba(255,255,255,.15)}
+@media(min-width:900px){
+ .bottomnav{background:linear-gradient(180deg,#fff 0%,#edf6ff 100%);box-shadow:9px 0 28px rgba(8,57,103,.08)}
+ .bottomnav:before{text-shadow:0 2px 8px rgba(7,91,154,.12)}
+ .navbtn.active{box-shadow:inset 3px 0 #087fc1,0 5px 13px rgba(7,91,154,.08)}
+}
+@media(max-width:899px){
+ .bottomnav{border-top:1px solid rgba(205,226,241,.9)}
+ .navbtn.active{transform:translateY(-2px)}
+ .focus-menu button{box-shadow:0 9px 20px rgba(8,57,103,.10),inset 0 1px 0 #fff}
+}
+@media(prefers-reduced-motion:reduce){
+ .card,.s31-color-kpi,.s31-compact-menu-card,.focus-menu button,.btn,.navbtn{transition:none}
+}
