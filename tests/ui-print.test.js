@@ -76,7 +76,7 @@ assert.match(app, /<b>Promo & Hadiah<\/b>/);
 assert.match(app, /Satu database bersama untuk seluruh aktivitas SAMOEDRA ONE/);
 assert.match(app, /Penjualan & Promo Hadiah/);
 assert.match(app, /Pembelian, tagihan & penukaran/);
-assert.match(app, /Modul lainnya disimpan sementara/);
+assert.match(app, /Modul lainnya tetap tersimpan dan dapat diaktifkan kembali/);
 assert.match(css, /\.focus-menu/);
 
 console.log('Print and mobile UI tests: PASS');
