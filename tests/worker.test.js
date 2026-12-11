@@ -8,7 +8,11 @@ const kv = {
     const value = values.get(key);
     if (options?.type === 'json') return value ? JSON.parse(value) : null;
     return value ?? null;
-  }
+  },
+  async list({ prefix = '' } = {}) {
+    return { keys: [...values.keys()].filter(name => name.startsWith(prefix)).map(name => ({ name })) };
+  },
+  async delete(key) { values.delete(key); }
 };
 const env = {
   SYNC_SECRET: 'test-secret',
@@ -59,6 +63,16 @@ response = await worker.fetch(new Request('https://example.test/api/sync-invoice
 }), env, {});
 assert.equal(response.status, 400, 'tagihan dengan supplier yang tidak dikenal harus ditolak');
 
+response = await worker.fetch(new Request('https://example.test/api/sync-invoices', {
+  method: 'POST',
+  headers,
+  body: JSON.stringify({
+    suppliers: [{ id: 'sup-push', name: 'Supplier Push' }],
+    invoices: [{ id: 'inv-no-wa', supplierId: 'sup-push', invoiceNumber: 'INV-NO-WA', dueDate: '2026-12-31', total: 5000, paidAmount: 0 }]
+  })
+}), env, {});
+assert.equal(response.status, 200, 'sinkronisasi Android tidak boleh mewajibkan penerima WhatsApp');
+
 const today = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
 response = await worker.fetch(new Request('https://example.test/api/sync-invoices', {
   method: 'POST',
@@ -81,11 +95,42 @@ assert.equal(stored.invoices[0].notes, undefined, 'catatan faktur tidak boleh ik
 assert.equal(stored.invoices[0].returnedAmount, 2000);
 assert.equal(stored.invoices[0].creditApplied, 3000);
 
-const sent = [];
+
+const b64url = bytes => Buffer.from(bytes).toString('base64url');
+const vapidPair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+const vapidPub = await crypto.subtle.exportKey('jwk', vapidPair.publicKey);
+const vapidPriv = await crypto.subtle.exportKey('jwk', vapidPair.privateKey);
+env.VAPID_PUBLIC_KEY = b64url(Buffer.concat([Buffer.from([4]), Buffer.from(vapidPub.x, 'base64url'), Buffer.from(vapidPub.y, 'base64url')]));
+env.VAPID_PRIVATE_KEY = b64url(Buffer.from(vapidPriv.d, 'base64url'));
+env.VAPID_SUBJECT = 'mailto:admin@berkahsamoedraalam.com';
+env.APP_ORIGINS = 'https://app.example';
+
+const publicKeyResponse = await worker.fetch(new Request('https://example.test/api/push/public-key', {
+  headers: { Origin: 'https://app.example' }
+}), env, {});
+assert.equal(publicKeyResponse.status, 200, 'VAPID public key endpoint should allow the configured app origin');
+assert.equal(publicKeyResponse.headers.get('Access-Control-Allow-Origin'), 'https://app.example');
+
+const devicePair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+const devicePublic = new Uint8Array(await crypto.subtle.exportKey('raw', devicePair.publicKey));
+const authSecret = crypto.getRandomValues(new Uint8Array(16));
+const subscription = {
+  endpoint: 'https://push.example/send/test-device',
+  keys: { p256dh: b64url(devicePublic), auth: b64url(authSecret) }
+};
+const subscribeResponse = await worker.fetch(new Request('https://example.test/api/push/subscribe', {
+  method: 'POST',
+  headers: { Origin: 'https://app.example', 'Content-Type': 'application/json' },
+  body: JSON.stringify(subscription)
+}), env, {});
+assert.equal(subscribeResponse.status, 200, 'configured app origin should register a push device');
+assert.equal(subscribeResponse.headers.get('Access-Control-Allow-Origin'), 'https://app.example');
+
 const originalFetch = globalThis.fetch;
+let pushRequest = null;
 globalThis.fetch = async (url, options) => {
-  sent.push({ url, body: JSON.parse(options.body) });
-  return new Response(JSON.stringify({ messages: [{ id: 'wamid.test' }] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  pushRequest = { url, options };
+  return new Response(null, { status: 201 });
 };
 try {
   let scheduledPromise;
@@ -94,11 +139,12 @@ try {
 } finally {
   globalThis.fetch = originalFetch;
 }
-assert.equal(sent.length, 2, 'pemilik dan satu penerima unik harus menerima pengingat');
-const params = sent[0].body.template.components[0].parameters.map(x => x.text);
-assert.equal(params[3], 'Rp8.000', 'total harus dikurangi retur');
-assert.equal(params[4], 'Rp4.000', 'nilai penyelesaian mencakup pembayaran tunai dan kredit supplier');
-assert.equal(params[5], 'Rp4.000', 'sisa tagihan harus dikurangi pembayaran, retur, dan kredit supplier');
+assert.ok(pushRequest, 'scheduled handler should send an encrypted Web Push request');
+assert.equal(pushRequest.url, subscription.endpoint);
+assert.equal(pushRequest.options.headers['Content-Encoding'], 'aes128gcm');
+assert.match(pushRequest.options.headers.Authorization, /^vapid t=/);
+assert.ok(pushRequest.options.body instanceof Uint8Array, 'push payload must be encrypted binary data');
+assert.ok([...values.keys()].some(key => key.startsWith('PUSH_SENT:')), 'successful push must be deduplicated');
 
 const malformedJsonResponse = await worker.fetch(new Request('https://example.test/api/sync-invoices', {
   method: 'POST',
