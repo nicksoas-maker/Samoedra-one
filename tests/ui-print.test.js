@@ -17,8 +17,6 @@ assert.match(app, /\['reminders'.*'Pengingat WA'\]/);
 assert.match(app, /page === 'reminders'/);
 assert.match(app, /data-send-multi-reminder=/);
 assert.match(app, /data-action="sync-worker"/);
-assert.match(app, /data-action="sync-worker"/);
-assert.match(app, /id="workerUrl"/);
 assert.match(app, /id="workerUrl"/);
 assert.match(app, /s31-compact-alert/);
 assert.match(css, /s31-hero/);
