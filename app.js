@@ -151,11 +151,12 @@ function status(i) {
 }
 
 async function data() {
-  const [suppliers, invoices, payments, cashflows, profile, reminderCfg, recipients, sales, customers, products, purchases, salesReturns, purchaseReturns, supplierCreditApplications, supplierCreditSettlements, productReportRows] = await Promise.all([
+  const [suppliers, invoices, payments, cashflows, profile, reminderCfg, recipients, sales, customers, products, purchases, salesReturns, purchaseReturns, supplierCreditApplications, supplierCreditSettlements, productReportRows, promoEntries, promoRedemptions] = await Promise.all([
     S.listSuppliers(), S.listInvoices(), S.listPayments(), S.listCashflows(), S.profile(),
-    S.getReminderConfig(), S.listRecipients(), S.listSales(), S.listCustomers(), S.listProducts(), S.listPurchases(), S.listSalesReturns(), S.listPurchaseReturns(), S.listSupplierCreditApplications(), S.listSupplierCreditSettlements(), listProductReportRows()
+    S.getReminderConfig(), S.listRecipients(), S.listSales(), S.listCustomers(), S.listProducts(), S.listPurchases(), S.listSalesReturns(), S.listPurchaseReturns(), S.listSupplierCreditApplications(), S.listSupplierCreditSettlements(), listProductReportRows(),
+    S.listPromoEntries(), S.listPromoRedemptions()
   ]);
-  return { suppliers, invoices, payments, cashflows, profile, reminderCfg, recipients, sales, customers, products, purchases, salesReturns, purchaseReturns, supplierCreditApplications, supplierCreditSettlements, productReportRows };
+  return { suppliers, invoices, payments, cashflows, profile, reminderCfg, recipients, sales, customers, products, purchases, salesReturns, purchaseReturns, supplierCreditApplications, supplierCreditSettlements, productReportRows, promoEntries, promoRedemptions };
 }
 
 function table(headers, rows, empty = 'Belum ada data.') {
@@ -1098,28 +1099,91 @@ document.addEventListener('click', async (e) => {
 async function buildAiBusinessContext() {
   const d = await data();
   const total = (rows, pick) => rows.reduce((n, row) => n + Number(pick(row) || 0), 0);
+  const balance = x => Math.max(0, Number(x.total || 0) - Number(x.returnedAmount || 0) - Number(x.paidAmount || 0) - Number(x.creditApplied || 0));
   const salesNet = total(d.sales, x => Math.max(0, Number(x.total || 0) - Number(x.returnedAmount || 0)));
   const salesPaid = total(d.sales, x => Number(x.paidAmount || 0));
   const receivables = total(d.sales, x => Math.max(0, Number(x.total || 0) - Number(x.returnedAmount || 0) - Number(x.paidAmount || 0)));
-  const payables = total(d.invoices, x => Math.max(0, Number(x.total || 0) - Number(x.returnedAmount || 0) - Number(x.paidAmount || 0) - Number(x.creditApplied || 0)));
+  const payables = total(d.invoices, balance);
   const invoiceNet = total(d.invoices, x => Math.max(0, Number(x.total || 0) - Number(x.returnedAmount || 0)));
   const invoicePaid = total(d.invoices, x => Number(x.paidAmount || 0) + Number(x.creditApplied || 0));
-  const overdue = d.invoices.filter(x => daysUntilDue(x.dueDate) < 0 && Math.max(0, Number(x.total || 0) - Number(x.returnedAmount || 0) - Number(x.paidAmount || 0) - Number(x.creditApplied || 0)) > 0).length;
+  const overdueRows = d.invoices.filter(x => daysUntilDue(x.dueDate) < 0 && balance(x) > 0);
+  const dueRows = d.invoices.filter(x => daysUntilDue(x.dueDate) <= 7 && balance(x) > 0)
+    .sort((a,b) => daysUntilDue(a.dueDate)-daysUntilDue(b.dueDate));
   const todaySales = total(d.sales.filter(x => x.date === today()), x => Math.max(0, Number(x.total || 0) - Number(x.returnedAmount || 0)));
   const income = total(d.cashflows.filter(x => x.type === 'income'), x => x.amount);
   const expense = total(d.cashflows.filter(x => x.type === 'expense'), x => x.amount);
   const stockValueUnits = total(d.products, x => Number(x.stock || 0));
   const noStock = d.products.filter(x => Number(x.stock || 0) <= 0).slice(0, 10).map(x => String(x.name || 'Produk').slice(0, 80));
-  return JSON.stringify({
+  const supplierById = new Map(d.suppliers.map(x => [x.id, x.name]));
+  const promoRows = d.promoEntries.slice().sort((a,b) => String(b.collectionDate||'').localeCompare(String(a.collectionDate||'')));
+  const promoCash = total(d.promoEntries, x => x.cashAmount);
+  const promoPending = d.promoEntries.filter(x => S.promoCustomerStatus(x) === 'Belum Tukar');
+  const promoRedeemed = d.promoEntries.filter(x => S.promoCustomerStatus(x) === 'Sudah Tukar');
+  const promoItems = new Map();
+  for (const entry of d.promoEntries) for (const item of (entry.items || [])) {
+    const key = String(item.name || 'Hadiah') + ' (' + String(item.unit || 'pcs') + ')';
+    promoItems.set(key, (promoItems.get(key) || 0) + Math.max(0, Number(item.quantity || 0)));
+  }
+  const reminderCfg = d.reminderCfg || {};
+  const context = {
     tanggal: today(),
     usaha: String(d.profile || 'Perusahaan').slice(0, 100),
+    fiturAplikasi: {
+      ai: 'Asisten analisis usaha dan data aplikasi',
+      pengingatWhatsApp: 'Pengingat otomatis tagihan supplier berdasarkan tanggal jatuh tempo; status konfigurasi dan data tagihan tersedia di bawah',
+      promoHadiah: 'Pencatatan hadiah uang/barang dari toko, status penukaran ke pelanggan, dan riwayat penukaran ke supplier',
+      produk: 'Master produk, merek, stok dan harga',
+      pelangganSupplier: 'Master pelanggan dan supplier yang digunakan bersama oleh modul terkait'
+    },
     penjualan: { jumlahTransaksi: d.sales.length, omzetBersihSemuaData: salesNet, sudahDibayar: salesPaid, piutangTersisa: receivables, omzetHariIni: todaySales },
-    tagihanSupplier: { jumlahTagihan: d.invoices.length, totalBersih: invoiceNet, sudahDiselesaikan: invoicePaid, utangTersisa: payables, tagihanTerlambat: overdue },
+    tagihanSupplier: {
+      jumlahTagihan: d.invoices.length, totalBersih: invoiceNet, sudahDiselesaikan: invoicePaid, utangTersisa: payables,
+      tagihanTerlambat: overdueRows.length,
+      perluPerhatian: dueRows.slice(0, 20).map(x => ({
+        supplier: supplierById.get(x.supplierId) || 'Supplier tidak ditemukan',
+        nomorTagihan: String(x.invoiceNumber || '-').slice(0, 60),
+        jatuhTempo: x.dueDate,
+        sisaTagihan: balance(x),
+        statusWaktu: daysUntilDue(x.dueDate) < 0 ? 'Terlambat' : daysUntilDue(x.dueDate) === 0 ? 'Jatuh tempo hari ini' : 'Dalam ' + daysUntilDue(x.dueDate) + ' hari'
+      }))
+    },
+    pengingatWhatsApp: {
+      aktif: reminderCfg.reminderEnabled !== false,
+      workerSudahDiatur: Boolean(String(reminderCfg.workerUrl || '').trim()),
+      jumlahPenerimaTerdaftar: d.recipients.length,
+      catatan: 'Nomor telepon, URL Worker, dan secret tidak dikirim ke AI.'
+    },
+    promoHadiah: {
+      jumlahCatatanHadiah: d.promoEntries.length,
+      totalNominalUangTercatat: promoCash,
+      belumTukarKePelanggan: promoPending.length,
+      sudahTukarKePelanggan: promoRedeemed.length,
+      totalRiwayatPenukaranKeSupplier: d.promoRedemptions.length,
+      akumulasiBarangPerProduk: [...promoItems].map(([produk,jumlah]) => ({ produk, jumlah })).slice(0, 30),
+      catatanTerbaru: promoRows.slice(0, 30).map(x => ({
+        toko: String(x.shop || '-').slice(0, 80),
+        supplier: String(x.distributor || supplierById.get(x.distributorId) || '-').slice(0, 80),
+        produk: String(x.product || x.brand || '-').slice(0, 80),
+        tanggalDiterima: x.collectionDate || '-',
+        uang: Number(x.cashAmount || 0),
+        barang: (x.items || []).slice(0, 8).map(i => ({ nama: String(i.name || '-').slice(0, 60), jumlah: Number(i.quantity || 0), satuan: String(i.unit || 'pcs') })),
+        statusTukarKePelanggan: S.promoCustomerStatus(x),
+        statusPenukaranKeSupplier: S.promoEntryStatus(x),
+        uangSudahDiserahkanKeSupplier: Number(x.redeemedCash || 0)
+      }))
+    },
     arusKasTercatat: { totalPemasukan: income, totalPengeluaran: expense, selisih: income - expense },
     persediaan: { jumlahProduk: d.products.length, totalKuantitasStok: stockValueUnits, produkStokKosong: noStock },
     master: { jumlahSupplier: d.suppliers.length, jumlahPelanggan: d.customers.length },
-    catatan: 'Ringkasan dihitung dari data lokal pada perangkat ini. Nomor telepon, alamat, nama pelanggan, catatan transaksi, dan token tidak dikirim.'
-  });
+    catatan: 'Ringkasan dihitung dari data lokal pada perangkat ini saat pertanyaan dikirim. Tidak mengirim nomor telepon, alamat, token, secret, atau URL Worker. Catatan promo dibatasi 30 entri terbaru dan tagihan 20 entri terdekat.'
+  };
+  let serialized = JSON.stringify(context);
+  if (serialized.length > 11500) {
+    context.promoHadiah.catatanTerbaru = context.promoHadiah.catatanTerbaru.slice(0, 10);
+    context.tagihanSupplier.perluPerhatian = context.tagihanSupplier.perluPerhatian.slice(0, 10);
+    serialized = JSON.stringify(context);
+  }
+  return serialized.slice(0, 12000);
 }
 
 let sheetJsLoader = null;
