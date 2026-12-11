@@ -20,7 +20,10 @@ npx wrangler secret put VAPID_SUBJECT
 
 Use the exact generated values. Never commit the private key. The generator refuses to run without a contact subject so no business email address is guessed. Keep the existing `SYNC_SECRET` unchanged; VAPID keys are separate.
 
+You can set these without a terminal: open Cloudflare Dashboard → Workers & Pages → `samoedra-one` → Settings → Variables and Secrets. Add each of the three values as an encrypted Secret, save, and deploy the Worker. Do not replace or delete the existing `SYNC_SECRET`. If you use the dashboard, make sure the new Worker deployment uses the same production KV binding and Cron trigger described below.
+
 Set the Worker variable `APP_ORIGINS` to the exact HTTPS origin where the SAMOEDRA ONE app is opened only when the app origin differs from the Worker URL (example: `https://app.example.com`, without a trailing slash). The Worker already accepts its own origin. The browser must be allowed by this origin list for device registration and invoice sync.
+For the current same-origin SAMOEDRA ONE Worker app, leave `APP_ORIGINS` unset. Add it only if the app is hosted on a separate domain; enter the app's exact origin, not the Worker URL.
 
 The existing `REMINDER_KV` binding stores device subscriptions and per-day delivery deduplication. The existing Cron runs at 08:00 WIB daily. Ensure the Worker has the existing `REMINDER_KV` binding and Cron trigger.
 
