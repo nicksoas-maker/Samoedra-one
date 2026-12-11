@@ -206,7 +206,7 @@ async function render() {
   } else if (page === 'ai') {
     const bubbles = aiMessages.map(m => '<div class="ai-message '+(m.role==='user'?'user':'assistant')+'"><b>'+(m.role==='user'?'Anda':'SAMOEDRA AI')+'</b><div>'+esc(m.content).replace(/\n/g,'<br>')+'</div></div>').join('');
     content = '<div class="welcome"><div><h1>✦ Asisten AI SAMOEDRA ONE</h1><div class="muted">Asisten usaha berbahasa Indonesia</div></div></div>'+
-      '<div class="card ai-panel"><div class="ai-intro"><b>Apa yang ingin Anda analisis hari ini?</b><p class="muted">Tanyakan strategi usaha, cara membaca laporan, stok, arus kas, tagihan supplier, atau operasional. AI menerima ringkasan angka usaha dari data lokal perangkat saat pertanyaan dikirim; nomor telepon dan catatan pribadi tidak ikut dikirim.</p><p><a class="btn light" href="/api/ai" target="_blank" rel="noopener">Login AI dengan kata sandi</a></p><small class="muted">Masuk sekali di tab baru sebelum mengirim pertanyaan.</small></div>'+
+      '<div class="card ai-panel"><div class="ai-intro"><b>Apa yang ingin Anda analisis hari ini?</b><p class="muted">Tanyakan strategi usaha, cara membaca laporan, stok, arus kas, tagihan supplier, atau operasional. AI menerima ringkasan angka usaha dari data lokal perangkat saat pertanyaan dikirim; nomor telepon dan catatan pribadi tidak ikut dikirim.</p><p class="muted">AI juga dapat mencatat dan menukar Promo &amp; Hadiah dengan konfirmasi. Contoh perintah: <code>catat hadiah; toko=Toko Sri; produk=Aquviva; supplier=Mayora; uang=35000; barang=Botol|2|karton</code>. Ubah status: <code>status hadiah; toko=Toko Sri; tanggal=2026-12-11; status=Sudah Tukar</code>. Catat penukaran supplier: <code>tukar hadiah ke supplier; toko=Toko Sri; tanggal=2026-12-11; supplier=Mayora; uang=35000; barang=Botol|2|karton</code>.</p><p><a class="btn light" href="/api/ai" target="_blank" rel="noopener">Login AI dengan kata sandi</a></p><small class="muted">Masuk sekali di tab baru sebelum mengirim pertanyaan.</small></div>'+
       '<div id="aiMessages" class="ai-messages" aria-live="polite">'+(bubbles || '<div class="empty">Belum ada percakapan. Mulai dengan menulis pertanyaan di bawah.</div>')+'</div>'+
       '<form id="aiChatForm" class="ai-chat-form"><label for="aiFile" class="muted">Lampirkan Excel (.xlsx), CSV, atau TXT (maksimal 1 MB; Excel dibaca dari sheet pertama)</label><input id="aiFile" type="file" accept=".xlsx,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain" '+(aiBusy?'disabled':'')+'><textarea id="aiPrompt" rows="3" maxlength="4000" placeholder="Contoh: Bagaimana cara menghitung target penjualan harian agar biaya operasional tertutup?" required '+(aiBusy?'disabled':'')+'></textarea><div class="actions"><button class="btn gold" type="submit" '+(aiBusy?'disabled':'')+'>'+(aiBusy?'Memproses…':'Kirim pertanyaan')+'</button><button class="btn light" type="button" data-action="clear-ai" '+(aiBusy?'disabled':'')+'>Percakapan baru</button></div></form>'+
       '<div class="notice">Akses AI dilindungi kata sandi khusus dan sesi aman. Penggunaan model AI dapat dikenakan biaya sesuai pemakaian Cloudflare.</div></div>';
@@ -1221,6 +1221,70 @@ async function readAiAttachment(file) {
 }
 
 async function handleAiDataCommand(question) {
+  const parseAiFields = (raw) => Object.fromEntries(String(raw || '').split(';').map(part => {
+    const at = part.indexOf('=');
+    return at < 0 ? ['', ''] : [part.slice(0, at).trim().toLowerCase(), part.slice(at + 1).trim()];
+  }).filter(([key]) => key));
+  const promoItemsFromText = (raw) => String(raw || '').split(',').map(part => {
+    const bits = part.split('|').map(x => x.trim());
+    if (bits.length !== 3) throw Error('Format barang harus Nama|jumlah|satuan. Contoh: Teh Pucuk|2|karton');
+    const quantity = Number(bits[1]);
+    if (!bits[0] || !Number.isSafeInteger(quantity) || quantity <= 0 || !bits[2]) throw Error('Nama, jumlah, dan satuan barang harus valid.');
+    return { name: bits[0], quantity, unit: bits[2] };
+  });
+  let promoMatch = question.match(/^\s*catat\s+hadiah\s*;([\s\S]+)$/i);
+  if (promoMatch) {
+    const fields = parseAiFields(promoMatch[1]);
+    const shop = fields.toko || '', product = fields.produk || '', supplierName = fields.supplier || '';
+    const cashAmount = fields.uang === undefined || fields.uang === '' ? 0 : Number(fields.uang);
+    const items = fields.barang ? promoItemsFromText(fields.barang) : [];
+    const suppliers = await S.listSuppliers();
+    const supplier = supplierName ? suppliers.find(x => x.name.toLocaleLowerCase('id-ID') === supplierName.toLocaleLowerCase('id-ID')) : null;
+    if (supplierName && !supplier) return 'Supplier '+supplierName+' belum terdaftar. Tambahkan melalui AI atau menu Supplier terlebih dahulu.';
+    if (!shop || !product) return 'Format belum lengkap. Isi toko dan produk. Contoh: catat hadiah; toko=Toko Sri; produk=Aquviva; supplier=Mayora; uang=35000; barang=Botol|2|karton';
+    if (!Number.isSafeInteger(cashAmount) || cashAmount < 0) return 'Nominal uang harus berupa angka rupiah tanpa titik.';
+    const summary = 'Toko: '+shop+'\nProduk: '+product+'\nSupplier: '+(supplier || 'belum ditentukan')+'\nUang: '+fmt(cashAmount)+'\nBarang: '+(items.map(x=>x.name+' '+x.quantity+' '+x.unit).join(', ') || '-');
+    if (!confirm('Konfirmasi catat hadiah Promo & Hadiah?\n\n'+summary)) return 'Pencatatan hadiah dibatalkan.';
+    const row = await S.addPromoEntry({ shop, product, distributor: supplier?.name || '', distributorId: supplier?.id || '', cashAmount, items });
+    return 'Catatan hadiah berhasil disimpan untuk '+row.shop+' — '+row.product+'. Status pelanggan: Belum Tukar.';
+  }
+
+  promoMatch = question.match(/^\s*status\s+hadiah\s*;([\s\S]+)$/i);
+  if (promoMatch) {
+    const fields = parseAiFields(promoMatch[1]);
+    const shop = fields.toko || '', date = fields.tanggal || '';
+    const status = /^(sudah\s*tukar|sudah)$/i.test(fields.status || '') ? 'Sudah Tukar' : /^(belum\s*tukar|belum)$/i.test(fields.status || '') ? 'Belum Tukar' : '';
+    if (!shop || !status) return 'Format: status hadiah; toko=Nama Toko; tanggal=YYYY-MM-DD; status=Sudah Tukar atau Belum Tukar.';
+    let rows = (await S.listPromoEntries()).filter(x => String(x.shop || '').trim().toLocaleLowerCase('id-ID') === shop.toLocaleLowerCase('id-ID'));
+    if (date) rows = rows.filter(x => x.collectionDate === date);
+    if (!rows.length) return 'Catatan hadiah untuk '+shop+(date?' tanggal '+date:'')+' tidak ditemukan.';
+    if (rows.length > 1) return 'Ada '+rows.length+' catatan untuk '+shop+'. Tambahkan tanggal penerimaan, misalnya tanggal=2026-12-11, agar catatan yang tepat dipilih.';
+    const row = rows[0];
+    if (!confirm('Ubah status hadiah toko '+row.shop+' tanggal '+row.collectionDate+' menjadi '+status+'?')) return 'Perubahan status dibatalkan.';
+    await S.setPromoCustomerStatus(row.id, status);
+    return 'Status hadiah '+row.shop+' berhasil diubah menjadi '+status+'.';
+  }
+
+  promoMatch = question.match(/^\s*tukar\s+hadiah\s+ke\s+supplier\s*;([\s\S]+)$/i);
+  if (promoMatch) {
+    const fields = parseAiFields(promoMatch[1]);
+    const shop = fields.toko || '', date = fields.tanggal || '', supplier = fields.supplier || '';
+    const cashHanded = fields.uang === undefined || fields.uang === '' ? 0 : Number(fields.uang);
+    const items = fields.barang ? promoItemsFromText(fields.barang) : [];
+    const supplierRow = (await S.listSuppliers()).find(x => x.name.toLocaleLowerCase('id-ID') === supplier.toLocaleLowerCase('id-ID'));
+    if (!shop || !supplier) return 'Format: tukar hadiah ke supplier; toko=Nama Toko; tanggal=YYYY-MM-DD; supplier=Nama Supplier; uang=35000; barang=Nama Barang|2|karton.';
+    if (!supplierRow) return 'Supplier '+supplier+' belum terdaftar. Pilih supplier yang sudah ada di database.';
+    if (!Number.isSafeInteger(cashHanded) || cashHanded < 0) return 'Nominal uang harus berupa angka rupiah tanpa titik.';
+    let rows = (await S.listPromoEntries()).filter(x => String(x.shop || '').trim().toLocaleLowerCase('id-ID') === shop.toLocaleLowerCase('id-ID'));
+    if (date) rows = rows.filter(x => x.collectionDate === date);
+    if (!rows.length) return 'Catatan hadiah untuk '+shop+(date?' tanggal '+date:'')+' tidak ditemukan.';
+    if (rows.length > 1) return 'Ada '+rows.length+' catatan untuk '+shop+'. Tambahkan tanggal penerimaan agar catatan yang tepat dipilih.';
+    const row = rows[0];
+    const summary = 'Toko: '+row.shop+' ('+row.collectionDate+')\nSupplier: '+supplier+'\nUang diserahkan: '+fmt(cashHanded)+'\nBarang: '+(items.map(x=>x.name+' '+x.quantity+' '+x.unit).join(', ') || '-');
+    if (!confirm('Konfirmasi penukaran hadiah ke supplier?\n\n'+summary)) return 'Penukaran hadiah dibatalkan.';
+    const redemption = await S.redeemPromoEntry(row.id, { distributor: supplierRow.name, cashHanded, items });
+    return 'Penukaran hadiah berhasil dicatat untuk '+redemption.shop+' ke supplier '+redemption.distributor+'.';
+  }
   let m = question.match(/^\s*(?:tolong\s+)?(?:tambahkan|tambah|buat)\s+supplier\s+(.{2,120})\s*$/i);
   if (m) {
     const name=m[1].trim();
