@@ -15,7 +15,6 @@ export default {
     }
 
     if (url.pathname === '/api/ai/login' && request.method === 'POST') {
-      if (request.headers.get('Origin') !== url.origin) return Response.json({ error: 'Asal permintaan tidak diizinkan.' }, { status: 403, headers: noStoreHeaders() });
       if (!env.AI_LOGIN_PASSWORD || !env.AI_SESSION_SECRET) return Response.json({ error: 'Login AI belum dikonfigurasi. Secret AI_LOGIN_PASSWORD dan AI_SESSION_SECRET harus dipasang di Cloudflare Worker.' }, { status: 503, headers: noStoreHeaders() });
       let input;
       try { input = await request.json(); } catch (_) { return Response.json({ error: 'Format login tidak valid.' }, { status: 400, headers: noStoreHeaders() }); }
@@ -91,7 +90,7 @@ export default {
 
     if (url.pathname === '/api/push/public-key' && request.method === 'GET') {
       if (!env.VAPID_PUBLIC_KEY) return Response.json({ error: 'VAPID_PUBLIC_KEY belum dipasang di Cloudflare.' }, { status: 503, headers: noStoreHeaders() });
-      return Response.json({ ok: true, publicKey: env.VAPID_PUBLIC_KEY }, { headers: noStoreHeaders() });
+      return Response.json({ ok: true, publicKey: env.VAPID_PUBLIC_KEY }, { headers: { ...corsHeaders, ...noStoreHeaders() } });
     }
 
     if (url.pathname === '/api/push/subscribe' && request.method === 'POST') {
@@ -106,7 +105,7 @@ export default {
       }
       const id = await sha256Base64Url(sub.endpoint);
       await env.REMINDER_KV.put('PUSH_SUB:' + id, JSON.stringify({ endpoint: sub.endpoint, keys: sub.keys, createdAt: new Date().toISOString() }));
-      return Response.json({ ok: true }, { headers: noStoreHeaders() });
+      return Response.json({ ok: true }, { headers: { ...corsHeaders, ...noStoreHeaders() } });
     }
 
     if (url.pathname === '/api/sync-invoices' && request.method === 'POST') {
