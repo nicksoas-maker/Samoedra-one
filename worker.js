@@ -98,13 +98,32 @@ export default {
       if (!env.REMINDER_KV) return Response.json({ error: 'Penyimpanan pengingat belum tersedia.' }, { status: 503, headers: { ...corsHeaders, ...noStoreHeaders() } });
       let sub;
       try { sub = await request.json(); } catch (_) { return Response.json({ error: 'Data perangkat tidak valid.' }, { status: 400, headers: { ...corsHeaders, ...noStoreHeaders() } }); }
-      if (!sub || typeof sub.endpoint !== 'string' || !sub.endpoint.startsWith('https://') ||
+      let endpointUrl;
+      try { endpointUrl = new URL(String(sub?.endpoint || '')); } catch (_) {}
+      const pushHost = endpointUrl?.hostname?.toLowerCase() || '';
+      const trustedPushHost = pushHost === 'fcm.googleapis.com' ||
+        pushHost === 'updates.push.services.mozilla.com' ||
+        pushHost === 'web.push.apple.com' ||
+        pushHost.endsWith('.notify.windows.com');
+      if (!sub || !endpointUrl || endpointUrl.protocol !== 'https:' || endpointUrl.port ||
+          endpointUrl.username || endpointUrl.password || !trustedPushHost ||
           typeof sub.keys?.p256dh !== 'string' || typeof sub.keys?.auth !== 'string' ||
           sub.endpoint.length > 2048 || sub.keys.p256dh.length > 256 || sub.keys.auth.length > 128) {
-        return Response.json({ error: 'Data langganan perangkat tidak lengkap.' }, { status: 400, headers: { ...corsHeaders, ...noStoreHeaders() } });
+        return Response.json({ error: 'Endpoint atau kunci langganan push tidak valid.' }, { status: 400, headers: { ...corsHeaders, ...noStoreHeaders() } });
       }
       const id = await sha256Base64Url(sub.endpoint);
-      await env.REMINDER_KV.put('PUSH_SUB:' + id, JSON.stringify({ endpoint: sub.endpoint, keys: sub.keys, createdAt: new Date().toISOString() }));
+      const subscriptionKey = 'PUSH_SUB:' + id;
+      const existing = await env.REMINDER_KV.get(subscriptionKey);
+      if (!existing) {
+        const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+        const rateKey = 'PUSH_REG_RATE:' + await sha256Base64Url(ip + ':' + todayWibIso());
+        const registrations = Number(await env.REMINDER_KV.get(rateKey) || 0);
+        if (registrations >= 20) {
+          return Response.json({ error: 'Batas pendaftaran perangkat hari ini tercapai. Coba lagi besok.' }, { status: 429, headers: { ...corsHeaders, ...noStoreHeaders() } });
+        }
+        await env.REMINDER_KV.put(rateKey, String(registrations + 1), { expirationTtl: 60 * 60 * 24 });
+      }
+      await env.REMINDER_KV.put(subscriptionKey, JSON.stringify({ endpoint: sub.endpoint, keys: sub.keys, createdAt: existing ? undefined : new Date().toISOString() }));
       return Response.json({ ok: true }, { headers: { ...corsHeaders, ...noStoreHeaders() } });
     }
 
