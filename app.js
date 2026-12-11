@@ -422,7 +422,7 @@ async function render() {
       const [label, tone] = reminderMeta(invoice.daysLeft, false);
       return `<tr><td><b>${esc(supplier?.name || '-')}</b><div class="muted">No: ${esc(invoice.invoiceNumber || '-')}</div></td><td>${esc(formatIndoDate(invoice.dueDate))}</td><td><span class="badge ${tone}">${esc(label)}</span></td><td class="amount">${fmt(remaining)}</td><td><div class="actions"><button class="btn small" data-pay="${invoice.id}">Bayar</button><button class="btn wa small" data-preview-reminder="${invoice.id}">Pesan WhatsApp</button></div></td></tr>`;
     });
-    content = `<div class="welcome"><div><h1>Pengingat tagihan</h1><div class="muted">Tagihan supplier yang terlambat atau jatuh tempo dalam 7 hari</div></div><div class="actions"><button class="btn gold" data-action="new-invoice">+ Tambah Tagihan</button><button class="btn light" data-page="invoices">Semua tagihan</button></div></div><div class="grid">${stat('Perlu diperhatikan', due.length + ' tagihan', 'Jatuh tempo ≤ 7 hari atau terlambat')}${stat('Total sisa tagihan', fmt(totalDue), 'Belum termasuk tagihan di luar periode pengingat')}</div><div class="section">${table(['Supplier / Tagihan','Jatuh tempo','Status','Sisa tagihan','Tindakan'], rows, 'Tidak ada tagihan yang perlu diingat saat ini.')}</div>`;
+    content = `<div class="welcome"><div><h1>Pengingat tagihan</h1><div class="muted">Pengingat internal untuk pemilik dan karyawan. Bukan pesan untuk supplier.</div></div><div class="actions"><button class="btn gold" data-action="new-invoice">+ Tambah Tagihan</button><button class="btn light" data-page="invoices">Semua tagihan</button></div></div><div class="grid">${stat('Perlu diperhatikan', due.length + ' tagihan', 'Jatuh tempo ≤ 7 hari atau terlambat')}${stat('Total sisa tagihan', fmt(totalDue), 'Belum termasuk tagihan di luar periode pengingat')}</div><div class="section">${table(['Supplier / Tagihan','Jatuh tempo','Status','Sisa tagihan','Tindakan'], rows, 'Tidak ada tagihan yang perlu diingat saat ini.')}</div>`;
   } else if (page === 'invoices') {
     const rows = d.invoices
       .filter((i) => {
@@ -495,10 +495,10 @@ async function render() {
       </div>
       <div class="section card">
         <h3>Pengiriman Pengingat WhatsApp</h3>
-        <p class="muted">Mode utama: gunakan WhatsApp biasa. Daftarkan beberapa nomor, lalu dari daftar tagihan tekan “Kirim ke penerima”. WhatsApp akan terbuka satu per satu dan Anda menekan Kirim sendiri. Tidak perlu Facebook Developer atau WhatsApp Cloud API. Integrasi server otomatis hanya pilihan tambahan dan memerlukan WhatsApp Cloud API resmi.</p>
+        <p class="muted">Pengingat ini untuk internal usaha: pemilik dan karyawan yang didaftarkan di bawah. Pesan tidak dikirim ke supplier atau pelanggan. Jika server otomatis aktif, semua nomor terdaftar menerima pengingat H-3, saat jatuh tempo, dan setiap hari ketika terlambat. Pengingat berhenti setelah tagihan lunas. Pastikan nomor pemilik dan nomor karyawan benar.</p>
         <div class="section">
-          <b>Daftar penerima WhatsApp</b>
-          <div class="muted">Nomor pemilik lama tetap digunakan sebagai penerima utama bila daftar ini masih kosong.</div>
+          <b>Penerima internal (pemilik & karyawan)</b>
+          <div class="muted">Tambahkan satu nomor untuk setiap orang yang harus diingatkan. Nomor pemilik utama juga akan menerima pesan.</div>
           ${d.recipients.length ? d.recipients.map(r => `<div class="actions" style="justify-content:space-between;margin-top:8px"><span><b>${esc(r.name)}</b><br><span class="muted">${esc(r.phone)}</span></span><button class="btn light small" data-remove-recipient="${esc(r.id)}">Hapus</button></div>`).join('') : '<div class="empty">Belum ada penerima tambahan.</div>'}
           <div class="formgrid" style="margin-top:12px">
             <div class="field"><label>Nama penerima</label><input id="recipientName" placeholder="Contoh: Admin Keuangan"></div>
@@ -507,10 +507,10 @@ async function render() {
           <div class="actions"><button class="btn light" data-action="add-recipient">Tambah penerima</button></div>
         </div>
         <div class="formgrid">
-          <div class="field"><label>Nomor WhatsApp Pemilik (utama / kompatibilitas lama)</label><input id="ownerWaPhone" type="tel" placeholder="081234567890 atau 6281234567890" value="${esc(cfg.ownerWaPhone)}"></div>
-          <div class="field"><label>Pengingat server (opsional)</label><select id="reminderEnabled"><option value="true" ${cfg.reminderEnabled ? 'selected' : ''}>Aktif</option><option value="false" ${!cfg.reminderEnabled ? 'selected' : ''}>Nonaktif</option></select></div>
+          <div class="field"><label>Nomor WhatsApp saya (pemilik)</label><input id="ownerWaPhone" type="tel" placeholder="081234567890 atau 6281234567890" value="${esc(cfg.ownerWaPhone)}"></div>
+          <div class="field"><label>Pengiriman otomatis WhatsApp</label><select id="reminderEnabled"><option value="true" ${cfg.reminderEnabled ? 'selected' : ''}>Aktif</option><option value="false" ${!cfg.reminderEnabled ? 'selected' : ''}>Nonaktif</option></select></div>
           <div class="field"><label>URL Cloudflare Worker (opsional)</label><input id="workerUrl" type="url" placeholder="https://samoedra-one.nicksoas.workers.dev" value="${esc(cfg.workerUrl)}"></div>
-          <div class="field"><label>Sync Secret Token (wajib untuk sinkronisasi server)</label><input id="syncSecret" type="password" autocomplete="new-password" placeholder="Wajib sama dengan SYNC_SECRET di Cloudflare" value="${esc(cfg.syncSecret)}"></div>
+          <div class="field"><label>Kunci sinkronisasi server</label><input id="syncSecret" type="password" autocomplete="new-password" placeholder="Wajib sama dengan SYNC_SECRET di Cloudflare" value="${esc(cfg.syncSecret)}"></div>
         </div>
         <div class="actions" style="margin-top:14px">
           <button class="btn gold" data-action="save-reminder-config">Simpan pengaturan pengingat</button>
@@ -877,8 +877,20 @@ async function action(a, trigger) {
       workerUrl: $('#workerUrl').value,
       syncSecret: $('#syncSecret').value
     });
+    const cfg = await S.getReminderConfig();
+    let message = 'Pengaturan penerima internal disimpan di perangkat.';
+    if (cfg.workerUrl && (cfg.ownerWaPhone || (await S.listRecipients()).length)) {
+      try {
+        const result = await S.syncInvoicesToWorker();
+        message = 'Pengaturan disimpan dan tersinkron ke server (' + (result.invoiceCount ?? 0) + ' tagihan).';
+      } catch (err) {
+        message = 'Pengaturan tersimpan, tetapi sinkronisasi server gagal: ' + (err.message || 'periksa URL Worker dan kunci sinkronisasi.');
+      }
+    } else if (cfg.reminderEnabled) {
+      message += ' Isi URL Worker dan daftarkan nomor penerima agar pengiriman otomatis dapat berjalan.';
+    }
     await render();
-    toast('Pengaturan pengingat disimpan');
+    toast(message);
   }
   if (a === 'sync-worker') {
     try {
