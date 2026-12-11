@@ -529,7 +529,8 @@ async function runScheduledPushReminders(env) {
   if (!env.REMINDER_KV) { console.error('REMINDER_KV belum tersedia; push dilewati.'); return; }
   if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) { console.error('VAPID keys belum dikonfigurasi; push dilewati.'); return; }
   const state = await env.REMINDER_KV.get('SAMOEDRA_STATE', { type:'json' });
-  if (!state || state.reminderEnabled === false) return;
+  // Pengingat push Android berdiri sendiri; jangan ikut dinonaktifkan oleh mode WhatsApp manual.
+  if (!state) return;
   const listed = await env.REMINDER_KV.list({ prefix:'PUSH_SUB:', limit:1000 });
   const subscriptions = [];
   for (const key of listed.keys) {
