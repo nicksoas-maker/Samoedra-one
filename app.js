@@ -1297,7 +1297,6 @@ async function handleAiDataCommand(question) {
     const redemption = await S.redeemPromoEntry(row.id, { distributor: supplierRow.name, cashHanded, items });
     return 'Penukaran hadiah berhasil dicatat untuk '+redemption.shop+' ke supplier '+redemption.distributor+'.';
   }
-  let m;
   const normalizedQuery = question.trim();
   const listMatch = normalizedQuery.match(/^\s*(?:daftar|lihat|tampilkan|cari)\s+(supplier|pelanggan|customer|produk)(?:\s+(.+))?\s*$/i);
   if (listMatch) {
