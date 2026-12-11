@@ -5,7 +5,7 @@ import { exportMasterCSV, importMasterCSV } from './master-transfer.js';
 import { previewProductReportCSV, saveProductReportRows, listProductReportRows, exportProductReportCSV } from './product-report-transfer.js';
 import { KASIR_SAKU_PRODUCT_NAMES } from './kasir-saku-product-names.js';
 
-const APP_VERSION = 'V2.68';
+const APP_VERSION = 'V2.69';
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -631,12 +631,23 @@ function promoGoodsRow(index) {
   return '<div data-goods-row="'+index+'" class="section" style="border:1px solid var(--line);border-radius:10px;padding:9px;margin:6px 0"><div class="formgrid">'+field('Nama barang','goods_name_'+index,'text',false,'maxlength="80" placeholder="Contoh: Air mineral"')+field('Jumlah','goods_qty_'+index,'number',false,'min="1" step="1" placeholder="0"')+selectField('Satuan','goods_unit_'+index,unitOptions)+'</div></div>';
 }
 
+function promoUnitValues() {
+  const defaults=['Karton','Botol','Pack','PCS'];
+  try {
+    const saved=JSON.parse(localStorage.getItem('samoedra-promo-goods-units')||'[]');
+    return [...new Set([...defaults,...(Array.isArray(saved)?saved:[]).map(x=>String(x||'').trim()).filter(Boolean)])];
+  } catch { return defaults; }
+}
+function promoUnitOptions() {
+  return '<option value="">Pilih satuan</option>'+promoUnitValues().map(x=>'<option value="'+esc(x.toLocaleLowerCase('id-ID'))+'">'+esc(x)+'</option>').join('')+'<option value="__add__">＋ Tambah satuan…</option>';
+}
 function promoProductRow(index, productOptions) {
-  return '<div class="promo-product-card" data-promo-product-row="'+index+'"><div class="formgrid">'+
-    selectField('Produk','promo_product_'+index,'<option value="" selected disabled>Pilih produk...</option>'+productOptions)+
-    '<div class="promo-supplier-info"><span>Supplier otomatis</span><b data-promo-supplier-label>Pilih produk terlebih dahulu</b></div>'+
-    field('Hadiah uang (Rp)','promo_cash_'+index,'number',false,'min="0" step="1" value="0"')+
-    '<div class="field promo-goods"><label>Hadiah barang (opsional)</label><textarea name="promo_goods_'+index+'" rows="2" placeholder="Botol=2 karton&#10;Gelas=5 pack"></textarea><small class="muted">Format: nama=jumlah satuan, satu per baris.</small></div>'+
+  return '<div class="promo-product-card" data-promo-product-row="'+index+'"><div class="promo-product-select">'+
+    selectField('Produk','promo_product_'+index,'<option value="" selected disabled>Pilih produk...</option>'+productOptions)+'</div>'+
+    '<div class="promo-product-fields">'+
+    field('Hadiah uang (Rp)','promo_cash_'+index,'number',false,'min="0" step="1" value="0" placeholder="0"')+
+    field('Jumlah barang','promo_qty_'+index,'number',false,'min="1" step="1" placeholder="0"')+
+    '<div class="field"><label>Satuan barang</label><select name="promo_unit_'+index+'">'+promoUnitOptions()+'</select></div>'+
     '</div></div>';
 }
 
@@ -708,8 +719,17 @@ async function action(a, trigger) {
         seen.add(productId);
         const cashAmount=Number(f.get('promo_cash_'+i)||0);
         if(!Number.isSafeInteger(cashAmount)||cashAmount<0)throw new Error('Nominal uang pada baris '+(Number(i)+1)+' tidak valid.');
-        const items=parseNameQuantityLines(f.get('promo_goods_'+i),'Hadiah barang produk '+(Number(i)+1));
-        if(cashAmount===0&&!items.length)throw new Error('Isi hadiah uang atau barang pada baris '+(Number(i)+1));
+        const rawQty=String(f.get('promo_qty_'+i)||'').trim();
+        const unit=String(f.get('promo_unit_'+i)||'').trim();
+        let items=[];
+        if(rawQty){
+          const quantity=Number(rawQty);
+          if(!Number.isSafeInteger(quantity)||quantity<=0)throw new Error('Jumlah barang produk '+(Number(i)+1)+' harus berupa angka bulat lebih dari 0.');
+          if(!unit||unit==='__add__')throw new Error('Pilih satuan barang produk '+(Number(i)+1)+'.');
+          const selectedProduct=products.find(x=>x.id===productId);
+          items=[{name:selectedProduct?.name||'Hadiah barang',quantity,unit}];
+        }
+        if(cashAmount===0&&!items.length)throw new Error('Isi hadiah uang atau jumlah barang pada baris '+(Number(i)+1));
         entries.push({productId,cashAmount,items});
       }
       return S.addPromoEntriesBatch({shop:f.get('shop'),collectionDate:f.get('collectionDate'),notes:f.get('notes'),entries});
@@ -954,6 +974,26 @@ document.addEventListener('click', async (e) => {
   if(addSaleItemEl){
     const wrap=$('#saleRows');
     if(wrap){const products=(await S.listProducts()).filter(x=>Number(x.stock||0)>0&&Number(x.sellPrice||0)>0);const options=products.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+' — stok '+Number(x.stock||0)+' '+esc(x.unit||'pcs')+' — '+fmt(x.sellPrice)+'</option>').join('');const index=Number(wrap.dataset.nextIndex||1);const html='<div class="sale-line" data-sale-row="'+index+'"><div class="formgrid">'+selectField('Produk','sale_product_'+index,options)+field('Jumlah','sale_qty_'+index,'number',true,'min="1" step="1" value="1"')+'</div></div>';wrap.insertAdjacentHTML('beforeend',html);wrap.dataset.nextIndex=String(index+1);}
+    return;
+  }
+  const addPromoUnitEl=findAttrTarget(e,'data-add-promo-unit');
+  if(addPromoUnitEl){
+    const name=String(prompt('Nama satuan baru (contoh: krat, dus, liter):')||'').trim();
+    if(name){
+      const key=name.toLocaleLowerCase('id-ID');
+      const values=promoUnitValues();
+      if(!values.some(x=>x.toLocaleLowerCase('id-ID')===key)){
+        values.push(name);
+        try{localStorage.setItem('samoedra-promo-goods-units',JSON.stringify(values));}catch{}
+      }
+      const row=addPromoUnitEl.closest('[data-promo-product-row]');
+      const select=row?.querySelector('select[name^="promo_unit_"]');
+      if(select){
+        const existing=[...select.options].find(o=>o.value===key);
+        if(!existing){const option=document.createElement('option');option.value=key;option.textContent=name;select.insertBefore(option,select.querySelector('option[value="__add__"]'));}
+        select.value=key;
+      }
+    }
     return;
   }
   const addPromoProductEl=findAttrTarget(e,'data-add-promo-product');
@@ -1463,10 +1503,14 @@ document.addEventListener('input', (e) => {
 });
 
 document.addEventListener('change', async (e) => {
-  if(e.target?.matches('[name^="promo_product_"]')){
+  if(e.target?.matches('select[name^="promo_unit_"]')&&e.target.value==='__add__'){
     const row=e.target.closest('[data-promo-product-row]');
-    const label=row?.querySelector('[data-promo-supplier-label]');
-    if(label)label.textContent=e.target.selectedOptions?.[0]?.dataset.supplierName||'Supplier belum terhubung';
+    const add=document.createElement('button');
+    add.type='button';add.dataset.addPromoUnit='';add.className='btn light small';
+    add.textContent='＋ Tambah satuan';
+    const holder=row?.querySelector('.promo-product-fields .field:last-child');
+    if(holder&&!holder.querySelector('[data-add-promo-unit]'))holder.append(add);
+    e.target.value='';
   }
   if (e.target.id === 'masterImportFile' && e.target.files[0]) {
     try {
