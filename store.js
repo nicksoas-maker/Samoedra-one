@@ -78,9 +78,8 @@ export function updateSupplier(supplierId,values){
   const name=String(values.name||'').trim();if(!name)throw Error('Nama supplier wajib diisi');if(name.length>120)throw Error('Nama maksimal 120 karakter');
   if((await listSuppliers()).some(x=>x.id!==supplierId&&String(x.name||'').trim().toLocaleLowerCase('id-ID')===name.toLocaleLowerCase('id-ID')))throw Error('Nama supplier sudah digunakan');
   const row={...old,name,phone:String(values.phone??old.phone??'').trim(),notes:String(values.notes??old.notes??'').trim()};
-  await db.put('suppliers',row);
   const products=await listProducts(),writes=products.filter(x=>x.distributorId===supplierId).map(x=>({store:'promoProducts',row:{...x,distributorName:name,updatedAt:new Date().toISOString()}}));
-  if(writes.length)await db.putManyAtomic(writes);
+  await db.putManyAtomic([{store:'suppliers',row},...writes]);
   return row;
  });
 }
