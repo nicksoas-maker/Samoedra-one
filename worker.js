@@ -525,7 +525,9 @@ async function createVapidAuthorization(endpoint, env) {
   const now = Math.floor(Date.now()/1000);
   const enc = new TextEncoder();
   const head = bytesToBase64Url(enc.encode(JSON.stringify({ typ:'JWT', alg:'ES256' })));
-  const body = bytesToBase64Url(enc.encode(JSON.stringify({ aud:audience, exp:now+12*60*60, sub:env.VAPID_SUBJECT || 'mailto:admin@samoedra-one.invalid' })));
+  const subject = String(env.VAPID_SUBJECT || '').trim();
+  if (!(subject.startsWith('mailto:') || subject.startsWith('https://'))) throw new Error('VAPID_SUBJECT harus berupa alamat mailto: atau URL HTTPS kontak.');
+  const body = bytesToBase64Url(enc.encode(JSON.stringify({ aud:audience, exp:now+12*60*60, sub:subject })));
   const unsigned = head + '.' + body;
   const signature = new Uint8Array(await crypto.subtle.sign({ name:'ECDSA', hash:'SHA-256' }, key, enc.encode(unsigned)));
   return 'vapid t=' + unsigned + '.' + bytesToBase64Url(signature) + ', k=' + env.VAPID_PUBLIC_KEY;
@@ -547,7 +549,7 @@ async function sendWebPush(subscription, payload, env) {
 }
 async function runScheduledPushReminders(env) {
   if (!env.REMINDER_KV) { console.error('REMINDER_KV belum tersedia; push dilewati.'); return; }
-  if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) { console.error('VAPID keys belum dikonfigurasi; push dilewati.'); return; }
+  if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY || !env.VAPID_SUBJECT) { console.error('VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, dan VAPID_SUBJECT harus dikonfigurasi; push dilewati.'); return; }
   const state = await env.REMINDER_KV.get('SAMOEDRA_STATE', { type:'json' });
   // Pengingat push Android berdiri sendiri; jangan ikut dinonaktifkan oleh mode WhatsApp manual.
   if (!state) return;
