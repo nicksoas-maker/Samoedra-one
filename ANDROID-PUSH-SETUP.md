@@ -1,0 +1,40 @@
+# Android Web Push reminders
+
+This branch adds browser push subscription and scheduled encrypted Web Push for supplier invoices. It does not send WhatsApp messages.
+
+## Cloudflare secrets
+
+Generate a VAPID key pair locally (Node.js 18+):
+
+```bash
+node scripts/generate-vapid-keys.cjs
+```
+
+Set the printed values as Worker secrets:
+
+```bash
+npx wrangler secret put VAPID_PUBLIC_KEY
+npx wrangler secret put VAPID_PRIVATE_KEY
+npx wrangler secret put VAPID_SUBJECT
+```
+
+Use the exact generated values. Never commit the private key. Keep the existing `SYNC_SECRET` unchanged; VAPID keys are separate.
+
+The existing `REMINDER_KV` binding stores device subscriptions and per-day delivery deduplication. The existing Cron runs at 08:00 WIB daily. Ensure the Worker has the existing `REMINDER_KV` binding and Cron trigger.
+
+## Device setup
+
+1. Deploy this branch to a staging Worker first.
+2. Open the installed SAMOEDRA ONE PWA in Chrome on each Android device.
+3. Open Pengaturan, then tap **Aktifkan notifikasi otomatis Android**.
+4. Allow notifications. Repeat on each owner's/employee's device.
+5. Create a test invoice due in three days (or use a controlled staging KV fixture) and wait for the next Cron run. Verify delivery with the app closed and phone locked.
+
+## Important behavior and limits
+
+- Notifications are generated for unpaid invoices on H-3, due date, and every overdue day; paid/fully covered invoices are skipped.
+- Current Cron cadence is once daily at 08:00 WIB, so delivery is scheduled, not instantaneous.
+- Push delivery depends on browser/device notification permissions, network connectivity, and the browser push service.
+- Cloudflare Workers/KV quotas apply. This does not use WhatsApp Cloud API.
+- Subscriptions are stored per device in KV. A stale endpoint is removed when the push service responds 404/410.
+- Test encryption and delivery on a staging Worker before production deployment.
