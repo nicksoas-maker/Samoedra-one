@@ -428,27 +428,39 @@ export async function saveReminderConfig(cfg){
 
 export async function syncInvoicesToWorker(){
   const cfg=await getReminderConfig();
-  if(!cfg.workerUrl)throw Error('URL Cloudflare Worker belum diisi di menu Pengaturan');
+  if(!cfg.workerUrl)throw Error('URL Cloudflare Worker belum diisi. Data tetap tersimpan di HP.');
+  if(!cfg.syncSecret)throw Error('SYNC_SECRET belum diisi. Data tagihan tersimpan di HP, tetapi belum dikirim ke server.');
+  let workerUrl;
+  try { workerUrl=new URL(cfg.workerUrl); } catch (_) { throw Error('URL Cloudflare Worker tidak valid.'); }
+  if(workerUrl.protocol!=='https:')throw Error('URL Cloudflare Worker wajib menggunakan HTTPS.');
   const [suppliers,invoices,recipients]=await Promise.all([listSuppliers(),listInvoices(),listRecipients()]);
-  // Sinkronisasi tagihan diperlukan untuk push Android; penerima WhatsApp tidak wajib.
-  const endpoint=cfg.workerUrl.replace(/\/+$/,'')+'/api/sync-invoices';
-  const headers={'Content-Type':'application/json'};
-  if(cfg.syncSecret)headers['Authorization']='Bearer '+cfg.syncSecret;
-  const res=await fetch(endpoint,{
-    method:'POST',
-    headers,
-    body:JSON.stringify({
-      ownerWaPhone:cfg.ownerWaPhone,
-      recipients: recipients.length ? recipients : (cfg.ownerWaPhone ? [{name:'Pemilik',phone:cfg.ownerWaPhone}] : []),
-      reminderEnabled:cfg.reminderEnabled,
-      syncedAt:new Date().toISOString(),
-      suppliers,
-      invoices
-    })
-  });
-  const json=await res.json().catch(()=>({}));
-  if(!res.ok)throw Error(json.error||`Gagal sinkron ke server (${res.status})`);
-  return json;
+  const endpoint=workerUrl.origin.replace(/\/+$/,'')+'/api/sync-invoices';
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),20000);
+  let res,json;
+  try {
+    res=await fetch(endpoint,{
+      method:'POST',
+      headers:{'Content-Type':'application/json','Authorization':'Bearer '+cfg.syncSecret},
+      signal:controller.signal,
+      body:JSON.stringify({
+        ownerWaPhone:cfg.ownerWaPhone,
+        recipients: recipients.length ? recipients : (cfg.ownerWaPhone ? [{name:'Pemilik',phone:cfg.ownerWaPhone}] : []),
+        reminderEnabled:cfg.reminderEnabled,
+        syncedAt:new Date().toISOString(),
+        suppliers,
+        invoices
+      })
+    });
+    json=await res.json().catch(()=>({}));
+  } catch(error) {
+    if(error.name==='AbortError')throw Error('Sinkronisasi melewati batas waktu 20 detik. Data tetap tersimpan di HP.');
+    throw Error('Tidak dapat terhubung ke Cloudflare Worker. Periksa internet dan URL. Data tetap tersimpan di HP.');
+  } finally { clearTimeout(timeout); }
+  if(!res.ok)throw Error(json.error||`Sinkronisasi ditolak server (HTTP ${res.status}). Data tetap tersimpan di HP.`);
+  if(json.ok!==true||!Number.isInteger(json.invoiceCount))throw Error('Server memberi respons tidak valid. Status sinkronisasi belum dapat dipastikan.');
+  if(json.invoiceCount!==invoices.length)throw Error(`Jumlah tagihan di server (${json.invoiceCount}) tidak sama dengan data HP (${invoices.length}).`);
+  return {...json,localInvoiceCount:invoices.length,synced:true};
 }
 
 
