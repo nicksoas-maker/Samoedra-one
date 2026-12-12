@@ -36,7 +36,7 @@ function getWorkerBase(config, allowCurrentOrigin = false) {
     throw new Error('URL Cloudflare Worker tidak valid. Gunakan alamat lengkap https://....workers.dev');
   }
   if (url.protocol !== 'https:') throw new Error('URL Cloudflare Worker harus menggunakan HTTPS.');
-  return url.origin.replace(/\\/+$/, '');
+  return url.origin.replace(/\/+$/, '');
 }
 
 function decodeVapidPublicKey(value) {
