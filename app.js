@@ -570,6 +570,7 @@ async function render() {
       <div class="section notice">Penting: data utama tersimpan lokal di browser/perangkat ini. Selalu simpan backup JSON secara berkala. Pengiriman manual memakai WhatsApp biasa; pengiriman otomatis server memerlukan Worker dan WhatsApp Cloud API resmi.</div>`;
   }
 
+  document.body.classList.toggle('ai-workspace', page === 'ai');
   $('#app').innerHTML = `<header class="topbar"><div class="brand">SAMOEDRA ONE<small>ONE PLATFORM. TOTAL BUSINESS CONTROL.</small></div><div class="topbar-tools"><div class="topbar-meta">${APP_VERSION} • ${getStorageMode()}</div><button class="btn topbar-print" type="button" data-action="print-page" aria-label="Cetak halaman">▤ <span>Cetak / PDF</span></button></div></header><main class="wrap">${content}<div class="footer">SAMOEDRA ONE • SATU PLATFORM KENDALI SELURUH BISNIS</div></main><nav class="bottomnav focus-bottomnav" aria-label="Navigasi utama">${nav.map(([p, ic, t]) => `<button class="navbtn ${page === p ? 'active' : ''}" data-page="${p}" aria-label="${t}" ${page === p ? 'aria-current="page"' : ''}><span class="nav-icon">${ic}</span><span class="nav-label">${t}</span></button>`).join('')}</nav>${modal || ''}`;
 }
 
