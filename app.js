@@ -52,6 +52,22 @@ function toast(msg) {
   setTimeout(() => n.remove(), 2800);
 }
 
+async function syncInvoicesAfterLocalSave() {
+  const cfg = await S.getReminderConfig();
+  if (!cfg.workerUrl) {
+    toast('Tagihan tersimpan di HP. Sinkronisasi server belum diatur.');
+    return { synced: false };
+  }
+  try {
+    const result = await S.syncInvoicesToWorker();
+    toast('Tagihan tersimpan dan tersinkron ke server (' + result.invoiceCount + ').');
+    return result;
+  } catch (error) {
+    toast('Tersimpan di HP, tetapi sinkronisasi gagal: ' + (error.message || 'Periksa koneksi.'));
+    return { synced: false, error };
+  }
+}
+
 function daysUntilDue(dueDate) {
   if (!dueDate || !/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) return 9999;
   const [ty, tm, td] = today().split('-').map(Number);
@@ -782,7 +798,7 @@ async function action(a, trigger) {
     const rows=original.map((item,index)=>{const returned=used.filter(x=>x.purchaseItemId===item.id).reduce((n,x)=>n+Number(x.quantity||0),0),remaining=Number(item.quantity)-returned,product=products.find(p=>p.id===item.productId),stock=Number(product?.stock||0);if(remaining<=0)return '';return '<div class="sale-line"><div class="muted">'+esc(item.productName)+' • dibeli '+item.quantity+' '+esc(item.unit||'pcs')+' • sisa boleh diretur '+remaining+' • stok saat ini '+stock+'</div>'+field('Jumlah dikembalikan','return_qty_'+index,'number',false,'min="0" max="'+Math.min(remaining,stock)+'" step="1" value="0"')+'<input type="hidden" name="return_item_'+index+'" value="'+esc(item.id)+'"></div>';}).join('');
     if(!rows){toast('Semua barang pada pembelian ini sudah diretur');return;}
     const form='<div class="notice">Pembelian '+esc(purchase.purchaseNumber)+' • '+esc(purchase.supplierName)+'<br>Nilai retur memakai harga modal pada nota pembelian. Stok akan berkurang. Jika tagihan sudah dibayar, kelebihannya menjadi kredit supplier.</div><div class="section">'+rows+'</div><div class="field"><label>Tanggal retur</label><input name="date" type="date" required value="'+today()+'"></div><div class="field"><label>Alasan / catatan</label><input name="notes" maxlength="180"></div>';
-    modalForm('Retur pembelian ke supplier',form,async f=>{const chosen=original.map((item,index)=>({purchaseItemId:item.id,quantity:Number(f.get('return_qty_'+index)||0)})).filter(x=>x.quantity>0);if(!chosen.length)throw Error('Isi jumlah minimal satu barang yang diretur');const result=await S.createPurchaseReturn({purchaseId,date:f.get('date'),notes:f.get('notes'),items:chosen});const cfg=await S.getReminderConfig();if(cfg.workerUrl)S.syncInvoicesToWorker().catch(error=>console.warn('Sinkronisasi pengingat tertunda:',error));return result;});
+    modalForm('Retur pembelian ke supplier',form,async f=>{const chosen=original.map((item,index)=>({purchaseItemId:item.id,quantity:Number(f.get('return_qty_'+index)||0)})).filter(x=>x.quantity>0);if(!chosen.length)throw Error('Isi jumlah minimal satu barang yang diretur');const result=await S.createPurchaseReturn({purchaseId,date:f.get('date'),notes:f.get('notes'),items:chosen});await syncInvoicesAfterLocalSave();return result;});
   }
   if (a === 'settle-supplier-credit') {
     const invoiceId=trigger?.dataset.invoiceId;
@@ -791,7 +807,7 @@ async function action(a, trigger) {
     const available=Number(invoice.supplierCredit||0);
     if(available<=0){toast('Tidak ada saldo kredit supplier untuk dikembalikan');return;}
     const form='<div class="notice">Supplier: '+esc((await S.listSuppliers()).find(x=>x.id===invoice.supplierId)?.name||'-')+'<br>Saldo kredit yang akan dikembalikan: '+fmt(available)+'<br>Uang yang diterima akan otomatis masuk ke arus kas sebagai pemasukan.</div><div class="formgrid">'+field('Nominal uang diterima (Rp)','amount','number',true,'min="1" max="'+available+'" step="1" value="'+available+'"')+field('Tanggal diterima','date','date',true,'value="'+today()+'"')+'</div><div class="field"><label>Catatan</label><input name="note" maxlength="180"></div>';
-    modalForm('Terima pengembalian uang supplier',form,async f=>{const result=await S.settleSupplierCredit({invoiceId,amount:f.get('amount'),date:f.get('date'),note:f.get('note')});const cfg=await S.getReminderConfig();if(cfg.workerUrl)S.syncInvoicesToWorker().catch(error=>console.warn('Sinkronisasi pengingat tertunda:',error));return result;});
+    modalForm('Terima pengembalian uang supplier',form,async f=>{const result=await S.settleSupplierCredit({invoiceId,amount:f.get('amount'),date:f.get('date'),note:f.get('note')});await syncInvoicesAfterLocalSave();return result;});
   }
   if (a === 'apply-supplier-credit') {
     const invoiceId=trigger?.dataset.invoiceId;
@@ -803,7 +819,7 @@ async function action(a, trigger) {
     const max=Math.min(available,open);
     if(max<=0){toast('Tidak ada kredit supplier yang dapat digunakan');return;}
     const form='<div class="notice">Supplier: '+esc((await S.listSuppliers()).find(x=>x.id===invoice.supplierId)?.name||'-')+'<br>Tagihan tujuan: '+esc(invoice.invoiceNumber)+'<br>Kredit tersedia: '+fmt(available)+'<br>Sisa tagihan: '+fmt(open)+'</div><div class="formgrid">'+field('Nominal kredit yang digunakan (Rp)','amount','number',true,'min="1" max="'+max+'" step="1" value="'+max+'"')+field('Tanggal','date','date',true,'value="'+today()+'"')+'</div><div class="field"><label>Catatan</label><input name="note" maxlength="180"></div>';
-    modalForm('Gunakan kredit supplier',form,async f=>{const result=await S.applySupplierCredit({invoiceId,amount:f.get('amount'),date:f.get('date'),note:f.get('note')});const cfg=await S.getReminderConfig();if(cfg.workerUrl)S.syncInvoicesToWorker().catch(error=>console.warn('Sinkronisasi pengingat tertunda:',error));return result;});
+    modalForm('Gunakan kredit supplier',form,async f=>{const result=await S.applySupplierCredit({invoiceId,amount:f.get('amount'),date:f.get('date'),note:f.get('note')});await syncInvoicesAfterLocalSave();return result;});
   }
   if (a === 'new-purchase') {
     const suppliers=await S.listSuppliers(),products=await S.listProducts();
@@ -813,7 +829,7 @@ async function action(a, trigger) {
     const productOptions=products.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+' ('+esc(x.distributorName||'Supplier')+')</option>').join('');
     const row=i=>'<div class="sale-line" data-purchase-row="'+i+'"><div class="formgrid">'+selectField('Produk','purchase_product_'+i,productOptions)+field('Jumlah masuk','purchase_qty_'+i,'number',true,'min="1" step="1" value="1"')+field('Harga modal per satuan (Rp)','purchase_cost_'+i,'number',true,'min="0" step="1" value="0"')+'</div></div>';
     const form='<div class="formgrid">'+selectField('Supplier','supplierId',supplierOptions)+field('Tanggal pembelian','date','date',true,'value="'+today()+'"')+field('Nomor faktur supplier','invoiceNumber','text',false,'maxlength="80"')+field('Jatuh tempo tagihan','dueDate','date',true,'value="'+today()+'"')+'</div><div class="section"><b>Barang diterima</b><div id="purchaseRows" data-next-index="1">'+row(0)+'</div><button class="btn light small" type="button" data-add-purchase-item>+ Tambah produk</button></div><div class="field section"><label>Catatan</label><input name="notes" maxlength="250"></div><div class="notice">Pastikan supplier pada produk sesuai dengan supplier pembelian. Stok dan tagihan akan dicatat bersamaan.</div>';
-    modalForm('Penerimaan pembelian',form,async f=>{const rows=[...$('#entryForm').querySelectorAll('[data-purchase-row]')];const items=rows.map(x=>{const i=x.dataset.purchaseRow;return {productId:f.get('purchase_product_'+i),quantity:Number(f.get('purchase_qty_'+i)),unitCost:Number(f.get('purchase_cost_'+i))};});const result=await S.createPurchase({supplierId:f.get('supplierId'),date:f.get('date'),dueDate:f.get('dueDate'),invoiceNumber:f.get('invoiceNumber'),notes:f.get('notes'),items});const cfg=await S.getReminderConfig();if(cfg.workerUrl)S.syncInvoicesToWorker().catch(error=>console.warn('Sinkronisasi pengingat tertunda:',error));return result;});
+    modalForm('Penerimaan pembelian',form,async f=>{const rows=[...$('#entryForm').querySelectorAll('[data-purchase-row]')];const items=rows.map(x=>{const i=x.dataset.purchaseRow;return {productId:f.get('purchase_product_'+i),quantity:Number(f.get('purchase_qty_'+i)),unitCost:Number(f.get('purchase_cost_'+i))};});const result=await S.createPurchase({supplierId:f.get('supplierId'),date:f.get('date'),dueDate:f.get('dueDate'),invoiceNumber:f.get('invoiceNumber'),notes:f.get('notes'),items});await syncInvoicesAfterLocalSave();return result;});
   }
   if (a === 'adjust-stock') {
     const products=await S.listProducts();
@@ -838,10 +854,7 @@ async function action(a, trigger) {
       `<div class="formgrid">${selectField('Supplier', 'supplierId', d.suppliers.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join(''))}${field('Nomor tagihan (opsional)', 'invoiceNumber', 'text', false, 'placeholder="Kosongkan untuk otomatis"')}${field('Tanggal tagihan', 'issueDate', 'date', true, `value="${today()}"`)}${field('Tanggal jatuh tempo', 'dueDate', 'date', true, `value="${today()}"`)}${field('Total tagihan (Rp)', 'total', 'number', true, 'min="1" step="1"')}<div class="field full"><label>Catatan</label><textarea name="notes" rows="2"></textarea></div></div>`,
       async (f) => {
         const created = await S.addInvoice(Object.fromEntries(f.entries()));
-        const cfg = await S.getReminderConfig();
-        if (cfg.workerUrl) {
-          S.syncInvoicesToWorker().catch((error) => console.warn('Sinkronisasi pengingat tertunda:', error));
-        }
+        await syncInvoicesAfterLocalSave();
         return created;
       }
     );
@@ -878,7 +891,7 @@ async function action(a, trigger) {
         syncSecret: $('#syncSecret').value
       });
       const res = await S.syncInvoicesToWorker();
-      toast(`Tersinkron ke server (${res.invoiceCount ?? 0} tagihan)`);
+      toast(`Berhasil! ${res.invoiceCount} tagihan sudah tersimpan di Cloudflare.`);
     } catch (err) {
       toast(err.message || 'Gagal sinkron ke server');
     }
@@ -1013,10 +1026,7 @@ document.addEventListener('click', async (e) => {
       `<div class="notice">Sisa tagihan: <b>${fmt(rem)}</b></div><div class="formgrid" style="margin-top:12px">${field('Nominal pembayaran (Rp)', 'amount', 'number', true, `max="${rem}" min="1"`)}${field('Tanggal pembayaran', 'date', 'date', true, `value="${today()}"`)}<div class="field full"><label>Catatan</label><input name="note"></div></div>`,
       async (f) => {
         const res = await S.addPayment(pay, f.get('amount'), f.get('date'), f.get('note'));
-        const cfg = await S.getReminderConfig();
-        if (cfg.workerUrl) {
-          S.syncInvoicesToWorker().catch((error) => console.warn('Sinkronisasi pengingat tertunda:', error));
-        }
+        await syncInvoicesAfterLocalSave();
         return res;
       }
     );
