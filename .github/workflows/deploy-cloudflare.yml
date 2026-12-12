@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - 'app.js'
+      - 'push-client.js'
       - 'app.css'
       - 'index.html'
       - 'worker.js'
