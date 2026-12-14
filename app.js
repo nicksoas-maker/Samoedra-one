@@ -455,6 +455,7 @@ async function render() {
         const paid = isInvoicePaid(i);
         const rem = Math.max(0, Number(i.total) - Number(i.paidAmount));
         return `<tr>
+          <td><div class="invoice-actions"><div class="actions invoice-actions-manage"><button class="btn light small" data-edit-invoice="${i.id}">Edit</button><button class="btn danger small" data-del-invoice="${i.id}">Hapus</button></div><div class="actions invoice-actions-main">${!paid ? `<button class="btn small" data-pay="${i.id}">Bayar</button><button class="btn light small" data-send-multi-reminder="${i.id}">Kirim ke internal</button>` : '<span class="muted">Pengingat stop</span>'}${!paid&&availableCredit>0?` <button class="btn light small" data-action="apply-supplier-credit" data-invoice-id="${i.id}">Gunakan kredit (${fmt(availableCredit)})</button>`:''}${Number(i.supplierCredit||0)>0?` <button class="btn light small" data-action="settle-supplier-credit" data-invoice-id="${i.id}">Terima uang (${fmt(i.supplierCredit)})</button>`:''}</div></div></td>
           <td><b>${esc(s?.name || '-')}</b><div class="muted">No: ${esc(i.invoiceNumber || '-')}${i.notes ? ' • ' + esc(i.notes) : ''}</div></td>
           <td>${esc(formatIndoDate(i.issueDate))}</td>
           <td>${esc(formatIndoDate(i.dueDate))}</td>
@@ -462,11 +463,10 @@ async function render() {
           <td>${fmt(i.paidAmount)}</td>
           <td class="amount">${fmt(rem)}</td>
           <td><span class="badge ${status(i)[1]}">${status(i)[0]}</span></td>
-          <td><div class="invoice-actions"><div class="actions invoice-actions-main">${!paid ? `<button class="btn small" data-pay="${i.id}">Bayar</button><button class="btn light small" data-send-multi-reminder="${i.id}">Kirim ke internal</button>` : '<span class="muted">Pengingat stop</span>'}${!paid&&availableCredit>0?` <button class="btn light small" data-action="apply-supplier-credit" data-invoice-id="${i.id}">Gunakan kredit (${fmt(availableCredit)})</button>`:''}${Number(i.supplierCredit||0)>0?` <button class="btn light small" data-action="settle-supplier-credit" data-invoice-id="${i.id}">Terima uang (${fmt(i.supplierCredit)})</button>`:''}</div><div class="actions invoice-actions-manage"><button class="btn light small" data-edit-invoice="${i.id}">Edit</button><button class="btn danger small" data-del-invoice="${i.id}">Hapus</button></div></div></td>
         </tr>`;
       });
 
-    content = `<div class="welcome"><div><h1>Tagihan supplier</h1><div class="muted">Catat tagihan, pantau jatuh tempo, dan pembayaran</div></div><button class="btn gold" data-action="new-invoice">+ Tagihan</button></div><div class="section-head"><input class="search" id="search" placeholder="Cari supplier / no. tagihan / catatan" value="${esc(search)}"></div>${table(['Supplier / Tagihan', 'Tanggal', 'Jatuh tempo', 'Total', 'Dibayar', 'Sisa', 'Status', 'Aksi'], rows, 'Belum ada tagihan supplier.')}`;
+    content = `<div class="welcome"><div><h1>Tagihan supplier</h1><div class="muted">Catat tagihan, pantau jatuh tempo, dan pembayaran</div></div><button class="btn gold" data-action="new-invoice">+ Tagihan</button></div><div class="section-head"><input class="search" id="search" placeholder="Cari supplier / no. tagihan / catatan" value="${esc(search)}"></div>${table(['Aksi', 'Supplier / Tagihan', 'Tanggal', 'Jatuh tempo', 'Total', 'Dibayar', 'Sisa', 'Status'], rows, 'Belum ada tagihan supplier.')}`;
   } else if (page === 'cashflow') {
     const rows = d.cashflows
       .sort((a, b) => b.date.localeCompare(a.date))
