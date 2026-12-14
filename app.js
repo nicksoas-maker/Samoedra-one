@@ -605,21 +605,28 @@ function modalForm(title, body, submit) {
       }
       const submitBtn = form.querySelector('button[type="submit"]');
       if (submitBtn) submitBtn.disabled = true;
+      let saved = false;
       try {
         await submit(new FormData(e.target));
+        saved = true;
         search = '';
         modal = null;
-        await render();
-        toast('Data berhasil disimpan');
+        toast('Data berhasil disimpan di perangkat.');
+        try {
+          await render();
+        } catch (renderError) {
+          console.error('Data sudah tersimpan, tetapi tampilan gagal diperbarui:', renderError);
+          toast('Data sudah tersimpan. Tampilan gagal diperbarui; muat ulang aplikasi.');
+        }
       } catch (err) {
-        const msg = err?.message || 'Terjadi kesalahan saat menyimpan data';
+        const msg = err?.message || 'Penyimpanan gagal. Data belum dikonfirmasi tersimpan.';
         if (feedback) {
           feedback.textContent = msg;
           feedback.hidden = false;
         }
         toast(msg);
       } finally {
-        if (submitBtn) submitBtn.disabled = false;
+        if (!saved && submitBtn) submitBtn.disabled = false;
       }
     };
   });
