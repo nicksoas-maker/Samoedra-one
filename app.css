@@ -1288,3 +1288,26 @@ body.ai-workspace .notice{flex:0 0 auto;font-size:10px;padding:8px 11px}
 .invoice-actions .btn{white-space:nowrap}
 .invoice-actions-manage .btn{min-width:62px}
 @media(max-width:760px){.invoice-actions{gap:7px;min-width:145px}.invoice-actions-main,.invoice-actions-manage{gap:5px}.invoice-actions .btn.small{padding:7px 9px;font-size:11px}}
+
+
+/* V2.75 — responsive reminder cards; no horizontal swipe on phones */
+.reminder-actions{display:flex;flex-direction:column;gap:8px;min-width:170px}
+.reminder-actions-manage,.reminder-actions-main{display:flex;gap:7px;flex-wrap:wrap}
+.reminder-actions-manage{padding-bottom:7px;border-bottom:1px solid var(--line)}
+.reminder-actions .btn{white-space:nowrap}
+@media(max-width:760px){
+ .reminder-table .table-wrap{overflow:visible;background:transparent;border:0;box-shadow:none}
+ .reminder-table table,.reminder-table tbody{display:block;width:100%;min-width:0}
+ .reminder-table thead{display:none}
+ .reminder-table tbody{display:grid;gap:12px}
+ .reminder-table tr{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;padding:12px;border:1px solid #d7e7f3;border-radius:16px;background:linear-gradient(145deg,#fff,#f3f9ff);box-shadow:0 5px 14px #174a7014}
+ .reminder-table td{display:block;min-width:0;padding:8px 3px;border:0;font-size:12px;overflow-wrap:anywhere}
+ .reminder-table td:before{content:attr(data-label);display:block;margin-bottom:5px;color:#71879a;font-size:9px;font-weight:800;letter-spacing:.55px;text-transform:uppercase}
+ .reminder-table td:first-child{grid-column:1/-1;padding-top:3px;border-bottom:1px solid #e1edf5}
+ .reminder-table td:first-child b{font-size:14px;color:#123b5d}
+ .reminder-table td:last-child{grid-column:1/-1;padding-top:10px;border-top:1px solid #e1edf5;margin-top:5px}
+ .reminder-actions{min-width:0;gap:9px}
+ .reminder-actions-manage,.reminder-actions-main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .reminder-actions .btn{width:100%;min-height:38px;padding:8px 7px;font-size:11px}
+ .reminder-table .amount{font-size:14px}
+}
