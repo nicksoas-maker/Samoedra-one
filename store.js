@@ -136,6 +136,21 @@ export function removeSupplier(sid){
   await db.remove('suppliers',sid);
  });
 }
+export function updateInvoice(iid,v){
+ return withSaleMutationLock(async()=>{
+  const old=(await listInvoices()).find(x=>x.id===iid);if(!old)throw Error('Faktur tidak ditemukan');
+  const [payments,purchases,returns,applications,settlements]=await Promise.all([listPayments(),listPurchases(),listPurchaseReturns(),listSupplierCreditApplications(),listSupplierCreditSettlements()]);
+  if(payments.some(p=>p.invoiceId===iid)||purchases.some(p=>p.invoiceId===iid)||returns.some(r=>r.invoiceId===iid)||applications.some(a=>a.targetInvoiceId===iid)||settlements.some(x=>x.invoiceId===iid))throw Error('Tagihan yang sudah memiliki riwayat pembayaran, pembelian, retur, atau kredit supplier tidak dapat diedit agar catatan keuangan tetap utuh');
+  const suppliers=await listSuppliers();if(!suppliers.some(s=>s.id===v.supplierId))throw Error('Pilih supplier');
+  if(!validIsoDate(v.issueDate)||!validIsoDate(v.dueDate))throw Error('Tanggal faktur atau jatuh tempo tidak valid');
+  if(v.dueDate<v.issueDate)throw Error('Tanggal jatuh tempo tidak boleh sebelum tanggal faktur');
+  const number=String(v.invoiceNumber||'').trim();if(!number)throw Error('Nomor tagihan wajib diisi');
+  if((await listInvoices()).some(x=>x.id!==iid&&x.supplierId===v.supplierId&&String(x.invoiceNumber||'').toLowerCase()===number.toLowerCase()))throw Error('Nomor faktur sudah ada untuk supplier ini');
+  const total=Number(v.total);if(!Number.isSafeInteger(total)||total<=0||total>100000000000)throw Error('Nominal faktur tidak valid');
+  const row={...old,supplierId:v.supplierId,invoiceNumber:number,issueDate:v.issueDate,dueDate:v.dueDate,total,notes:String(v.notes||'').trim(),updatedAt:new Date().toISOString()};
+  await db.put('invoices',row);return row;
+ });
+}
 export function removeInvoice(iid){
  return withSaleMutationLock(async()=>{
   const [payments,purchases,returns,applications,settlements]=await Promise.all([listPayments(),listPurchases(),listPurchaseReturns(),listSupplierCreditApplications(),listSupplierCreditSettlements()]);
