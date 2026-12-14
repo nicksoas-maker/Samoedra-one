@@ -508,7 +508,13 @@ assert.equal((await S.listProducts()).find(x=>x.id===salesProduct.id).costPrice,
 assert.ok((await S.listStockMovements()).some(x=>x.productId===salesProduct.id&&x.type==='purchase'&&x.quantity===5));
 assert.ok((await S.listPurchaseItems()).some(x=>x.purchaseId===purchaseResult.purchase.id));
 assert.ok((await S.listInvoices()).some(x=>x.id===purchaseResult.invoice.id&&x.purchaseId===purchaseResult.purchase.id));
-await assert.rejects(S.createPurchase({supplierId:savedDistributor.id,date:'2026-12-05',dueDate:'2026-12-04',items:[{productId:salesProduct.id,quantity:1,unitCost:1}]}),/jatuh tempo tidak valid/);
+const datedPurchase=await S.createPurchase({supplierId:savedDistributor.id,date:'2026-12-14',invoiceDate:'2026-12-11',tempoDays:14,items:[{productId:salesProduct.id,quantity:1,unitCost:1}]});
+assert.equal(datedPurchase.purchase.date,'2026-12-14','Tanggal pengiriman harus tetap terpisah');
+assert.equal(datedPurchase.invoice.issueDate,'2026-12-11','Tanggal faktur harus mengikuti input faktur');
+assert.equal(datedPurchase.invoice.tempoDays,14);
+assert.equal(datedPurchase.invoice.dueDate,'2026-12-25','Jatuh tempo dihitung dari tanggal faktur ditambah tempo');
+await assert.rejects(S.createPurchase({supplierId:savedDistributor.id,date:'2026-12-05',invoiceDate:'2026-12-05',tempoDays:3651,items:[{productId:salesProduct.id,quantity:1,unitCost:1}]}),/Tempo pembayaran harus bilangan bulat/);
+await assert.rejects(S.createPurchase({supplierId:savedDistributor.id,date:'2026-12-05',invoiceDate:'tanggal-tidak-valid',tempoDays:14,items:[{productId:salesProduct.id,quantity:1,unitCost:1}]}),/Tanggal pengiriman atau faktur tidak valid/);
 await assert.rejects(S.createPurchase({supplierId:savedDistributor.id,date:'2026-12-05',dueDate:'2026-12-05',items:[{productId:salesProduct.id,quantity:1,unitCost:1},{productId:'produk-bukan-supplier',quantity:1,unitCost:1}]}),/Produk tidak terdaftar/);
 const purchaseBackup=await exportBackupPayload();
 assert.equal(purchaseBackup.schemaVersion,11);
