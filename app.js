@@ -5,7 +5,7 @@ import { exportMasterCSV, importMasterCSV } from './master-transfer.js';
 import { previewProductReportCSV, saveProductReportRows, listProductReportRows, exportProductReportCSV } from './product-report-transfer.js';
 import { KASIR_SAKU_PRODUCT_NAMES } from './kasir-saku-product-names.js';
 
-const APP_VERSION = 'V2.73';
+const APP_VERSION = 'V2.74';
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -462,7 +462,7 @@ async function render() {
           <td>${fmt(i.paidAmount)}</td>
           <td class="amount">${fmt(rem)}</td>
           <td><span class="badge ${status(i)[1]}">${status(i)[0]}</span></td>
-          <td><div class="actions">${!paid ? `<button class="btn small" data-pay="${i.id}">Bayar</button><button class="btn light small" data-send-multi-reminder="${i.id}">Kirim ke internal</button>` : '<span class="muted">Pengingat stop</span>'}${!paid&&availableCredit>0?` <button class="btn light small" data-action="apply-supplier-credit" data-invoice-id="${i.id}">Gunakan kredit (${fmt(availableCredit)})</button>`:''}${Number(i.supplierCredit||0)>0?` <button class="btn light small" data-action="settle-supplier-credit" data-invoice-id="${i.id}">Terima uang (${fmt(i.supplierCredit)})</button>`:''} <button class="btn danger small" data-del-invoice="${i.id}">Hapus</button></div></td>
+          <td><div class="actions">${!paid ? `<button class="btn small" data-pay="${i.id}">Bayar</button><button class="btn light small" data-send-multi-reminder="${i.id}">Kirim ke internal</button>` : '<span class="muted">Pengingat stop</span>'}${!paid&&availableCredit>0?` <button class="btn light small" data-action="apply-supplier-credit" data-invoice-id="${i.id}">Gunakan kredit (${fmt(availableCredit)})</button>`:''}${Number(i.supplierCredit||0)>0?` <button class="btn light small" data-action="settle-supplier-credit" data-invoice-id="${i.id}">Terima uang (${fmt(i.supplierCredit)})</button>`:''} <button class="btn light small" data-edit-invoice="${i.id}">Edit</button> <button class="btn danger small" data-del-invoice="${i.id}">Hapus</button></div></td>
         </tr>`;
       });
 
@@ -1125,6 +1125,20 @@ document.addEventListener('click', async (e) => {
     const msg = buildReminderMessage(invoice, supplier);
     modal = `<div class="modal" id="modal"><div class="modalbox"><div class="modalhead"><h3>Format Pesan Pengingat WA</h3><button class="close" data-action="close">✕</button></div><pre class="reminder-pre">${esc(msg)}</pre><div class="actions" style="margin-top:14px"><button class="btn light" type="button" data-action="close">Tutup</button></div></div></div>`;
     await render();
+    return;
+  }
+
+  const editInvoiceEl = findAttrTarget(e, 'data-edit-invoice');
+  const editInvoiceId = editInvoiceEl?.getAttribute('data-edit-invoice');
+  if (editInvoiceId) {
+    const invoice = (await S.listInvoices()).find(x => x.id === editInvoiceId);
+    if (!invoice) return toast('Tagihan tidak ditemukan');
+    const suppliers = await S.listSuppliers();
+    const supplierOptions = suppliers.map(s => '<option value="'+esc(s.id)+'" '+(s.id===invoice.supplierId?'selected':'')+'>'+esc(s.name)+'</option>').join('');
+    modalForm('Edit tagihan supplier',
+      '<div class="formgrid">'+selectField('Supplier','supplierId',supplierOptions)+field('Nomor tagihan','invoiceNumber','text',true,'maxlength="80" value="'+esc(invoice.invoiceNumber||'')+'"')+field('Tanggal tagihan','issueDate','date',true,'value="'+esc(invoice.issueDate||'')+'"')+field('Tanggal jatuh tempo','dueDate','date',true,'value="'+esc(invoice.dueDate||'')+'"')+field('Total tagihan (Rp)','total','number',true,'min="1" step="1" value="'+Number(invoice.total||0)+'"')+'<div class="field full"><label>Catatan</label><textarea name="notes" rows="2">'+esc(invoice.notes||'')+'</textarea></div></div><div class="notice">Edit hanya tersedia sebelum ada pembayaran, pembelian, retur, atau penggunaan kredit supplier pada tagihan ini.</div>',
+      async f => { const result=await S.updateInvoice(editInvoiceId,Object.fromEntries(f.entries())); await syncInvoicesAfterLocalSave(); return result; }
+    );
     return;
   }
 
