@@ -684,10 +684,10 @@ async function createDriveSession(secret, expires) {
 
 async function hasDriveSession(request, env) {
   if (!env.GOOGLE_CLIENT_SECRET) return false;
-  const match = (request.headers.get('Cookie') || '').match(/(?:^|;\\s*)samoedra_drive_session=([A-Za-z0-9._-]+)/);
+  const match = (request.headers.get('Cookie') || '').match(/(?:^|;\s*)samoedra_drive_session=([A-Za-z0-9._-]+)/);
   if (!match) return false;
   const parts = match[1].split('.');
-  if (parts.length !== 2 || !/^\\d{10}$/.test(parts[0])) return false;
+  if (parts.length !== 2 || !/^\d{10}$/.test(parts[0])) return false;
   const expires = Number(parts[0]);
   if (expires <= Math.floor(Date.now()/1000) || expires > Math.floor(Date.now()/1000)+31*24*60*60) return false;
   return (await createDriveSession(env.GOOGLE_CLIENT_SECRET, expires)) === match[1];
@@ -703,7 +703,7 @@ async function getDriveAccessToken(env) {
 }
 
 async function driveFindOrCreateFolder(accessToken, name, parentId) {
-  const escaped = name.replace(/\\\\/g,'\\\\\\\\').replace(/'/g,"\\\\'");
+  const escaped = name.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
   const q = "mimeType='application/vnd.google-apps.folder' and name='" + escaped + "' and '" + parentId + "' in parents and trashed=false";
   const listUrl = 'https://www.googleapis.com/drive/v3/files?' + new URLSearchParams({q,fields:'files(id,name)',pageSize:'10'}).toString();
   const list = await fetch(listUrl,{headers:{Authorization:'Bearer '+accessToken}});
@@ -739,7 +739,7 @@ async function uploadReceiptToDrive(input, env) {
     supplierFolderId = await driveFindOrCreateFolder(accessToken,input.supplierName.trim().slice(0,120),receiptsId);
     await env.REMINDER_KV.put(supplierKey,supplierFolderId);
   }
-  const match = input.photoDataUrl.match(/^data:(image\\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/i);
+  const match = input.photoDataUrl.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/i);
   if (!match) throw new Error('Format foto tidak didukung.');
   const mime = match[1].toLowerCase();
   const binary = atob(match[2]);
@@ -750,7 +750,12 @@ async function uploadReceiptToDrive(input, env) {
   const safeName = (String(input.invoiceNumber || 'Tagihan') + '_' + String(input.issueDate || new Date().toISOString().slice(0,10)) + '_' + Date.now()).replace(/[^a-zA-Z0-9_-]/g,'_').slice(0,100);
   const metadata = {name:safeName+'.'+ext,parents:[supplierFolderId]};
   const boundary = 'samoedra_drive_' + crypto.randomUUID();
-  const body = '--'+boundary+'\\r\\nContent-Type: application/json; charset=UTF-8\\r\\n\\r\\n'+JSON.stringify(metadata)+'\\r\\n--'+boundary+'\\r\\nContent-Type: '+mime+'\\r\\nContent-Transfer-Encoding: base64\\r\\n\\r\\n'+match[2]+'\\r\\n--'+boundary+'--';
+  const encoder = new TextEncoder();
+  const prefix = encoder.encode('--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(metadata)+'\r\n--'+boundary+'\r\nContent-Type: '+mime+'\r\n\r\n');
+  const suffix = encoder.encode('\r\n--'+boundary+'--');
+  const media = bytes;
+  const body = new Uint8Array(prefix.length + media.length + suffix.length);
+  body.set(prefix,0); body.set(media,prefix.length); body.set(suffix,prefix.length+media.length);
   const uploaded = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink',{method:'POST',headers:{Authorization:'Bearer '+accessToken,'Content-Type':'multipart/related; boundary='+boundary},body});
   const file = await uploaded.json();
   if (!uploaded.ok || !file.id) throw new Error('Google Drive menolak foto nota.');
