@@ -79,6 +79,24 @@ async function enableSamoedraPush() {
   const applicationServerKey = decodeVapidPublicKey(keyData.publicKey);
 
   let subscription = await registration.pushManager.getSubscription();
+
+  // Jika public key VAPID di Cloudflare pernah diganti, langganan lama
+  // masih terikat pada key sebelumnya. Lepas langganan lama agar perangkat
+  // mendaftar ulang dengan public key yang sekarang.
+  if (subscription) {
+    const oldKey = subscription.options?.applicationServerKey;
+    const oldBytes = oldKey ? new Uint8Array(oldKey) : null;
+    const sameKey = oldBytes && oldBytes.length === applicationServerKey.length &&
+      oldBytes.every((byte, index) => byte === applicationServerKey[index]);
+    if (!sameKey) {
+      const removed = await subscription.unsubscribe().catch(() => false);
+      if (!removed) {
+        throw new Error('Langganan notifikasi lama masih memakai kunci VAPID berbeda dan gagal dilepas. Buka pengaturan situs Chrome, hapus izin/notifikasi SAMOEDRA ONE, lalu aktifkan kembali.');
+      }
+      subscription = null;
+    }
+  }
+
   if (!subscription) {
     try {
       subscription = await registration.pushManager.subscribe({
