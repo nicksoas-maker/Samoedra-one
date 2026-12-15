@@ -14,6 +14,49 @@ export default {
       return Response.json({ error: 'Asal permintaan tidak diizinkan.' }, { status: 403, headers: noStoreHeaders() });
     }
 
+
+    if (url.pathname === '/api/drive/connect' && request.method === 'GET') {
+      if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET || !env.REMINDER_KV) return new Response('Konfigurasi Google Drive belum lengkap di Cloudflare.', {status:503});
+      const state = bytesToBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+      await env.REMINDER_KV.put('DRIVE_OAUTH_STATE:' + state, '1', {expirationTtl:600});
+      const redirectUri = url.origin + '/api/drive/callback';
+      const params = new URLSearchParams({client_id:env.GOOGLE_CLIENT_ID, redirect_uri:redirectUri, response_type:'code', scope:'https://www.googleapis.com/auth/drive.file', access_type:'offline', prompt:'consent', state});
+      return Response.redirect('https://accounts.google.com/o/oauth2/v2/auth?' + params.toString(), 302);
+    }
+
+    if (url.pathname === '/api/drive/callback' && request.method === 'GET') {
+      const state = url.searchParams.get('state') || '';
+      const code = url.searchParams.get('code') || '';
+      if (!state || !code || !env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET || !env.REMINDER_KV) return new Response('Otorisasi Google Drive tidak lengkap.', {status:400});
+      const stateKey = 'DRIVE_OAUTH_STATE:' + state;
+      if (!await env.REMINDER_KV.get(stateKey)) return new Response('Sesi koneksi kedaluwarsa. Silakan ulangi dari aplikasi.', {status:400});
+      await env.REMINDER_KV.delete(stateKey);
+      const redirectUri = url.origin + '/api/drive/callback';
+      const tokenResponse = await fetch('https://oauth2.googleapis.com/token', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:new URLSearchParams({code, client_id:env.GOOGLE_CLIENT_ID, client_secret:env.GOOGLE_CLIENT_SECRET, redirect_uri:redirectUri, grant_type:'authorization_code'})});
+      const tokenData = await tokenResponse.json();
+      if (!tokenResponse.ok || !tokenData.refresh_token) return new Response('Google belum memberikan refresh token. Cabut akses SAMOEDRA ONE di akun Google lalu hubungkan ulang. Detail: ' + (tokenData.error_description || tokenData.error || 'token tidak tersedia'), {status:400});
+      await env.REMINDER_KV.put('DRIVE_REFRESH_TOKEN', tokenData.refresh_token);
+      const expires = Math.floor(Date.now()/1000) + 30*24*60*60;
+      const session = await createDriveSession(env.GOOGLE_CLIENT_SECRET, expires);
+      return new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Google Drive terhubung</title><body style="font:16px system-ui;padding:24px"><h2>Google Drive berhasil dihubungkan.</h2><p>Kembali ke SAMOEDRA ONE. Foto nota berikutnya akan diunggah otomatis.</p><a href="/">Kembali ke aplikasi</a></body>', {headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Set-Cookie':'samoedra_drive_session='+session+'; HttpOnly; Secure; SameSite=Lax; Path=/api/drive; Max-Age=2592000'}});
+    }
+
+    if (url.pathname === '/api/drive/upload' && request.method === 'POST') {
+      if (request.headers.get('Origin') !== url.origin || !(await hasDriveSession(request, env))) return Response.json({error:'Hubungkan Google Drive terlebih dahulu.'},{status:401,headers:noStoreHeaders()});
+      if (!env.REMINDER_KV) return Response.json({error:'Penyimpanan Worker belum tersedia.'},{status:503,headers:noStoreHeaders()});
+      const declaredLength = Number(request.headers.get('Content-Length') || 0);
+      if (declaredLength > 7*1024*1024) return Response.json({error:'Foto terlalu besar untuk diunggah.'},{status:413,headers:noStoreHeaders()});
+      let input;
+      try { input = await request.json(); } catch (_) { return Response.json({error:'Data foto tidak valid.'},{status:400,headers:noStoreHeaders()}); }
+      if (typeof input.photoDataUrl !== 'string' || !/^data:image\/(jpeg|png|webp);base64,/i.test(input.photoDataUrl) || typeof input.supplierName !== 'string' || !input.supplierName.trim()) return Response.json({error:'Foto atau nama supplier tidak valid.'},{status:400,headers:noStoreHeaders()});
+      try {
+        const result = await uploadReceiptToDrive(input, env);
+        return Response.json({ok:true,...result},{headers:noStoreHeaders()});
+      } catch (error) {
+        return Response.json({error:error.message || 'Gagal mengunggah foto ke Google Drive.'},{status:502,headers:noStoreHeaders()});
+      }
+    }
+
     if (url.pathname === '/api/ai/login' && request.method === 'POST') {
       if (request.headers.get('Origin') !== url.origin) return Response.json({ error: 'Asal permintaan tidak diizinkan.' }, { status: 403, headers: noStoreHeaders() });
       if (!env.AI_LOGIN_PASSWORD || !env.AI_SESSION_SECRET) return Response.json({ error: 'Login AI belum dikonfigurasi. Secret AI_LOGIN_PASSWORD dan AI_SESSION_SECRET harus dipasang di Cloudflare Worker.' }, { status: 503, headers: noStoreHeaders() });
@@ -630,3 +673,87 @@ async function runScheduledPushReminders(env) {
     }
   }
 }
+
+
+async function createDriveSession(secret, expires) {
+  const data = 'samoedra-drive-owner:' + expires;
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), {name:'HMAC',hash:'SHA-256'}, false, ['sign']);
+  const sig = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(data)));
+  return expires + '.' + bytesToBase64Url(sig);
+}
+
+async function hasDriveSession(request, env) {
+  if (!env.GOOGLE_CLIENT_SECRET) return false;
+  const match = (request.headers.get('Cookie') || '').match(/(?:^|;\\s*)samoedra_drive_session=([A-Za-z0-9._-]+)/);
+  if (!match) return false;
+  const parts = match[1].split('.');
+  if (parts.length !== 2 || !/^\\d{10}$/.test(parts[0])) return false;
+  const expires = Number(parts[0]);
+  if (expires <= Math.floor(Date.now()/1000) || expires > Math.floor(Date.now()/1000)+31*24*60*60) return false;
+  return (await createDriveSession(env.GOOGLE_CLIENT_SECRET, expires)) === match[1];
+}
+
+async function getDriveAccessToken(env) {
+  const refreshToken = await env.REMINDER_KV.get('DRIVE_REFRESH_TOKEN');
+  if (!refreshToken) throw new Error('Google Drive belum dihubungkan. Buka menu Hubungkan Google Drive.');
+  const response = await fetch('https://oauth2.googleapis.com/token', {method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:env.GOOGLE_CLIENT_ID,client_secret:env.GOOGLE_CLIENT_SECRET,refresh_token:refreshToken,grant_type:'refresh_token'})});
+  const data = await response.json();
+  if (!response.ok || !data.access_token) throw new Error('Token Google Drive gagal diperbarui. Hubungkan ulang Google Drive.');
+  return data.access_token;
+}
+
+async function driveFindOrCreateFolder(accessToken, name, parentId) {
+  const escaped = name.replace(/\\\\/g,'\\\\\\\\').replace(/'/g,"\\\\'");
+  const q = "mimeType='application/vnd.google-apps.folder' and name='" + escaped + "' and '" + parentId + "' in parents and trashed=false";
+  const listUrl = 'https://www.googleapis.com/drive/v3/files?' + new URLSearchParams({q,fields:'files(id,name)',pageSize:'10'}).toString();
+  const list = await fetch(listUrl,{headers:{Authorization:'Bearer '+accessToken}});
+  const data = await list.json();
+  if (!list.ok) throw new Error('Tidak bisa mencari folder Google Drive.');
+  if (data.files && data.files.length) return data.files[0].id;
+  const create = await fetch('https://www.googleapis.com/drive/v3/files',{method:'POST',headers:{Authorization:'Bearer '+accessToken,'Content-Type':'application/json'},body:JSON.stringify({name,mimeType:'application/vnd.google-apps.folder',parents:[parentId]})});
+  const folder = await create.json();
+  if (!create.ok || !folder.id) throw new Error('Gagal membuat folder ' + name + ' di Google Drive.');
+  return folder.id;
+}
+
+async function uploadReceiptToDrive(input, env) {
+  const accessToken = await getDriveAccessToken(env);
+  let rootId = await env.REMINDER_KV.get('DRIVE_ROOT_FOLDER_ID');
+  if (!rootId) {
+    const list = await fetch('https://www.googleapis.com/drive/v3/files?' + new URLSearchParams({q:"mimeType='application/vnd.google-apps.folder' and name='SAMOEDRA ONE' and trashed=false",fields:'files(id,name)',pageSize:'10'}),{headers:{Authorization:'Bearer '+accessToken}});
+    const data = await list.json();
+    if (!list.ok) throw new Error('Tidak bisa mencari folder utama di Google Drive.');
+    rootId = data.files?.[0]?.id;
+    if (!rootId) {
+      const created = await fetch('https://www.googleapis.com/drive/v3/files',{method:'POST',headers:{Authorization:'Bearer '+accessToken,'Content-Type':'application/json'},body:JSON.stringify({name:'SAMOEDRA ONE',mimeType:'application/vnd.google-apps.folder'})});
+      const folder = await created.json();
+      if (!created.ok || !folder.id) throw new Error('Gagal membuat folder utama SAMOEDRA ONE.');
+      rootId = folder.id;
+    }
+    await env.REMINDER_KV.put('DRIVE_ROOT_FOLDER_ID',rootId);
+  }
+  const receiptsId = await driveFindOrCreateFolder(accessToken,'Foto Tagihan',rootId);
+  const supplierKey = 'DRIVE_SUPPLIER_FOLDER:' + String(input.supplierId || input.supplierName).slice(0,180);
+  let supplierFolderId = await env.REMINDER_KV.get(supplierKey);
+  if (!supplierFolderId) {
+    supplierFolderId = await driveFindOrCreateFolder(accessToken,input.supplierName.trim().slice(0,120),receiptsId);
+    await env.REMINDER_KV.put(supplierKey,supplierFolderId);
+  }
+  const match = input.photoDataUrl.match(/^data:(image\\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/i);
+  if (!match) throw new Error('Format foto tidak didukung.');
+  const mime = match[1].toLowerCase();
+  const binary = atob(match[2]);
+  if (binary.length > 5*1024*1024) throw new Error('Ukuran foto melebihi 5 MB.');
+  const bytes = new Uint8Array(binary.length);
+  for (let i=0;i<binary.length;i++) bytes[i]=binary.charCodeAt(i);
+  const ext = mime.split('/')[1].replace('jpeg','jpg');
+  const safeName = (String(input.invoiceNumber || 'Tagihan') + '_' + String(input.issueDate || new Date().toISOString().slice(0,10)) + '_' + Date.now()).replace(/[^a-zA-Z0-9_-]/g,'_').slice(0,100);
+  const metadata = {name:safeName+'.'+ext,parents:[supplierFolderId]};
+  const boundary = 'samoedra_drive_' + crypto.randomUUID();
+  const body = '--'+boundary+'\\r\\nContent-Type: application/json; charset=UTF-8\\r\\n\\r\\n'+JSON.stringify(metadata)+'\\r\\n--'+boundary+'\\r\\nContent-Type: '+mime+'\\r\\nContent-Transfer-Encoding: base64\\r\\n\\r\\n'+match[2]+'\\r\\n--'+boundary+'--';
+  const uploaded = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink',{method:'POST',headers:{Authorization:'Bearer '+accessToken,'Content-Type':'multipart/related; boundary='+boundary},body});
+  const file = await uploaded.json();
+  if (!uploaded.ok || !file.id) throw new Error('Google Drive menolak foto nota.');
+  return {driveFileId:file.id,driveViewUrl:file.webViewLink || ''};
+}
+
