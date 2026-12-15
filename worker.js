@@ -183,6 +183,7 @@ export default {
       }
       const listed = await env.REMINDER_KV.list({ prefix: 'PUSH_SUB:', limit: 1000 });
       let sent = 0, failed = 0, attempted = 0;
+      const failureDetails = [];
       for (const key of listed.keys) {
         const sub = await env.REMINDER_KV.get(key.name, { type: 'json' });
         if (!sub?.endpoint || !sub?.keys?.p256dh || !sub?.keys?.auth) continue;
@@ -198,14 +199,18 @@ export default {
           else {
             failed++;
             if (response.status === 404 || response.status === 410) await env.REMINDER_KV.delete(key.name);
-            console.error('Tes push gagal:', response.status, (await response.text()).slice(0, 200));
+            const providerMessage = (await response.text()).slice(0, 200);
+            failureDetails.push({ status: response.status, reason: providerMessage || 'Penyedia push menolak permintaan tanpa keterangan.' });
+            console.error('Tes push gagal:', response.status, providerMessage);
           }
         } catch (error) {
           failed++;
-          console.error('Tes push gagal diproses:', error?.message || error);
+          const reason = String(error?.message || error || 'Kesalahan tidak diketahui').slice(0, 200);
+          failureDetails.push({ reason });
+          console.error('Tes push gagal diproses:', reason);
         }
       }
-      return Response.json({ ok: attempted > 0 && sent > 0, attempted, sent, failed, message: attempted ? 'Permintaan tes sudah diproses.' : 'Belum ada perangkat yang mengaktifkan notifikasi.' }, { headers: { ...corsHeaders, ...noStoreHeaders() } });
+      return Response.json({ ok: attempted > 0 && sent > 0, attempted, sent, failed, failureDetails: failureDetails.slice(0, 5), message: attempted ? (failed ? 'Sebagian atau seluruh pengiriman tes gagal. Periksa rincian kegagalan.' : 'Tes notifikasi berhasil dikirim.') : 'Belum ada perangkat yang mengaktifkan notifikasi.' }, { headers: { ...corsHeaders, ...noStoreHeaders() } });
     }
 
     if (url.pathname === '/api/sync-invoices' && request.method === 'POST') {
