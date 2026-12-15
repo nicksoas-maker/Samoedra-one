@@ -648,9 +648,13 @@ async function runScheduledPushReminders(env) {
     const remaining = Math.max(0, total - paid - credit);
     if (remaining <= 0 || inv.status === 'paid') continue;
     const days = diffDaysIso(today, inv.dueDate);
-    if (!(days === 3 || days === 0 || days < 0)) continue;
+    // Jadwal sesuai kesepakatan: H-1, hari H, dan terlambat hari ke-1 s.d. ke-3.
+    // Lewat dari 3 hari tidak mengirim notifikasi berulang.
+    if (!(days === 1 || days === 0 || days === -1 || days === -2 || days === -3)) continue;
     const supplier = supplierMap.get(inv.supplierId);
-    const label = days < 0 ? 'TERLAMBAT ' + Math.abs(days) + ' HARI' : days === 0 ? 'JATUH TEMPO HARI INI' : 'JATUH TEMPO 3 HARI LAGI';
+    const label = days < 0
+      ? 'TERLAMBAT ' + Math.abs(days) + ' HARI'
+      : days === 0 ? 'JATUH TEMPO HARI INI' : 'JATUH TEMPO BESOK';
     const payload = {
       title: 'Pengingat Tagihan SAMOEDRA ONE',
       body: (supplier?.name || 'Supplier') + ' • ' + (inv.invoiceNumber || 'Tagihan') + ' • ' + label + ' • Sisa ' + formatRupiah(remaining),
