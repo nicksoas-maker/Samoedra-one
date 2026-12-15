@@ -13,7 +13,7 @@ assert.match(app, /const APP_VERSION = 'V2.75';/);
 assert.match(app, /usaha: String\(d\.profile \|\| 'Perusahaan'\)/, 'Export defaults to a neutral business name');
 assert.match(app, /s31-color-summary/);
 assert.match(app, /s31-compact-menu-grid/);
-assert.match(app, /\['reminders'.*'Pengingat WA'\]/);
+assert.match(app, /\['reminders'.*'Tagihan Supplier'\]/);
 assert.match(app, /page === 'reminders'/);
 assert.match(app, /data-send-multi-reminder=/);
 assert.match(app, /data-action="sync-worker"/);
@@ -71,7 +71,7 @@ assert.match(sw, /samoedra-one-enterprise-v82/);
 
 assert.match(app, /\['ai'.*'AI SAMOEDRA'\]/);
 assert.match(app, /\['home'.*'Beranda'\]/);
-assert.match(app, /\['reminders'.*'Pengingat WA'\]/);
+assert.match(app, /\['reminders'.*'Tagihan Supplier'\]/);
 assert.match(app, /\['products'.*'Produk'\]/);
 assert.match(app, /\['datahub'.*'Data Master'\]/);
 assert.match(app, /page === 'home'/);
