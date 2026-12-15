@@ -455,7 +455,7 @@ async function render() {
         const rem = Math.max(0, Number(i.total) - Number(i.paidAmount));
         return `<tr>
           <td><div class="invoice-actions"><div class="actions invoice-actions-manage"><button class="btn light small" data-edit-invoice="${i.id}">Edit</button><button class="btn danger small" data-del-invoice="${i.id}">Hapus</button></div><div class="actions invoice-actions-main">${!paid ? `<button class="btn small" data-pay="${i.id}">Bayar</button><button class="btn light small" data-send-multi-reminder="${i.id}">Kirim ke internal</button>` : '<span class="muted">Pengingat stop</span>'}${!paid&&availableCredit>0?` <button class="btn light small" data-action="apply-supplier-credit" data-invoice-id="${i.id}">Gunakan kredit (${fmt(availableCredit)})</button>`:''}${Number(i.supplierCredit||0)>0?` <button class="btn light small" data-action="settle-supplier-credit" data-invoice-id="${i.id}">Terima uang (${fmt(i.supplierCredit)})</button>`:''}</div></div></td>
-          <td><b>${esc(s?.name || '-')}</b><div class="muted">No: ${esc(i.invoiceNumber || '-')}${i.notes ? ' • ' + esc(i.notes) : ''}</div></td>
+          <td><b>${esc(s?.name || '-')}</b><div class="muted">No: ${esc(i.invoiceNumber || '-')}${i.notes ? ' • ' + esc(i.notes) : ''}</div>${i.receiptPhoto ? '<button class="btn light small" type="button" data-view-invoice-receipt="'+esc(i.id)+'">Lihat foto nota</button>' : ''}</td>
           <td>${esc(formatIndoDate(i.issueDate))}</td>
           <td>${esc(formatIndoDate(i.dueDate))}</td>
           <td>${fmt(i.total)}</td>
@@ -589,6 +589,17 @@ function focusFirstFormField() {
       }
     }, 50);
   });
+}
+
+async function compressReceiptPhoto(file) {
+  if (!file || !String(file.type||'').startsWith('image/')) return '';
+  if (file.size > 12 * 1024 * 1024) throw new Error('Foto nota maksimal 12 MB.');
+  const source = await new Promise((resolve,reject) => { const reader = new FileReader(); reader.onload=()=>resolve(reader.result); reader.onerror=()=>reject(new Error('Foto nota gagal dibaca.')); reader.readAsDataURL(file); });
+  const img = await new Promise((resolve,reject) => { const image = new Image(); image.onload=()=>resolve(image); image.onerror=()=>reject(new Error('Format foto tidak dapat dibuka.')); image.src=source; });
+  const scale = Math.min(1, 1600 / Math.max(img.width, img.height));
+  const canvas = document.createElement('canvas'); canvas.width=Math.max(1,Math.round(img.width*scale)); canvas.height=Math.max(1,Math.round(img.height*scale));
+  canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+  return canvas.toDataURL('image/jpeg',0.78);
 }
 
 function modalForm(title, body, submit) {
@@ -860,9 +871,12 @@ async function action(a, trigger) {
     }
     modalForm(
       'Catat tagihan supplier',
-      `<div class="formgrid">${selectField('Supplier', 'supplierId', d.suppliers.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join(''))}${field('Nomor tagihan (opsional)', 'invoiceNumber', 'text', false, 'placeholder="Kosongkan untuk otomatis"')}${field('Tanggal tagihan', 'issueDate', 'date', true, `value="${today()}"`)}${field('Tanggal jatuh tempo', 'dueDate', 'date', true, `value="${today()}"`)}${field('Total tagihan (Rp)', 'total', 'number', true, 'min="1" step="1"')}<div class="field full"><label>Catatan</label><textarea name="notes" rows="2"></textarea></div></div>`,
+      `<div class="formgrid">${selectField('Supplier', 'supplierId', d.suppliers.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join(''))}${field('Nomor tagihan (opsional)', 'invoiceNumber', 'text', false, 'placeholder="Kosongkan untuk otomatis"')}${field('Tanggal tagihan', 'issueDate', 'date', true, `value="${today()}"`)}${field('Tanggal jatuh tempo', 'dueDate', 'date', true, `value="${today()}"`)}${field('Total tagihan (Rp)', 'total', 'number', true, 'min="1" step="1"')}<div class="field full"><label>Foto nota (opsional)</label><input name="receiptPhotoFile" type="file" accept="image/*" capture="environment"><small class="muted">Ambil foto nota atau pilih dari galeri. Foto diperkecil otomatis.</small></div><div class="field full"><label>Catatan</label><textarea name="notes" rows="2"></textarea></div></div>`,
       async (f) => {
-        const created = await S.addInvoice(Object.fromEntries(f.entries()));
+        const values = Object.fromEntries(f.entries());
+        values.receiptPhoto = await compressReceiptPhoto(f.get('receiptPhotoFile'));
+        delete values.receiptPhotoFile;
+        const created = await S.addInvoice(values);
         await syncInvoicesAfterLocalSave();
         return created;
       }
@@ -1127,6 +1141,16 @@ document.addEventListener('click', async (e) => {
     return;
   }
 
+  const receiptEl = findAttrTarget(e, 'data-view-invoice-receipt');
+  const receiptId = receiptEl?.getAttribute('data-view-invoice-receipt');
+  if (receiptId) {
+    const invoice = (await S.listInvoices()).find(x => x.id === receiptId);
+    if (!invoice?.receiptPhoto) return toast('Foto nota tidak ditemukan');
+    modal = '<div class="modal" id="modal"><div class="modalbox"><div class="modalhead"><h3>Foto nota tagihan</h3><button class="close" data-action="close">✕</button></div><img src="'+invoice.receiptPhoto+'" alt="Foto nota tagihan" style="display:block;width:100%;height:auto;max-height:70vh;object-fit:contain;border-radius:12px"><div class="actions" style="margin-top:14px"><button class="btn light" type="button" data-action="close">Tutup</button></div></div></div>';
+    await render();
+    return;
+  }
+
   const editInvoiceEl = findAttrTarget(e, 'data-edit-invoice');
   const editInvoiceId = editInvoiceEl?.getAttribute('data-edit-invoice');
   if (editInvoiceId) {
@@ -1135,8 +1159,8 @@ document.addEventListener('click', async (e) => {
     const suppliers = await S.listSuppliers();
     const supplierOptions = suppliers.map(s => '<option value="'+esc(s.id)+'" '+(s.id===invoice.supplierId?'selected':'')+'>'+esc(s.name)+'</option>').join('');
     modalForm('Edit tagihan supplier',
-      '<div class="formgrid">'+selectField('Supplier','supplierId',supplierOptions)+field('Nomor tagihan','invoiceNumber','text',true,'maxlength="80" value="'+esc(invoice.invoiceNumber||'')+'"')+field('Tanggal tagihan','issueDate','date',true,'value="'+esc(invoice.issueDate||'')+'"')+field('Tanggal jatuh tempo','dueDate','date',true,'value="'+esc(invoice.dueDate||'')+'"')+field('Total tagihan (Rp)','total','number',true,'min="1" step="1" value="'+Number(invoice.total||0)+'"')+'<div class="field full"><label>Catatan</label><textarea name="notes" rows="2">'+esc(invoice.notes||'')+'</textarea></div></div><div class="notice">Edit hanya tersedia sebelum ada pembayaran, pembelian, retur, atau penggunaan kredit supplier pada tagihan ini.</div>',
-      async f => { const result=await S.updateInvoice(editInvoiceId,Object.fromEntries(f.entries())); await syncInvoicesAfterLocalSave(); return result; }
+      '<div class="formgrid">'+selectField('Supplier','supplierId',supplierOptions)+field('Nomor tagihan','invoiceNumber','text',true,'maxlength="80" value="'+esc(invoice.invoiceNumber||'')+'"')+field('Tanggal tagihan','issueDate','date',true,'value="'+esc(invoice.issueDate||'')+'"')+field('Tanggal jatuh tempo','dueDate','date',true,'value="'+esc(invoice.dueDate||'')+'"')+field('Total tagihan (Rp)','total','number',true,'min="1" step="1" value="'+Number(invoice.total||0)+'"')+'<div class="field full"><label>Foto nota (opsional)</label><input name="receiptPhotoFile" type="file" accept="image/*" capture="environment"><small class="muted">'+(invoice.receiptPhoto?'Foto nota sudah tersimpan. Pilih foto baru untuk menggantinya.':'Ambil foto nota atau pilih dari galeri.')+'</small></div><div class="field full"><label>Catatan</label><textarea name="notes" rows="2">'+esc(invoice.notes||'')+'</textarea></div></div><div class="notice">Edit hanya tersedia sebelum ada pembayaran, pembelian, retur, atau penggunaan kredit supplier pada tagihan ini.</div>',
+      async f => { const values=Object.fromEntries(f.entries()); const photo=await compressReceiptPhoto(f.get('receiptPhotoFile')); delete values.receiptPhotoFile; if(photo) values.receiptPhoto=photo; const result=await S.updateInvoice(editInvoiceId,values); await syncInvoicesAfterLocalSave(); return result; }
     );
     return;
   }
