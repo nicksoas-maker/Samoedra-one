@@ -1392,3 +1392,42 @@ body.ai-workspace .notice{flex:0 0 auto;font-size:10px;padding:8px 11px}
   }
   .reminder-table td{min-width:0!important}
 }
+
+
+/* V2.79 — compact horizontal action strip inside each reminder card */
+@media(max-width:760px){
+  .reminder-table td:last-child{overflow:hidden!important}
+  .reminder-actions{
+    display:flex!important;
+    flex-direction:row!important;
+    align-items:center!important;
+    gap:7px!important;
+    width:100%!important;
+    min-width:0!important;
+    overflow-x:auto!important;
+    overflow-y:hidden!important;
+    padding:2px 0 5px!important;
+    -webkit-overflow-scrolling:touch;
+    scrollbar-width:none;
+  }
+  .reminder-actions::-webkit-scrollbar{display:none}
+  .reminder-actions-manage,.reminder-actions-main{
+    display:flex!important;
+    flex:0 0 auto!important;
+    grid-template-columns:none!important;
+    gap:6px!important;
+    margin:0!important;
+    padding:0!important;
+    border:0!important;
+  }
+  .reminder-actions .btn{
+    flex:0 0 auto!important;
+    width:auto!important;
+    min-width:62px!important;
+    min-height:32px!important;
+    padding:7px 10px!important;
+    font-size:10px!important;
+    white-space:nowrap!important;
+    overflow-wrap:normal!important;
+  }
+}
