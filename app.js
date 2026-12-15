@@ -122,7 +122,7 @@ function buildReminderMessage(invoice, supplier) {
   const creditAmt = Number(invoice.creditApplied || 0);
   const remaining = Math.max(0, total - paidAmt - creditAmt);
   const statusLine = dLeft < 0
-    ? `🔴 TERLAMBAT ${Math.abs(dLeft)} HARI`
+    ? String.fromCodePoint(0x1F534) + ` TERLAMBAT ${Math.abs(dLeft)} HARI`
     : statusText;
   return [
     'PENGINGAT TAGIHAN',
@@ -133,7 +133,7 @@ function buildReminderMessage(invoice, supplier) {
     `Total: ${fmt(total)}`,
     `Dibayar: ${fmt(paidAmt)}`,
     `Sisa: ${fmt(remaining)}`
-  ].join('\\n');
+  ].join('\n');
 }
 
 
