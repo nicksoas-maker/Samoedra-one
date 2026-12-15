@@ -83,7 +83,7 @@ export function updateSupplier(supplierId,values){
   return row;
  });
 }
-export function addInvoice(v){return withSaleMutationLock(async()=>{const suppliers=await listSuppliers();if(!suppliers.some(s=>s.id===v.supplierId))throw Error('Pilih supplier');if(!validIsoDate(v.issueDate)||!validIsoDate(v.dueDate))throw Error('Tanggal faktur atau jatuh tempo tidak valid');if(v.dueDate<v.issueDate)throw Error('Tanggal jatuh tempo tidak boleh sebelum tanggal faktur');const rawNum=String(v.invoiceNumber||'').trim();const number=rawNum||`TAG-${Date.now().toString(36).toUpperCase()}`;if(rawNum&&(await listInvoices()).some(x=>x.supplierId===v.supplierId&&String(x.invoiceNumber||'').toLowerCase()===number.toLowerCase()))throw Error('Nomor faktur sudah ada untuk supplier ini');const total=Number(v.total);if(!Number.isSafeInteger(total)||total<=0||total>100000000000)throw Error('Nominal faktur tidak valid');const row={id:id(),supplierId:v.supplierId,invoiceNumber:number,issueDate:v.issueDate,dueDate:v.dueDate,total,paidAmount:0,status:'unpaid',notes:String(v.notes||'').trim(),createdAt:new Date().toISOString()};await db.put('invoices',row);return row;});}
+export function addInvoice(v){return withSaleMutationLock(async()=>{const suppliers=await listSuppliers();if(!suppliers.some(s=>s.id===v.supplierId))throw Error('Pilih supplier');if(!validIsoDate(v.issueDate)||!validIsoDate(v.dueDate))throw Error('Tanggal faktur atau jatuh tempo tidak valid');if(v.dueDate<v.issueDate)throw Error('Tanggal jatuh tempo tidak boleh sebelum tanggal faktur');const rawNum=String(v.invoiceNumber||'').trim();const number=rawNum||`TAG-${Date.now().toString(36).toUpperCase()}`;if(rawNum&&(await listInvoices()).some(x=>x.supplierId===v.supplierId&&String(x.invoiceNumber||'').toLowerCase()===number.toLowerCase()))throw Error('Nomor faktur sudah ada untuk supplier ini');const total=Number(v.total);if(!Number.isSafeInteger(total)||total<=0||total>100000000000)throw Error('Nominal faktur tidak valid');const row={id:id(),supplierId:v.supplierId,invoiceNumber:number,issueDate:v.issueDate,dueDate:v.dueDate,total,paidAmount:0,status:'unpaid',notes:String(v.notes||'').trim(),receiptPhoto:String(v.receiptPhoto||''),createdAt:new Date().toISOString()};await db.put('invoices',row);return row;});}
 async function addPaymentUnlocked(invoiceId,amount,date=today(),note=''){
  const n=Number(amount);
  if(!Number.isSafeInteger(n)||n<=0)throw Error('Nominal pembayaran tidak valid');if(!validIsoDate(date))throw Error('Tanggal pembayaran tidak valid');
@@ -147,7 +147,7 @@ export function updateInvoice(iid,v){
   const number=String(v.invoiceNumber||'').trim();if(!number)throw Error('Nomor tagihan wajib diisi');
   if((await listInvoices()).some(x=>x.id!==iid&&x.supplierId===v.supplierId&&String(x.invoiceNumber||'').toLowerCase()===number.toLowerCase()))throw Error('Nomor faktur sudah ada untuk supplier ini');
   const total=Number(v.total);if(!Number.isSafeInteger(total)||total<=0||total>100000000000)throw Error('Nominal faktur tidak valid');
-  const row={...old,supplierId:v.supplierId,invoiceNumber:number,issueDate:v.issueDate,dueDate:v.dueDate,total,notes:String(v.notes||'').trim(),updatedAt:new Date().toISOString()};
+  const row={...old,supplierId:v.supplierId,invoiceNumber:number,issueDate:v.issueDate,dueDate:v.dueDate,total,notes:String(v.notes||'').trim(),receiptPhoto:v.receiptPhoto===undefined?String(old.receiptPhoto||''):String(v.receiptPhoto||''),updatedAt:new Date().toISOString()};
   await db.put('invoices',row);return row;
  });
 }
