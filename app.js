@@ -52,6 +52,35 @@ function toast(msg) {
   setTimeout(() => n.remove(), 2800);
 }
 
+
+async function uploadReceiptPhotoToDrive(photoDataUrl, invoiceValues) {
+  if (!photoDataUrl) return null;
+  try {
+    const suppliers = await S.listSuppliers();
+    const supplier = suppliers.find(x => x.id === invoiceValues.supplierId);
+    if (!supplier) throw new Error('Supplier tidak ditemukan.');
+    const response = await fetch('/api/drive/upload', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      credentials:'same-origin',
+      body:JSON.stringify({
+        photoDataUrl,
+        supplierId:supplier.id,
+        supplierName:supplier.name,
+        invoiceNumber:invoiceValues.invoiceNumber || '',
+        issueDate:invoiceValues.issueDate || ''
+      })
+    });
+    const result = await response.json();
+    if (!response.ok || !result.ok) throw new Error(result.error || 'Unggah Google Drive gagal.');
+    toast('Foto nota berhasil masuk Google Drive.');
+    return {driveFileId:result.driveFileId,driveViewUrl:result.driveViewUrl};
+  } catch (error) {
+    toast('Foto tetap tersimpan di HP. Google Drive belum terhubung atau unggah gagal.');
+    return null;
+  }
+}
+
 async function syncInvoicesAfterLocalSave() {
   const cfg = await S.getReminderConfig();
   if (!cfg.workerUrl) {
@@ -465,7 +494,7 @@ async function render() {
         </tr>`;
       });
 
-    content = `<div class="welcome"><div><h1>Tagihan supplier</h1><div class="muted">Catat tagihan, pantau jatuh tempo, dan pembayaran</div></div><button class="btn gold" data-action="new-invoice">+ Tagihan</button></div><div class="section-head"><input class="search" id="search" placeholder="Cari supplier / no. tagihan / catatan" value="${esc(search)}"></div>${table(['Aksi', 'Supplier / Tagihan', 'Tanggal', 'Jatuh tempo', 'Total', 'Dibayar', 'Sisa', 'Status'], rows, 'Belum ada tagihan supplier.')}`;
+    content = `<div class="welcome"><div><h1>Tagihan supplier</h1><div class="muted">Catat tagihan, pantau jatuh tempo, dan pembayaran</div></div><div class="actions"><a class="btn light" href="/api/drive/connect">Hubungkan Google Drive</a><button class="btn gold" data-action="new-invoice">+ Tagihan</button></div></div><div class="section-head"><input class="search" id="search" placeholder="Cari supplier / no. tagihan / catatan" value="${esc(search)}"></div>${table(['Aksi', 'Supplier / Tagihan', 'Tanggal', 'Jatuh tempo', 'Total', 'Dibayar', 'Sisa', 'Status'], rows, 'Belum ada tagihan supplier.')}`;
   } else if (page === 'cashflow') {
     const rows = d.cashflows
       .sort((a, b) => b.date.localeCompare(a.date))
@@ -876,6 +905,10 @@ async function action(a, trigger) {
         const values = Object.fromEntries(f.entries());
         values.receiptPhoto = await compressReceiptPhoto(f.get('receiptPhotoFile'));
         delete values.receiptPhotoFile;
+        if (values.receiptPhoto) {
+          const drive = await uploadReceiptPhotoToDrive(values.receiptPhoto, values);
+          if (drive) Object.assign(values, drive);
+        }
         const created = await S.addInvoice(values);
         await syncInvoicesAfterLocalSave();
         return created;
@@ -1160,7 +1193,7 @@ document.addEventListener('click', async (e) => {
     const supplierOptions = suppliers.map(s => '<option value="'+esc(s.id)+'" '+(s.id===invoice.supplierId?'selected':'')+'>'+esc(s.name)+'</option>').join('');
     modalForm('Edit tagihan supplier',
       '<div class="formgrid">'+selectField('Supplier','supplierId',supplierOptions)+field('Nomor tagihan','invoiceNumber','text',true,'maxlength="80" value="'+esc(invoice.invoiceNumber||'')+'"')+field('Tanggal tagihan','issueDate','date',true,'value="'+esc(invoice.issueDate||'')+'"')+field('Tanggal jatuh tempo','dueDate','date',true,'value="'+esc(invoice.dueDate||'')+'"')+field('Total tagihan (Rp)','total','number',true,'min="1" step="1" value="'+Number(invoice.total||0)+'"')+'<div class="field full"><label>Foto nota (opsional)</label><input name="receiptPhotoFile" type="file" accept="image/*" capture="environment"><small class="muted">'+(invoice.receiptPhoto?'Foto nota sudah tersimpan. Pilih foto baru untuk menggantinya.':'Ambil foto nota atau pilih dari galeri.')+'</small></div><div class="field full"><label>Catatan</label><textarea name="notes" rows="2">'+esc(invoice.notes||'')+'</textarea></div></div><div class="notice">Edit hanya tersedia sebelum ada pembayaran, pembelian, retur, atau penggunaan kredit supplier pada tagihan ini.</div>',
-      async f => { const values=Object.fromEntries(f.entries()); const photo=await compressReceiptPhoto(f.get('receiptPhotoFile')); delete values.receiptPhotoFile; if(photo) values.receiptPhoto=photo; const result=await S.updateInvoice(editInvoiceId,values); await syncInvoicesAfterLocalSave(); return result; }
+      async f => { const values=Object.fromEntries(f.entries()); const photo=await compressReceiptPhoto(f.get('receiptPhotoFile')); delete values.receiptPhotoFile; if(photo) { values.receiptPhoto=photo; const drive=await uploadReceiptPhotoToDrive(photo,values); if(drive) Object.assign(values,drive); } const result=await S.updateInvoice(editInvoiceId,values); await syncInvoicesAfterLocalSave(); return result; }
     );
     return;
   }
