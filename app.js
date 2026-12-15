@@ -121,20 +121,19 @@ function buildReminderMessage(invoice, supplier) {
   const paidAmt = Number(invoice.paidAmount || 0);
   const creditAmt = Number(invoice.creditApplied || 0);
   const remaining = Math.max(0, total - paidAmt - creditAmt);
+  const statusLine = dLeft < 0
+    ? `🔴 TERLAMBAT ${Math.abs(dLeft)} HARI`
+    : statusText;
   return [
-    '🔔 PENGINGAT TAGIHAN SAMOEDRA ONE',
-    '',
+    'PENGINGAT TAGIHAN',
+    statusLine,
     `Supplier: ${supplier?.name || 'Supplier'}`,
-    `Nomor Tagihan: ${invoice.invoiceNumber || '-'}`,
+    `Tanggal Faktur: ${formatIndoDate(invoice.issueDate)}`,
     `Jatuh Tempo: ${formatIndoDate(invoice.dueDate)}`,
-    `Total Tagihan: ${fmt(total)}`,
-    `Sudah Dibayar: ${fmt(paidAmt)}`,
-    `Kredit Supplier: ${fmt(creditAmt)}`,
-    `Sisa Tagihan: ${fmt(remaining)}`,
-    `Status: ${statusText}`,
-    '',
-    'Mohon konfirmasi rencana pembayaran. Terima kasih.'
-  ].join('\n');
+    `Total: ${fmt(total)}`,
+    `Dibayar: ${fmt(paidAmt)}`,
+    `Sisa: ${fmt(remaining)}`
+  ].join('\\n');
 }
 
 
