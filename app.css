@@ -1478,3 +1478,22 @@ body.ai-workspace .notice{flex:0 0 auto;font-size:10px;padding:8px 11px}
   .reminder-actions{gap:4px!important}
   .reminder-actions .btn{font-size:9px!important;padding:5px 2px!important}
 }
+
+
+/* V2.82 — comfortable two-row actions, only on Supplier Reminders */
+@media(max-width:760px){
+  .reminder-table .reminder-actions{
+    display:grid!important;
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    gap:7px!important;
+    min-width:0!important;
+    width:100%!important;
+  }
+  .reminder-table .reminder-actions-manage,
+  .reminder-table .reminder-actions-main{display:contents!important}
+  .reminder-table .reminder-actions .btn{
+    width:100%!important;min-width:0!important;min-height:40px!important;
+    padding:8px 6px!important;font-size:11px!important;line-height:1.2!important;
+    white-space:normal!important;border-radius:10px!important;
+  }
+}
