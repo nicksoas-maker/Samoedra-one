@@ -1431,3 +1431,50 @@ body.ai-workspace .notice{flex:0 0 auto;font-size:10px;padding:8px 11px}
     overflow-wrap:normal!important;
   }
 }
+
+
+/* V2.80 — polished compact supplier reminder cards */
+@media(max-width:760px){
+  body:has(.reminder-table) .wrap{padding:10px 8px 86px!important}
+  .reminder-table tbody{gap:9px!important}
+  .reminder-table tr{
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;
+    gap:0 12px!important;
+    padding:11px 13px!important;
+    border:1px solid #dce8f1!important;
+    border-radius:14px!important;
+    background:#fff!important;
+    box-shadow:0 2px 9px #153e5c0d!important;
+  }
+  .reminder-table td{padding:6px 2px!important;font-size:12px!important;line-height:1.35}
+  .reminder-table td:before{font-size:9px!important;letter-spacing:.45px!important;color:#7b8d9b!important}
+  .reminder-table td:first-child{padding:1px 2px 8px!important}
+  .reminder-table td:first-child b{font-size:15px!important;font-weight:750!important;color:#173d58!important}
+  .reminder-table td:first-child .muted{font-size:10px!important;margin-top:2px}
+  .reminder-table td:nth-child(2),.reminder-table td:nth-child(3){align-self:start}
+  .reminder-table td:nth-child(3) .badge{display:inline-block;max-width:100%;padding:7px 9px!important;font-size:10px!important;line-height:1.25!important;white-space:normal!important;border-radius:10px!important}
+  .reminder-table td:nth-child(4){grid-column:1/-1;padding:8px 2px!important;margin-top:3px;border-top:1px solid #e8eef3}
+  .reminder-table td:nth-child(4):before{margin-bottom:3px!important}
+  .reminder-table .amount{font-size:17px!important;font-weight:800!important;color:#183f5b!important}
+  .reminder-table td:last-child{grid-column:1/-1;padding:9px 0 1px!important;margin:0!important;border-top:1px solid #e8eef3}
+  .reminder-actions{
+    display:grid!important;
+    grid-template-columns:repeat(4,minmax(0,1fr))!important;
+    gap:6px!important;
+    width:100%!important;
+    min-width:0!important;
+    overflow:visible!important;
+    padding:0!important;
+  }
+  .reminder-actions-manage,.reminder-actions-main{display:contents!important}
+  .reminder-actions .btn{
+    width:100%!important;min-width:0!important;min-height:36px!important;
+    padding:6px 3px!important;font-size:10px!important;line-height:1.15!important;
+    white-space:normal!important;border-radius:9px!important;
+  }
+}
+@media(max-width:360px){
+  .reminder-table tr{padding:9px 10px!important}
+  .reminder-actions{gap:4px!important}
+  .reminder-actions .btn{font-size:9px!important;padding:5px 2px!important}
+}
