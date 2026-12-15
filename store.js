@@ -464,7 +464,7 @@ export async function syncInvoicesToWorker(){
         reminderEnabled:cfg.reminderEnabled,
         syncedAt:new Date().toISOString(),
         suppliers,
-        invoices
+        invoices: invoices.map(({receiptPhoto, ...invoice}) => invoice)
       })
     });
     json=await res.json().catch(()=>({}));
