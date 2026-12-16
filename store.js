@@ -548,8 +548,8 @@ export function addProduct(values){
  return withSaleMutationLock(async()=>{
   const name=String(values.name||'').trim(),supplierId=String(values.supplierId||'');if(!name)throw Error('Nama produk wajib diisi');
   const supplier=(await listSuppliers()).find(x=>x.id===supplierId);if(!supplier)throw Error('Pilih supplier produk');
-  if((await listProducts()).some(x=>x.distributorId===supplierId&&String(x.name||'').trim().toLocaleLowerCase('id-ID')===name.toLocaleLowerCase('id-ID')))throw Error('Produk sudah terdaftar pada supplier ini');
   const unit=String(values.unit||'pcs').trim();if(!unit||unit.length>30)throw Error('Satuan produk tidak valid');
+  if((await listProducts()).some(x=>x.distributorId===supplierId&&String(x.name||'').trim().toLocaleLowerCase('id-ID')===name.toLocaleLowerCase('id-ID')&&String(x.unit||'pcs').trim().toLocaleLowerCase('id-ID')===unit.toLocaleLowerCase('id-ID')))throw Error('Produk dengan nama dan satuan ini sudah terdaftar pada supplier');
   const stock=Number(values.stock??0);if(!Number.isSafeInteger(stock)||stock<0)throw Error('Stok awal harus berupa bilangan bulat nol atau lebih');
   const costPrice=validNonNegativeMoney(values.costPrice??0,'Harga modal'),sellPrice=validNonNegativeMoney(values.sellPrice??0,'Harga jual');
   const row={id:id(),name,distributorId:supplier.id,distributorName:supplier.name,sku:String(values.sku||'').trim(),unit,stock,costPrice,sellPrice,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
@@ -562,8 +562,8 @@ export function updateProduct(productId,values){
   const old=(await listProducts()).find(x=>x.id===productId);if(!old)throw Error('Produk tidak ditemukan');
   const name=String(values.name||'').trim();if(!name)throw Error('Nama produk wajib diisi');
   const supplierId=String(values.supplierId||old.distributorId||''),supplier=(await listSuppliers()).find(x=>x.id===supplierId);if(!supplier)throw Error('Pilih supplier produk');
-  const duplicate=(await listProducts()).some(x=>x.id!==productId&&x.distributorId===supplierId&&String(x.name||'').trim().toLocaleLowerCase('id-ID')===name.toLocaleLowerCase('id-ID'));if(duplicate)throw Error('Produk sudah terdaftar pada supplier ini');
   const unit=String(values.unit||old.unit||'pcs').trim();if(!unit||unit.length>30)throw Error('Satuan produk tidak valid');
+  const duplicate=(await listProducts()).some(x=>x.id!==productId&&x.distributorId===supplierId&&String(x.name||'').trim().toLocaleLowerCase('id-ID')===name.toLocaleLowerCase('id-ID')&&String(x.unit||'pcs').trim().toLocaleLowerCase('id-ID')===unit.toLocaleLowerCase('id-ID'));if(duplicate)throw Error('Produk dengan nama dan satuan ini sudah terdaftar pada supplier');
   const stock=Number(old.stock??0),costPrice=validNonNegativeMoney(values.costPrice??old.costPrice??0,'Harga modal'),sellPrice=validNonNegativeMoney(values.sellPrice??old.sellPrice??0,'Harga jual');
   const row={...old,name,distributorId:supplierId,distributorName:supplier.name,sku:String(values.sku??old.sku??'').trim(),unit,costPrice,sellPrice,stock,updatedAt:new Date().toISOString()};await db.put('promoProducts',row);return row;
  });
