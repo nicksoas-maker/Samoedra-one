@@ -93,10 +93,13 @@ export function importMasterCSV(text) {
   });
 
   // Supplier dan distributor adalah satu master; baris lama keduanya digabungkan.
-  for (const r of normalized.filter(x => x.type === 'distributor' || x.type === 'supplier')) {
-    const k = key(r.name);
+  for (const r of normalized.filter(x => x.type === 'distributor' || x.type === 'supplier' || (x.type === 'produk' && !x.distributorName))) {
+    // Produk tanpa supplier dimasukkan ke supplier penampung agar tetap kompatibel
+    // dengan modul stok, pembelian, dan promo yang membutuhkan relasi supplier.
+    const supplierName = (r.type === 'produk' && !r.distributorName) ? 'Belum Ditentukan' : r.name;
+    const k = key(supplierName);
     if (existing.distributor.has(k)) continue;
-    const item = { id: makeId(), name: r.name, phone:r.phone, notes:r.notes, createdAt: new Date().toISOString() };
+    const item = { id: makeId(), name: supplierName, phone:r.phone, notes:r.notes, createdAt: new Date().toISOString() };
     existing.distributor.set(k, item);
     existing.supplier.add(k);
     staged.suppliers.push(item);
@@ -107,7 +110,7 @@ export function importMasterCSV(text) {
       const k = key(r.name); if (existing.pelanggan.has(k)) continue;
       existing.pelanggan.add(k); staged.promoCustomers.push({ id:makeId(),name:r.name,phone:r.phone,address:r.address,notes:r.notes,createdAt:new Date().toISOString() });
     } else if (r.type === 'produk') {
-      const distributor = existing.distributor.get(key(r.distributorName));
+      const distributor = existing.distributor.get(key(r.distributorName || 'Belum Ditentukan'));
       if (!distributor) throw new Error('Supplier "' + r.distributorName + '" untuk produk "' + r.name + '" belum terdaftar (baris ' + r.line + ').');
       const k = key(distributor.id) + '::' + key(r.name) + '::' + key(r.unit); if (existing.produk.has(k)) continue;
       existing.produk.add(k);
