@@ -396,7 +396,6 @@ async function render() {
     const customers=await S.listPromoCustomers();
     const products=await S.listPromoProducts();
     const suppliers=await S.listSuppliers();
-    const historicalProductNames=await S.listHistoricalProductNames();
     const customerRows=customers.slice().sort((a,b)=>a.name.localeCompare(b.name,'id')).map(x=>'<tr><td><b>'+esc(x.name)+'</b><div class="muted">'+esc(x.phone||'-')+(x.address?' • '+esc(x.address):'')+'</div></td><td><div class="actions"><button class="btn light small" data-edit-customer="'+esc(x.id)+'">Edit</button><button class="btn danger small" data-del-customer="'+esc(x.id)+'">Hapus</button></div></td></tr>');
     const supplierMap=new Map(suppliers.map(x=>[x.id,x.name]));
     const productRows=products.slice().sort((a,b)=>a.name.localeCompare(b.name,'id')).map(x=>'<tr><td><b>'+esc(x.name)+'</b><div class="muted">'+esc(x.sku||'-')+'</div></td><td>'+esc(supplierMap.get(x.distributorId)||x.distributorName||'-')+'</td><td>'+Number(x.stock||0)+' '+esc(x.unit||'pcs')+'</td><td>'+fmt(x.sellPrice||0)+'</td><td><div class="actions"><button class="btn light small" data-edit-product="'+esc(x.id)+'">Edit</button><button class="btn danger small" data-del-product="'+esc(x.id)+'">Hapus</button></div></td></tr>');
