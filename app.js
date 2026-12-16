@@ -391,7 +391,7 @@ async function render() {
     const suppliers=await S.listSuppliers();
     const supplierMap=new Map(suppliers.map(x=>[x.id,x.name]));
     const productRows=products.slice().sort((a,b)=>a.name.localeCompare(b.name,'id')).filter(x=>(x.name+' '+(x.sku||'')+' '+(x.distributorName||'')).toLocaleLowerCase('id-ID').includes(search.toLocaleLowerCase('id-ID'))).map(x=>'<tr><td><b>'+esc(x.name)+'</b><div class="muted">'+esc(x.sku||'-')+'</div></td><td>'+esc(supplierMap.get(x.distributorId)||x.distributorName||'-')+'</td><td>'+Number(x.stock||0)+' '+esc(x.unit||'pcs')+'</td><td>'+fmt(x.sellPrice||0)+'</td><td><div class="actions"><button class="btn light small" data-edit-product="'+esc(x.id)+'">Edit</button><button class="btn danger small" data-del-product="'+esc(x.id)+'">Hapus</button></div></td></tr>');
-    content='<div class="welcome"><div><h1>Produk</h1><div class="muted">Pusat pengelolaan barang, harga, satuan, stok, dan supplier.</div></div><div class="actions"><button class="btn light" data-action="import-products">Impor Produk (CSV Excel)</button><button class="btn gold" data-action="new-master-product">+ Produk</button></div></div><input id="productMasterImportFile" type="file" accept=".csv,text/csv" hidden><div class="section notice">Impor produk dari file CSV hasil penyimpanan Excel. Kolom: jenis, nama, supplier (boleh kosong), kode_produk, satuan, stok, harga_modal, harga_jual. Data lama tidak dihapus.</div><div class="section-head"><input class="search" id="search" placeholder="Cari nama produk, SKU, atau supplier..." value="'+esc(search)+'"></div>'+table(['Produk / SKU','Supplier','Stok','Harga jual','Aksi'],productRows,'Belum ada produk. Tambahkan produk pertama dan hubungkan dengan supplier.');
+    content='<div class="welcome"><div><h1>Produk</h1><div class="muted">Pusat pengelolaan barang, harga, satuan, stok, dan supplier.</div></div><div class="actions"><button class="btn light" data-action="download-product-template">Unduh Template</button><button class="btn light" data-action="import-products">Impor Produk (CSV Excel)</button><button class="btn gold" data-action="new-master-product">+ Produk</button></div></div><input id="productMasterImportFile" type="file" accept=".csv,text/csv" hidden><div class="section notice">Impor produk dari file CSV hasil penyimpanan Excel. Kolom: jenis, nama, supplier (boleh kosong), kode_produk, satuan, stok, harga_modal, harga_jual. Data lama tidak dihapus.</div><div class="section-head"><input class="search" id="search" placeholder="Cari nama produk, SKU, atau supplier..." value="'+esc(search)+'"></div>'+table(['Produk / SKU','Supplier','Stok','Harga jual','Aksi'],productRows,'Belum ada produk. Tambahkan produk pertama dan hubungkan dengan supplier.');
   } else if (page === 'masters') {
     const customers=await S.listPromoCustomers();
     const products=await S.listPromoProducts();
@@ -1004,6 +1004,12 @@ async function action(a, trigger) {
   }
   if (a === 'import-masters') $('#masterImportFile').click();
   if (a === 'import-products') $('#productMasterImportFile').click();
+  if (a === 'download-product-template') {
+    const csv='jenis,nama,supplier,kode_produk,satuan,stok,harga_modal,harga_jual\\r\\nproduk,Contoh Air Mineral,,SKU001,dus,10,25000,30000\\r\\n';
+    const url=URL.createObjectURL(new Blob(['\\uFEFF'+csv],{type:'text/csv;charset=utf-8'}));
+    const link=document.createElement('a');link.href=url;link.download='TEMPLATE-IMPOR-PRODUK-SAMOEDRA-ONE.csv';link.click();URL.revokeObjectURL(url);
+    toast('Template impor produk diunduh. Isi data lalu simpan sebagai CSV UTF-8.');
+  }
   if (a === 'import-product-report') $('#productReportImportFile').click();
   if (a === 'export-product-report') {
     const blob = new Blob([await exportProductReportCSV()], { type: 'text/csv;charset=utf-8' });
