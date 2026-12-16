@@ -80,7 +80,7 @@ export function importMasterCSV(text) {
     supplier: new Set(data.suppliers.map(x => key(x.name))),
     pelanggan: new Set(data.promoCustomers.map(x => key(x.name))),
     distributor: new Map([...data.suppliers, ...data.promoDistributors].map(x => [key(x.name), x])),
-    produk: new Set(data.promoProducts.map(x => key(x.distributorId) + '::' + key(x.name)))
+    produk: new Set(data.promoProducts.map(x => key(x.distributorId) + '::' + key(x.name) + '::' + key(x.unit || 'pcs')))
   };
   const staged = { suppliers: [], promoCustomers: [], promoProducts: [], stockMovements: [] };
   const normalized = rows.map(r => {
@@ -109,7 +109,7 @@ export function importMasterCSV(text) {
     } else if (r.type === 'produk') {
       const distributor = existing.distributor.get(key(r.distributorName));
       if (!distributor) throw new Error('Supplier "' + r.distributorName + '" untuk produk "' + r.name + '" belum terdaftar (baris ' + r.line + ').');
-      const k = key(distributor.id) + '::' + key(r.name); if (existing.produk.has(k)) continue;
+      const k = key(distributor.id) + '::' + key(r.name) + '::' + key(r.unit); if (existing.produk.has(k)) continue;
       existing.produk.add(k);
       if(!Number.isSafeInteger(r.stock)||r.stock<0||!Number.isSafeInteger(r.costPrice)||r.costPrice<0||!Number.isSafeInteger(r.sellPrice)||r.sellPrice<0)throw new Error('Stok atau harga produk tidak valid pada baris '+r.line+'.');
       const productId=makeId();
