@@ -391,7 +391,7 @@ async function render() {
     const suppliers=await S.listSuppliers();
     const supplierMap=new Map(suppliers.map(x=>[x.id,x.name]));
     const productRows=products.slice().sort((a,b)=>a.name.localeCompare(b.name,'id')).filter(x=>(x.name+' '+(x.sku||'')+' '+(x.distributorName||'')).toLocaleLowerCase('id-ID').includes(search.toLocaleLowerCase('id-ID'))).map(x=>'<tr><td><b>'+esc(x.name)+'</b><div class="muted">'+esc(x.sku||'-')+'</div></td><td>'+esc(supplierMap.get(x.distributorId)||x.distributorName||'-')+'</td><td>'+Number(x.stock||0)+' '+esc(x.unit||'pcs')+'</td><td>'+fmt(x.sellPrice||0)+'</td><td><div class="actions"><button class="btn light small" data-edit-product="'+esc(x.id)+'">Edit</button><button class="btn danger small" data-del-product="'+esc(x.id)+'">Hapus</button></div></td></tr>');
-    content='<div class="welcome"><div><h1>Produk</h1><div class="muted">Pusat pengelolaan barang, harga, satuan, stok, dan supplier.</div></div><button class="btn gold" data-action="new-master-product">+ Produk</button></div><div class="section-head"><input class="search" id="search" placeholder="Cari nama produk, SKU, atau supplier..." value="'+esc(search)+'"></div>'+table(['Produk / SKU','Supplier','Stok','Harga jual','Aksi'],productRows,'Belum ada produk. Tambahkan produk pertama dan hubungkan dengan supplier.');
+    content='<div class="welcome"><div><h1>Produk</h1><div class="muted">Pusat pengelolaan barang, harga, satuan, stok, dan supplier.</div></div><div class="actions"><button class="btn light" data-action="import-products">Impor Produk (CSV Excel)</button><button class="btn gold" data-action="new-master-product">+ Produk</button></div></div><input id="productMasterImportFile" type="file" accept=".csv,text/csv" hidden><div class="section notice">Impor produk dari file CSV hasil penyimpanan Excel. Kolom: jenis, nama, supplier (boleh kosong), kode_produk, satuan, stok, harga_modal, harga_jual. Data lama tidak dihapus.</div><div class="section-head"><input class="search" id="search" placeholder="Cari nama produk, SKU, atau supplier..." value="'+esc(search)+'"></div>'+table(['Produk / SKU','Supplier','Stok','Harga jual','Aksi'],productRows,'Belum ada produk. Tambahkan produk pertama dan hubungkan dengan supplier.');
   } else if (page === 'masters') {
     const customers=await S.listPromoCustomers();
     const products=await S.listPromoProducts();
@@ -1003,6 +1003,7 @@ async function action(a, trigger) {
     toast('Ekspor master data berhasil');
   }
   if (a === 'import-masters') $('#masterImportFile').click();
+  if (a === 'import-products') $('#productMasterImportFile').click();
   if (a === 'import-product-report') $('#productReportImportFile').click();
   if (a === 'export-product-report') {
     const blob = new Blob([await exportProductReportCSV()], { type: 'text/csv;charset=utf-8' });
@@ -1599,6 +1600,16 @@ document.addEventListener('change', async (e) => {
       if(!option){option=document.createElement('option');option.value=key;option.textContent=name;target.insertBefore(option,target.querySelector('option[value="__add__"]'));}
     }
     select.value=key;
+  }
+  if (e.target.id === 'productMasterImportFile' && e.target.files[0]) {
+    try {
+      const file=e.target.files[0];
+      if(!/\\.csv$/i.test(file.name)) throw new Error('Untuk sementara, simpan file Excel sebagai CSV UTF-8 terlebih dahulu.');
+      const result=await importMasterCSV(await file.text());
+      toast('Impor produk selesai: '+result.products+' produk baru; '+result.skipped+' data duplikat dilewati.');
+      await render();
+    } catch(x) { toast(x.message||'Impor produk gagal.'); }
+    e.target.value='';
   }
   if (e.target.id === 'masterImportFile' && e.target.files[0]) {
     try {
