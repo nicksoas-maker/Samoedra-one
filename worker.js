@@ -2,15 +2,16 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const corsHeaders = buildCorsHeaders(request, env);
+    const remoteIntegrationRoute = url.pathname === '/mcp' || url.pathname.startsWith('/oauth/') || url.pathname.startsWith('/.well-known/oauth-');
 
     if (request.method === 'OPTIONS') {
-      if (request.headers.get('Origin') && !corsHeaders['Access-Control-Allow-Origin']) {
+      if (request.headers.get('Origin') && !corsHeaders['Access-Control-Allow-Origin'] && !remoteIntegrationRoute) {
         return Response.json({ error: 'Asal permintaan tidak diizinkan.' }, { status: 403, headers: noStoreHeaders() });
       }
       return new Response(null, { status: 204, headers: corsHeaders });
     }
 
-    if (request.headers.get('Origin') && !corsHeaders['Access-Control-Allow-Origin']) {
+    if (request.headers.get('Origin') && !corsHeaders['Access-Control-Allow-Origin'] && !remoteIntegrationRoute) {
       return Response.json({ error: 'Asal permintaan tidak diizinkan.' }, { status: 403, headers: noStoreHeaders() });
     }
 
