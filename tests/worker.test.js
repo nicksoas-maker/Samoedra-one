@@ -202,6 +202,8 @@ env.AI = { async run(model, input) {
   assert.equal(model, '@cf/meta/llama-3.1-8b-instruct-fp8-fast');
   assert.equal(input.messages.at(-1).content, 'Bantu analisis usaha saya.');
   assert.ok(input.messages.some(x => x.role === 'system' && x.content.includes('RINGKASAN DATA USAHA')));
+  assert.ok(input.messages.some(x => x.role === 'system' && x.content.includes('AI SUPER MANAGER')),'AI system prompt harus memakai peran AI SUPER MANAGER');
+  assert.ok(input.messages.some(x => x.role === 'system' && x.content.includes('Jangan menyebut omzet sebagai keuntungan')),'AI harus membedakan omzet, laba, dan saldo kas');
   return { response: 'Mulailah dari pencatatan penjualan dan biaya harian.' };
 } };
 response = await worker.fetch(new Request('https://example.test/api/ai', {
