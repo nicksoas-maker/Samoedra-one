@@ -201,7 +201,7 @@ export default {
       try { access = accessRaw ? JSON.parse(accessRaw) : null; } catch (_) {}
       const legacyValid = Boolean(env.CHATGPT_BRIDGE_TOKEN && bearer && await constantTimeTextEqual(bearer, env.CHATGPT_BRIDGE_TOKEN));
       if (!legacyValid && (!access || access.resource !== url.origin + '/mcp' || !String(access.scope || '').split(' ').includes('business:read') || access.expiresAt < Math.floor(Date.now()/1000))) {
-        return new Response(JSON.stringify({ jsonrpc: '2.0', id: rpc?.id ?? null, error: { code: -32001, message: 'Otorisasi SAMOEDRA ONE diperlukan.' } }), { status: 401, headers: { ...noStoreHeaders(), 'Content-Type': 'application/json', 'WWW-Authenticate': 'Bearer resource_metadata="' + url.origin + '/.well-known/oauth-protected-resource", scope="business:read"' } });
+        return new Response(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32001, message: 'Otorisasi SAMOEDRA ONE diperlukan.' } }), { status: 401, headers: { ...noStoreHeaders(), 'Content-Type': 'application/json', 'WWW-Authenticate': 'Bearer resource_metadata="' + url.origin + '/.well-known/oauth-protected-resource", scope="business:read"' } });
       }
       let rpc;
       try { rpc = await request.json(); } catch (_) { return Response.json({ error: 'JSON-RPC tidak valid.' }, { status: 400, headers: noStoreHeaders() }); }
