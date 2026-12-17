@@ -1012,10 +1012,11 @@ async function action(a, trigger) {
   }
   if (a === 'sync-worker') {
     try {
+      // Form ini hanya menampilkan URL Worker dan SYNC_SECRET.
+      // Jangan membaca #ownerWaPhone karena elemen itu tidak ada pada panel ini.
       await S.saveReminderConfig({
-        ownerWaPhone: $('#ownerWaPhone').value,
-        workerUrl: $('#workerUrl').value,
-        syncSecret: $('#syncSecret').value
+        workerUrl: $('#workerUrl')?.value || '',
+        syncSecret: $('#syncSecret')?.value || ''
       });
       const res = await S.syncInvoicesToWorker();
       toast(`Berhasil! ${res.invoiceCount} tagihan sudah tersimpan di Cloudflare.`);
