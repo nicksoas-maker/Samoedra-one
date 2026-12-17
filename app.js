@@ -214,34 +214,32 @@ function stat(label, value, sub = '') {
 
 function formatAiDisplay(content) {
   const raw = String(content || '').trim();
-  // Format daftar tagihan dari jawaban AI yang berisi nomor, tanggal jatuh tempo, dan sisa.
-  const invoiceMarker = /Nomor\\s+tagihan\\s*:?\\s*(TAG-[A-Z0-9-]+)/gi;
+  // Kenali format jawaban AI dengan label yang bisa terpisah baris atau satu baris.
+  const invoiceMarker = /Nomor\s+tagihan\s*:?\s*(TAG-[A-Z0-9-]+)/gi;
   const markers = [...raw.matchAll(invoiceMarker)];
-  if (markers.length) {
-    const cards = markers.map((match, index) => {
-      const endAt = markers[index + 1]?.index ?? raw.length;
-      const block = raw.slice(match.index, endAt);
-      const due = block.match(/Jatuh\\s+tempo\\s*:?\\s*(\\d{4}-\\d{2}-\\d{2})/i)?.[1] || '';
-      const amount = block.match(/Sisa\\s+tagihan\\s*:?\\s*(Rp\\s*[\\d.,]+)/i)?.[1] || '-';
-      const delta = due ? daysUntilDue(due) : 9999;
-      let countdown = 'Tanggal belum tersedia';
-      let tone = 'partial';
-      if (delta < 0) { countdown = 'Terlambat ' + Math.abs(delta) + ' hari'; tone = 'overdue'; }
-      else if (delta === 0) { countdown = 'Jatuh tempo hari ini'; tone = 'overdue'; }
-      else if (delta === 1) { countdown = 'Besok · H-1'; tone = 'partial'; }
-      else if (delta > 1 && delta < 9999) { countdown = delta + ' hari lagi · H-' + delta; tone = 'partial'; }
-      const dueLabel = due ? formatIndoDate(due) : '-';
-      return '<section class="ai-invoice-result"><div class="ai-invoice-result-head"><b>Tagihan ' + (index + 1) + '</b><span>' + esc(countdown) + '</span></div><div class="ai-invoice-result-grid"><div><small>Nomor tagihan</small><strong>' + esc(match[1]) + '</strong></div><div><small>Jatuh tempo</small><strong>' + esc(dueLabel) + '</strong></div><div class="ai-invoice-result-amount"><small>Sisa tagihan</small><strong>' + esc(amount) + '</strong></div></div></section>';
-    }).join('');
-    const intro = raw.slice(0, markers[0].index)
-      .replace(/Perlu diingat[\\s\\S]*$/i, '')
-      .trim();
-    const summary = intro ? '<p>' + esc(intro).replace(/\\n/g, '<br>') + '</p>' : '';
-    return summary + '<div class="ai-invoice-results">' + cards + '</div>';
-  }
-  return esc(raw).replace(/\\n/g, '<br>');
-}
+  if (!markers.length) return esc(raw).replace(/\n/g, '<br>');
 
+  const cards = markers.map((match, index) => {
+    const endAt = markers[index + 1]?.index ?? raw.length;
+    const block = raw.slice(match.index, endAt);
+    const due = block.match(/Jatuh\s+tempo\s*:?\s*(\d{4}-\d{2}-\d{2})/i)?.[1] || '';
+    const amount = block.match(/Sisa\s+tagihan\s*:?\s*(Rp\s*[\d.,]+)/i)?.[1] || '-';
+    const delta = due ? daysUntilDue(due) : 9999;
+    let countdown = 'Tanggal belum tersedia';
+    if (delta < 0) countdown = 'Terlambat ' + Math.abs(delta) + ' hari';
+    else if (delta === 0) countdown = 'Jatuh tempo hari ini';
+    else if (delta === 1) countdown = 'Besok (1 hari lagi)';
+    else if (delta < 9999) countdown = delta + ' hari lagi';
+    const dueLabel = due ? formatIndoDate(due) : '-';
+    return '<section class="ai-invoice-result"><div class="ai-invoice-result-head"><b>Tagihan ' + (index + 1) + '</b><span>' + esc(countdown) + '</span></div><div class="ai-invoice-result-grid"><div><small>Nomor tagihan</small><strong>' + esc(match[1]) + '</strong></div><div><small>Jatuh tempo</small><strong>' + esc(dueLabel) + '</strong></div><div class="ai-invoice-result-amount"><small>Sisa tagihan</small><strong>' + esc(amount) + '</strong></div></div></section>';
+  }).join('');
+
+  const intro = raw.slice(0, markers[0].index)
+    .replace(/Perlu diingat[\s\S]*$/i, '')
+    .trim();
+  const summary = intro ? '<p>' + esc(intro).replace(/\n/g, '<br>') + '</p>' : '';
+  return summary + '<div class="ai-invoice-results">' + cards + '</div>';
+}
 async function render() {
   const d = await data();
   let content = '';
