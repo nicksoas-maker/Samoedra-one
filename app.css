@@ -1801,3 +1801,55 @@ body.ai-workspace .notice{flex:0 0 auto;font-size:10px;padding:8px 11px}
   .neo-ai-title{font-size:17px!important}
   .neo-ai-action{padding:7px 8px!important;font-size:8px!important}
 }
+
+
+/* V3.06 — SAMOEDRA AI chat-first workspace */
+body.ai-workspace{background:#f5f8fc}
+body.ai-workspace .wrap{max-width:980px;padding:12px 14px 96px}
+body.ai-workspace .topbar{display:none}
+body.ai-workspace .footer{display:none}
+body.ai-workspace .samoedra-chat{min-height:calc(100dvh - 112px);display:flex;flex-direction:column;max-width:900px;margin:0 auto;background:#fff;border:1px solid #e3eaf2;border-radius:20px;overflow:hidden;box-shadow:0 8px 28px #173a5c0a}
+.samoedra-chat-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 16px;border-bottom:1px solid #edf1f6;background:#fff}
+.samoedra-chat-brand{display:flex;align-items:center;gap:10px}
+.samoedra-chat-mark{width:38px;height:38px;display:grid;place-items:center;border-radius:13px;background:linear-gradient(145deg,#087fc1,#075985);color:#fff;font-size:21px}
+.samoedra-chat-brand b{display:block;font-size:15px;color:#153b59;letter-spacing:.1px}
+.samoedra-chat-brand small{display:block;margin-top:2px;color:#8295a8;font-size:10px}
+.samoedra-chat-tools{display:flex;gap:7px}
+.chat-icon-btn{width:36px;height:36px;display:grid;place-items:center;border:1px solid #e3eaf2;border-radius:11px;background:#fff;color:#315c7a;text-decoration:none;font-size:19px}
+.samoedra-chat-context{padding:12px 17px 9px;display:grid;gap:4px}
+.samoedra-chat-context b{font-size:13px;color:#254a68}
+.samoedra-chat-context span{font-size:11px;line-height:1.45;color:#8293a4}
+body.ai-workspace .ai-messages{flex:1;min-height:230px;max-height:none;overflow:auto;margin:0 12px 10px;padding:15px;background:#f7f9fc;border:1px solid #edf1f5;border-radius:15px;gap:13px}
+body.ai-workspace .ai-message{font-size:14px;line-height:1.6;max-width:88%;padding:12px 15px;border-radius:16px}
+body.ai-workspace .ai-message b{font-size:10px;letter-spacing:.2px}
+body.ai-workspace .ai-message.user{background:#087fc1;border-bottom-right-radius:5px}
+body.ai-workspace .ai-message.assistant{background:#fff;border:1px solid #e4ebf2;border-bottom-left-radius:5px}
+.chat-empty{min-height:210px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:7px;color:#244b69}
+.chat-empty>span{width:46px;height:46px;display:grid;place-items:center;border-radius:15px;background:#eaf5fc;color:#087fc1;font-size:25px}
+.chat-empty>b{font-size:18px}
+.chat-empty>small{font-size:11px;color:#8294a6}
+.chat-suggestions{display:flex;justify-content:center;flex-wrap:wrap;gap:7px;margin-top:10px}
+.chat-suggestions span{padding:7px 10px;border:1px solid #dce8f1;border-radius:20px;background:#fff;color:#58748a;font-size:10px}
+body.ai-workspace .ai-chat-form{position:sticky;bottom:0;display:grid;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #edf1f6}
+body.ai-workspace .ai-chat-form #aiFile{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.chat-attachment-row{display:flex;align-items:center;gap:9px;min-height:28px}
+.chat-attach-btn{width:29px;height:29px;display:grid;place-items:center;border:1px solid #dce7f0;border-radius:10px;background:#f7fafc;color:#087fc1;font-size:21px;cursor:pointer}
+.chat-attachment-row>span{font-size:10px;color:#8495a5}
+.chat-composer{display:flex;align-items:flex-end;gap:9px;padding:7px 8px 7px 13px;border:1px solid #d9e4ed;border-radius:18px;background:#fff;box-shadow:0 3px 12px #173a5c0a}
+body.ai-workspace .chat-composer textarea{flex:1;width:100%;min-height:42px;max-height:25dvh;resize:vertical;padding:10px 0;border:0;outline:0;box-shadow:none;background:transparent;font-size:15px;line-height:1.45}
+.chat-send-btn{flex:0 0 38px;width:38px;height:38px;border:0;border-radius:13px;background:#087fc1;color:#fff;font-size:24px;font-weight:800;line-height:1}
+.chat-send-btn:disabled,.chat-icon-btn:disabled{opacity:.45}
+.chat-footnote{text-align:center;color:#98a6b4;font-size:9px;line-height:1.3}
+@media(max-width:520px){
+ body.ai-workspace .wrap{padding:7px 7px 82px}
+ body.ai-workspace .samoedra-chat{min-height:calc(100dvh - 94px);border-radius:16px}
+ .samoedra-chat-head{padding:10px 12px}
+ .samoedra-chat-mark{width:35px;height:35px}
+ .samoedra-chat-context{padding:10px 13px 7px}
+ .samoedra-chat-context span{font-size:10px}
+ body.ai-workspace .ai-messages{margin:0 7px 7px;padding:10px;min-height:190px}
+ body.ai-workspace .ai-message{max-width:94%;font-size:13px;padding:10px 12px}
+ .chat-empty>b{font-size:16px}
+ body.ai-workspace .ai-chat-form{padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+ body.ai-workspace .chat-composer textarea{font-size:16px;min-height:40px}
+}
