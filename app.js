@@ -1609,7 +1609,8 @@ document.addEventListener('submit', async (e) => {
   aiBusy = true;
   await render();
   try {
-    await syncAiBusinessData();
+    try { await syncAiBusinessData(); }
+    catch (syncError) { toast('Sinkronisasi ChatGPT belum berhasil: ' + (syncError?.message || 'periksa koneksi')); }
     const response = await fetch('/api/ai', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: aiMessages.slice(-12), context: await buildAiBusinessContext() }) });
     const type = response.headers.get('content-type') || '';
     if (!type.includes('application/json')) throw new Error(response.status === 401 || response.redirected ? 'Login AI belum aktif atau sesi berakhir. Buka tombol Login AI, masuk, lalu kirim ulang pertanyaan.' : 'Respons server tidak dikenali. Periksa konfigurasi Worker.');
