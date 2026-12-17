@@ -303,7 +303,7 @@ export default {
         if (name === 'ask_samoedra_ai') {
           const prompt = typeof args.prompt === 'string' ? args.prompt.trim() : '';
           if (!prompt || prompt.length > 4000) return fail(-32602, 'Pertanyaan wajib diisi dan maksimal 4.000 karakter.');
-          if (!env.REMINDER_KV || (!env.OPENAI_API_KEY && (!env.AI || typeof env.AI.run !== 'function'))) return fail(-32603, 'Layanan AI atau penyimpanan belum tersedia.');
+          if (!env.REMINDER_KV || !env.AI || typeof env.AI.run !== 'function') return fail(-32603, 'Cloudflare Workers AI atau penyimpanan belum tersedia.');
           const rateKey = 'AI_BRIDGE_RATE:' + todayWibIso();
           const used = Number(await env.REMINDER_KV.get(rateKey) || 0);
           if (used >= 10) return fail(-32000, 'Batas integrasi 10 pertanyaan per hari tercapai.');
@@ -375,8 +375,8 @@ export default {
       if (!authorization.startsWith('Bearer ') || !(await constantTimeTextEqual(authorization.slice(7), env.CHATGPT_BRIDGE_TOKEN))) {
         return Response.json({ error: 'Token integrasi tidak valid.' }, { status: 401, headers: noStoreHeaders() });
       }
-      if (!env.REMINDER_KV || (!env.OPENAI_API_KEY && (!env.AI || typeof env.AI.run !== 'function'))) {
-        return Response.json({ error: 'Layanan AI belum tersedia. Atur secret OPENAI_API_KEY di Cloudflare atau aktifkan Workers AI.' }, { status: 503, headers: noStoreHeaders() });
+      if (!env.REMINDER_KV || !env.AI || typeof env.AI.run !== 'function') {
+        return Response.json({ error: 'Cloudflare Workers AI atau penyimpanan belum tersedia.' }, { status: 503, headers: noStoreHeaders() });
       }
       let input;
       try { input = await request.json(); } catch (_) {
@@ -458,7 +458,7 @@ export default {
 
     if (url.pathname === '/api/ai' && request.method === 'POST') {
       if (!(await hasAiSession(request, env))) return Response.json({ error: 'Login AI diperlukan. Buka tombol Login AI, masukkan kata sandi, lalu coba lagi.' }, { status: 401, headers: noStoreHeaders() });
-      if (!env.OPENAI_API_KEY && (!env.AI || typeof env.AI.run !== 'function')) return Response.json({ error: 'AI belum dikonfigurasi. Tambahkan OPENAI_API_KEY di Cloudflare atau aktifkan Workers AI.' }, { status: 503, headers: noStoreHeaders() });
+      if (!env.AI || typeof env.AI.run !== 'function') return Response.json({ error: 'Cloudflare Workers AI belum dikonfigurasi.' }, { status: 503, headers: noStoreHeaders() });
       if (!env.REMINDER_KV) return Response.json({ error: 'Penyimpanan pembatas penggunaan AI belum tersedia.' }, { status: 503, headers: noStoreHeaders() });
       const declaredLength = Number(request.headers.get('Content-Length') || 0);
       if (declaredLength > 64 * 1024) return Response.json({ error: 'Permintaan AI terlalu besar.' }, { status: 413, headers: noStoreHeaders() });
