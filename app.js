@@ -5,7 +5,7 @@ import { exportMasterCSV, importMasterCSV } from './master-transfer.js';
 import { previewProductReportCSV, saveProductReportRows, listProductReportRows, exportProductReportCSV } from './product-report-transfer.js';
 import { KASIR_SAKU_PRODUCT_NAMES } from './kasir-saku-product-names.js';
 
-const APP_VERSION = 'V2.76';
+const APP_VERSION = 'V3.11';
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -212,22 +212,29 @@ function stat(label, value, sub = '') {
   return `<div class="card"><div class="stat-label">${label}</div><div class="stat">${value}</div><div class="stat-sub">${sub}</div></div>`;
 }
 
-async function formatAiDisplay(content) {
-  const raw=String(content||'');
-  const invoiceMatches=[...raw.matchAll(/(\\d+\\.\\s*Supplier:\\s*.*?)(?=\\s+\\d+\\.\\s*Supplier:|$)/gs)];
-  if(invoiceMatches.length>=2){
-    const cards=invoiceMatches.map(match=>{
-      const block=match[1].trim();
-      const number=match[1].match(/^(\\d+)/)?.[1]||'';
-      const get=(label)=>block.match(new RegExp(label+'\\\\s*:\\\\s*(.*?)(?=\\\\s+-\\\\s+(?:Nomor Tagihan|Jatuh Tempo|Sisa Tagihan)\\\\s*:|$)','i'))?.[1]?.trim()||'-';
-      const supplier=get('Supplier'),invoice=get('Nomor Tagihan'),due=get('Jatuh Tempo'),amount=get('Sisa Tagihan');
-      return '<section class="ai-invoice-result"><div class="ai-invoice-result-head"><b>'+number+'. '+esc(supplier)+'</b><span>Belum lunas</span></div><div class="ai-invoice-result-grid"><div><small>Nomor tagihan</small><strong>'+esc(invoice)+'</strong></div><div><small>Jatuh tempo</small><strong>'+esc(due)+'</strong></div><div class="ai-invoice-result-amount"><small>Sisa tagihan</small><strong>'+esc(amount)+'</strong></div></div></section>';
+function formatAiDisplay(content) {
+  const raw = String(content || '').trim();
+  const invoicePattern = /(?:^|\\s)(\\d+)\\.\\s*Supplier:\\s*([\\s\\S]*?)(?=\\s+\\d+\\.\\s*Supplier:|$)/g;
+  const matches = [...raw.matchAll(invoicePattern)];
+  if (matches.length >= 1 && /Nomor Tagihan:/i.test(raw) && /Jatuh Tempo:/i.test(raw) && /Sisa Tagihan:/i.test(raw)) {
+    const cards = matches.map((match, index) => {
+      const block = match[2].trim();
+      const supplier = block.split(/\\s+-\\s+Nomor Tagihan:/i)[0].trim();
+      const field = (name, next) => {
+        const re = new RegExp(name + ':\\\\s*([\\\\s\\\\S]*?)(?=\\\\s+-\\\\s+' + next + ':|$)', 'i');
+        return (block.match(re)?.[1] || '').trim() || '-';
+      };
+      const invoice = field('Nomor Tagihan', 'Jatuh Tempo');
+      const due = field('Jatuh Tempo', 'Sisa Tagihan');
+      const amount = (block.match(/Sisa Tagihan:\\s*([\\s\\S]*?)$/i)?.[1] || '-').trim();
+      return '<section class="ai-invoice-result"><div class="ai-invoice-result-head"><b>' + (index + 1) + '. ' + esc(supplier) + '</b><span>Belum lunas</span></div><div class="ai-invoice-result-grid"><div><small>Nomor tagihan</small><strong>' + esc(invoice) + '</strong></div><div><small>Jatuh tempo</small><strong>' + esc(due) + '</strong></div><div class="ai-invoice-result-amount"><small>Sisa tagihan</small><strong>' + esc(amount) + '</strong></div></div></section>';
     }).join('');
-    const intro=raw.slice(0,invoiceMatches[0].index).trim();
-    const tail=raw.slice(invoiceMatches[invoiceMatches.length-1].index+invoiceMatches[invoiceMatches.length-1][0].length).trim();
-    return (intro?'<p>'+esc(intro)+'</p>':'')+'<div class="ai-invoice-results">'+cards+'</div>'+(tail?'<p>'+esc(tail)+'</p>':'');
+    const intro = raw.slice(0, matches[0].index).trim();
+    const last = matches[matches.length - 1];
+    const tail = raw.slice(last.index + last[0].length).trim();
+    return (intro ? '<p>' + esc(intro) + '</p>' : '') + '<div class="ai-invoice-results">' + cards + '</div>' + (tail ? '<p>' + esc(tail) + '</p>' : '');
   }
-  return esc(raw).replace(/\\n/g,'<br>');
+  return esc(raw).replace(/\\n/g, '<br>');
 }
 
 function render() {
