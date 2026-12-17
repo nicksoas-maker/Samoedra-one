@@ -1580,6 +1580,13 @@ document.addEventListener('submit', async (e) => {
   } finally { aiBusy = false; await render(); }
 });
 
+document.addEventListener('change', (e) => {
+  if (e.target?.id === 'aiFile') {
+    const label = $('#aiFileName');
+    if (label) label.textContent = e.target.files?.[0] ? e.target.files[0].name+' • siap dilampirkan' : 'Lampirkan Excel, CSV, atau TXT · maks. 1 MB';
+  }
+});
+
 document.addEventListener('input', (e) => {
   if (e.target.id === 'search') {
     search = e.target.value;
