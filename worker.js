@@ -195,18 +195,22 @@ export default {
     // MCP Streamable HTTP endpoint untuk ChatGPT. Semua tool bersifat baca/analisis.
     if (url.pathname === '/mcp' && request.method === 'POST') {
       if (!env.REMINDER_KV) return Response.json({ error: 'Penyimpanan OAuth belum tersedia.' }, { status: 503, headers: noStoreHeaders() });
+      let rpc;
+      try { rpc = await request.json(); } catch (_) { return Response.json({ error: 'JSON-RPC tidak valid.' }, { status: 400, headers: noStoreHeaders() }); }
+      if (!rpc || typeof rpc.method !== 'string') return Response.json({ jsonrpc: '2.0', id: rpc?.id ?? null, error: { code: -32600, message: 'Invalid Request' } }, { status: 400, headers: noStoreHeaders() });
       const authorization = request.headers.get('Authorization') || '';
       const bearer = authorization.startsWith('Bearer ') ? authorization.slice(7) : '';
       const accessRaw = bearer ? await env.REMINDER_KV.get('OAUTH_ACCESS:' + bearer) : null;
       let access = null;
       try { access = accessRaw ? JSON.parse(accessRaw) : null; } catch (_) {}
       const legacyValid = Boolean(env.CHATGPT_BRIDGE_TOKEN && bearer && await constantTimeTextEqual(bearer, env.CHATGPT_BRIDGE_TOKEN));
-      if (!legacyValid && (!access || access.resource !== url.origin + '/mcp' || !String(access.scope || '').split(' ').includes('business:read') || access.expiresAt < Math.floor(Date.now()/1000))) {
-        return new Response(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32001, message: 'Otorisasi SAMOEDRA ONE diperlukan.' } }), { status: 401, headers: { ...noStoreHeaders(), 'Content-Type': 'application/json', 'WWW-Authenticate': 'Bearer resource_metadata="' + url.origin + '/.well-known/oauth-protected-resource", scope="business:read"' } });
+      const oauthValid = Boolean(access && access.resource === url.origin + '/mcp' && String(access.scope || '').split(' ').includes('business:read') && access.expiresAt >= Math.floor(Date.now()/1000));
+      const handshakeMethod = ['initialize','ping','tools/list'].includes(rpc.method) || rpc.method.startsWith('notifications/');
+      if (!legacyValid && !oauthValid && !handshakeMethod) {
+        const challenge = 'Bearer resource_metadata="' + url.origin + '/.well-known/oauth-protected-resource", scope="business:read", error="insufficient_scope", error_description="Login diperlukan untuk membaca data usaha"';
+        if (rpc.method === 'tools/call') return Response.json({ jsonrpc: '2.0', id: rpc.id ?? null, result: { content: [{ type: 'text', text: 'Hubungkan akun SAMOEDRA ONE untuk mengakses data usaha.' }], isError: true, _meta: { 'mcp/www_authenticate': [challenge] } } }, { headers: noStoreHeaders() });
+        return new Response(JSON.stringify({ jsonrpc: '2.0', id: rpc.id ?? null, error: { code: -32001, message: 'Otorisasi SAMOEDRA ONE diperlukan.' } }), { status: 401, headers: { ...noStoreHeaders(), 'Content-Type': 'application/json', 'WWW-Authenticate': challenge } });
       }
-      let rpc;
-      try { rpc = await request.json(); } catch (_) { return Response.json({ error: 'JSON-RPC tidak valid.' }, { status: 400, headers: noStoreHeaders() }); }
-      if (!rpc || typeof rpc.method !== 'string') return Response.json({ jsonrpc: '2.0', id: rpc?.id ?? null, error: { code: -32600, message: 'Invalid Request' } }, { status: 400, headers: noStoreHeaders() });
       if (rpc.method === 'notifications/initialized' || rpc.method.startsWith('notifications/')) return new Response(null, { status: 202, headers: noStoreHeaders() });
       const id = rpc.id ?? null;
       const reply = result => Response.json({ jsonrpc: '2.0', id, result }, { headers: { ...noStoreHeaders(), 'Content-Type': 'application/json' } });
