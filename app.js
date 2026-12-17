@@ -5,7 +5,7 @@ import { exportMasterCSV, importMasterCSV } from './master-transfer.js';
 import { previewProductReportCSV, saveProductReportRows, listProductReportRows, exportProductReportCSV } from './product-report-transfer.js';
 import { KASIR_SAKU_PRODUCT_NAMES } from './kasir-saku-product-names.js';
 
-const APP_VERSION = 'V3.11';
+const APP_VERSION = 'V3.13';
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -1349,6 +1349,16 @@ async function buildAiBusinessContext() {
     promoItems.set(key, (promoItems.get(key) || 0) + Math.max(0, Number(item.quantity || 0)));
   }
   const reminderCfg = d.reminderCfg || {};
+  const decisionSignals = [];
+  const zeroStockProducts = d.products.filter(x => Number(x.stock || 0) <= 0);
+  const belowCostProducts = d.products.filter(x => Number(x.costPrice || 0) > 0 && Number(x.sellPrice || 0) > 0 && Number(x.sellPrice) < Number(x.costPrice));
+  if (overdueRows.length) decisionSignals.push({prioritas:'TINGGI',topik:'Utang supplier terlambat',fakta:overdueRows.length+' tagihan terlambat dengan sisa '+payables+' rupiah total utang seluruh tagihan',tindakan:'Periksa daftar tagihan terlambat dan cocokkan jatuh tempo serta kemampuan kas sebelum membayar.'});
+  if (dueRows.some(x => daysUntilDue(x.dueDate) >= 0)) decisionSignals.push({prioritas:'SEDANG',topik:'Tagihan mendekati jatuh tempo',fakta:dueRows.filter(x => daysUntilDue(x.dueDate) >= 0).length+' tagihan jatuh tempo dalam 7 hari',tindakan:'Susun prioritas pembayaran berdasarkan tanggal jatuh tempo dan sisa tagihan.'});
+  if (receivables > 0) decisionSignals.push({prioritas:'TINGGI',topik:'Piutang pelanggan',fakta:'Sisa piutang tercatat '+receivables+' rupiah',tindakan:'Tinjau daftar penjualan yang belum lunas dan lakukan penagihan secara bertahap.'});
+  if (zeroStockProducts.length) decisionSignals.push({prioritas:'TINGGI',topik:'Produk stok kosong',fakta:zeroStockProducts.length+' produk memiliki stok nol atau negatif: '+zeroStockProducts.slice(0,12).map(x=>String(x.name||'Tanpa nama')).join(', '),tindakan:'Periksa stok fisik dan riwayat barang masuk/keluar sebelum membuat pembelian.'});
+  if (belowCostProducts.length) decisionSignals.push({prioritas:'TINGGI',topik:'Harga jual di bawah modal',fakta:belowCostProducts.length+' produk memiliki harga jual lebih rendah daripada harga modal',tindakan:'Periksa kembali harga modal, harga jual, diskon, dan satuan produk.'});
+  if (promoPending.length) decisionSignals.push({prioritas:'SEDANG',topik:'Hadiah belum ditukar pelanggan',fakta:promoPending.length+' catatan hadiah berstatus Belum Tukar',tindakan:'Periksa catatan per toko dan jadwalkan penukaran sesuai kesepakatan.'});
+  if (income - expense < 0) decisionSignals.push({prioritas:'SEDANG',topik:'Arus kas tercatat negatif',fakta:'Total pengeluaran tercatat melebihi pemasukan sebesar '+Math.abs(income-expense)+' rupiah pada seluruh periode data yang tersedia',tindakan:'Periksa periode pencatatan dan rincian pengeluaran; angka ini bukan otomatis laba/rugi usaha.'});
   const context = {
     tanggal: today(),
     usaha: String(d.profile || 'Perusahaan').slice(0, 100),
@@ -1405,8 +1415,9 @@ async function buildAiBusinessContext() {
         uangSudahDiserahkanKeSupplier: Number(x.redeemedCash || 0)
       }))
     },
-    arusKasTercatat: { totalPemasukan: income, totalPengeluaran: expense, selisih: income - expense },
-    persediaan: { jumlahProduk: d.products.length, totalKuantitasStok: stockValueUnits, produkStokKosong: noStock },
+    arusKasTercatat: { totalPemasukan: income, totalPengeluaran: expense, selisih: income - expense, catatan: 'Akumulasi seluruh transaksi arus kas yang tersimpan; bukan saldo kas saat ini dan bukan laba bersih.' },
+    persediaan: { jumlahProduk: d.products.length, totalKuantitasStok: stockValueUnits, produkStokKosong: noStock, jumlahProdukDiBawahModal: belowCostProducts.length },
+    analisisOtomatis: { sinyalPrioritas: decisionSignals, catatan: 'Sinyal dihitung secara deterministik dari database lokal saat pertanyaan dikirim. Rekomendasi bukan perintah transaksi.' },
     master: {
       jumlahSupplier: d.suppliers.length,
       jumlahPelanggan: d.customers.length,
