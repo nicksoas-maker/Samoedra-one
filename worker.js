@@ -28,7 +28,7 @@ export default {
         token_endpoint: url.origin + '/oauth/token',
         registration_endpoint: url.origin + '/oauth/register',
         response_types_supported: ['code'],
-        grant_types_supported: ['authorization_code'],
+        grant_types_supported: ['authorization_code', 'refresh_token'],
         code_challenge_methods_supported: ['S256'],
         token_endpoint_auth_methods_supported: ['none'],
         scopes_supported: ['business:read']
@@ -43,7 +43,7 @@ export default {
         return Response.json({ error: 'redirect_uris wajib berisi URL HTTPS yang valid.' }, { status: 400, headers: noStoreHeaders() });
       }
       const clientId = bytesToBase64Url(crypto.getRandomValues(new Uint8Array(24)));
-      const record = { client_id: clientId, client_name: String(client.client_name || 'ChatGPT').slice(0, 120), redirect_uris: redirects, grant_types: ['authorization_code'], response_types: ['code'], token_endpoint_auth_method: 'none', created_at: new Date().toISOString() };
+      const record = { client_id: clientId, client_name: String(client.client_name || 'ChatGPT').slice(0, 120), redirect_uris: redirects, grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], token_endpoint_auth_method: 'none', created_at: new Date().toISOString() };
       await env.REMINDER_KV.put('OAUTH_CLIENT:' + clientId, JSON.stringify(record));
       return Response.json(record, { status: 201, headers: noStoreHeaders() });
     }
@@ -92,23 +92,46 @@ export default {
       if (!env.REMINDER_KV) return Response.json({ error: 'Penyimpanan OAuth belum tersedia.' }, { status: 503, headers: noStoreHeaders() });
       let form;
       try { form = new URLSearchParams(await request.text()); } catch (_) { return Response.json({ error: 'Permintaan token tidak valid.' }, { status: 400, headers: noStoreHeaders() }); }
-      const code = form.get('code') || '';
+      const grantType = form.get('grant_type') || '';
       const clientId = form.get('client_id') || '';
+      const resource = form.get('resource') || '';
+      const now = Math.floor(Date.now()/1000);
+      const expiresIn = 3600;
+      if (resource !== url.origin + '/mcp') return Response.json({ error: 'Resource tidak valid.' }, { status: 400, headers: noStoreHeaders() });
+      if (grantType === 'refresh_token') {
+        const refreshToken = form.get('refresh_token') || '';
+        const refreshRaw = refreshToken ? await env.REMINDER_KV.get('OAUTH_REFRESH:' + refreshToken) : null;
+        let savedRefresh;
+        try { savedRefresh = refreshRaw ? JSON.parse(refreshRaw) : null; } catch (_) {}
+        if (!savedRefresh || savedRefresh.clientId !== clientId || savedRefresh.resource !== resource || savedRefresh.expiresAt < now) {
+          return Response.json({ error: 'Refresh token tidak valid atau kedaluwarsa. Hubungkan ulang SAMOEDRA ONE.' }, { status: 400, headers: noStoreHeaders() });
+        }
+        await env.REMINDER_KV.delete('OAUTH_REFRESH:' + refreshToken);
+        const accessToken = bytesToBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+        const nextRefreshToken = bytesToBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+        const refreshExpiresIn = 60 * 60 * 24 * 30;
+        await env.REMINDER_KV.put('OAUTH_ACCESS:' + accessToken, JSON.stringify({ clientId, resource, scope: savedRefresh.scope, expiresAt: now + expiresIn }), { expirationTtl: expiresIn });
+        await env.REMINDER_KV.put('OAUTH_REFRESH:' + nextRefreshToken, JSON.stringify({ clientId, resource, scope: savedRefresh.scope, expiresAt: now + refreshExpiresIn }), { expirationTtl: refreshExpiresIn });
+        return Response.json({ access_token: accessToken, refresh_token: nextRefreshToken, token_type: 'Bearer', expires_in: expiresIn, scope: savedRefresh.scope }, { headers: noStoreHeaders() });
+      }
+      if (grantType !== 'authorization_code') return Response.json({ error: 'Grant tidak didukung.' }, { status: 400, headers: noStoreHeaders() });
+      const code = form.get('code') || '';
       const redirectUri = form.get('redirect_uri') || '';
       const verifier = form.get('code_verifier') || '';
-      const resource = form.get('resource') || '';
-      if (form.get('grant_type') !== 'authorization_code' || !/^[A-Za-z0-9._~-]{43,128}$/.test(verifier)) return Response.json({ error: 'Grant atau PKCE verifier tidak valid.' }, { status: 400, headers: noStoreHeaders() });
+      if (!/^[A-Za-z0-9._~-]{43,128}$/.test(verifier)) return Response.json({ error: 'PKCE verifier tidak valid.' }, { status: 400, headers: noStoreHeaders() });
       const raw = await env.REMINDER_KV.get('OAUTH_CODE:' + code);
       let grant;
       try { grant = raw ? JSON.parse(raw) : null; } catch (_) {}
-      if (!grant || grant.clientId !== clientId || grant.redirectUri !== redirectUri || grant.resource !== resource || resource !== url.origin + '/mcp' || grant.expiresAt < Math.floor(Date.now()/1000) || !(await constantTimeTextEqual(await sha256Base64Url(verifier), grant.challenge))) {
+      if (!grant || grant.clientId !== clientId || grant.redirectUri !== redirectUri || grant.resource !== resource || grant.expiresAt < now || !(await constantTimeTextEqual(await sha256Base64Url(verifier), grant.challenge))) {
         return Response.json({ error: 'Kode otorisasi kedaluwarsa atau verifikasi PKCE gagal.' }, { status: 400, headers: noStoreHeaders() });
       }
       await env.REMINDER_KV.delete('OAUTH_CODE:' + code);
       const accessToken = bytesToBase64Url(crypto.getRandomValues(new Uint8Array(32)));
-      const expiresIn = 3600;
-      await env.REMINDER_KV.put('OAUTH_ACCESS:' + accessToken, JSON.stringify({ clientId, resource, scope: grant.scope, expiresAt: Math.floor(Date.now()/1000) + expiresIn }), { expirationTtl: expiresIn });
-      return Response.json({ access_token: accessToken, token_type: 'Bearer', expires_in: expiresIn, scope: grant.scope }, { headers: noStoreHeaders() });
+      const refreshToken = bytesToBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+      const refreshExpiresIn = 60 * 60 * 24 * 30;
+      await env.REMINDER_KV.put('OAUTH_ACCESS:' + accessToken, JSON.stringify({ clientId, resource, scope: grant.scope, expiresAt: now + expiresIn }), { expirationTtl: expiresIn });
+      await env.REMINDER_KV.put('OAUTH_REFRESH:' + refreshToken, JSON.stringify({ clientId, resource, scope: grant.scope, expiresAt: now + refreshExpiresIn }), { expirationTtl: refreshExpiresIn });
+      return Response.json({ access_token: accessToken, refresh_token: refreshToken, token_type: 'Bearer', expires_in: expiresIn, refresh_token_expires_in: refreshExpiresIn, scope: grant.scope }, { headers: noStoreHeaders() });
     }
 
     if (url.pathname === '/api/drive/connect' && request.method === 'GET') {
