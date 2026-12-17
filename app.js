@@ -1,5 +1,5 @@
 import * as S from './store.js';
-import { requestPersistentStorage, getStorageMode } from './storage-idb.js';
+import { requestPersistentStorage, getStorageMode, snapshot as snapshotDatabase } from './storage-idb.js';
 import { exportBackupPayload, restoreBackupPayload } from './backup-engine.js';
 import { exportMasterCSV, importMasterCSV } from './master-transfer.js';
 import { previewProductReportCSV, saveProductReportRows, listProductReportRows, exportProductReportCSV } from './product-report-transfer.js';
@@ -1295,6 +1295,20 @@ document.addEventListener('click', async (e) => {
 
 
 
+
+async function syncAiBusinessData() {
+  const snapshot = await snapshotDatabase();
+  const response = await fetch('/api/ai/sync', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ data: snapshot })
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || !result.ok) throw new Error(result.error || 'Sinkronisasi data usaha ke Worker gagal.');
+  return result;
+}
+
 async function buildAiBusinessContext() {
   const d = await data();
   const total = (rows, pick) => rows.reduce((n, row) => n + Number(pick(row) || 0), 0);
@@ -1595,6 +1609,7 @@ document.addEventListener('submit', async (e) => {
   aiBusy = true;
   await render();
   try {
+    await syncAiBusinessData();
     const response = await fetch('/api/ai', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: aiMessages.slice(-12), context: await buildAiBusinessContext() }) });
     const type = response.headers.get('content-type') || '';
     if (!type.includes('application/json')) throw new Error(response.status === 401 || response.redirected ? 'Login AI belum aktif atau sesi berakhir. Buka tombol Login AI, masuk, lalu kirim ulang pertanyaan.' : 'Respons server tidak dikenali. Periksa konfigurasi Worker.');
