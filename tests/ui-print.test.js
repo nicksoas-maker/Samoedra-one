@@ -68,7 +68,7 @@ assert.match(index, /SAMOEDRA ONE V3\.\d+/);
 assert.match(index, /name="theme-color" content="#0759b4"/);
 assert.match(sw, /samoedra-one-enterprise-v102/);
 
-assert.match(app, /\['ai'.*'AI SAMOEDRA'\]/);
+assert.match(app, /class="neo-ai-title"/);
 assert.match(app, /\['home'.*'Beranda'\]/);
 assert.match(app, /\['reminders'.*'Tagihan Supplier'\]/);
 assert.match(app, /\['products'.*'Produk'\]/);
