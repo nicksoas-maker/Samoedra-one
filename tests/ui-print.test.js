@@ -64,9 +64,9 @@ assert.match(css, /\.bottomnav[^}]*overflow-x:auto/s);
 assert.match(app, /if \(a === 'print-page'\) \{ window\.print\(\); return; \}/);
 assert.match(css, /@media print\s*\{/);
 assert.match(css, /\.bottomnav[^}]*display:none/s);
-assert.match(index, /SAMOEDRA ONE V3\\.08/);
+assert.match(index, /SAMOEDRA ONE V3\.08/);
 assert.match(index, /name="theme-color" content="#0759b4"/);
-assert.match(sw, /samoedra-one-enterprise-v89/);
+assert.match(sw, /samoedra-one-enterprise-v99/);
 
 assert.match(app, /\['ai'.*'AI SAMOEDRA'\]/);
 assert.match(app, /\['home'.*'Beranda'\]/);
