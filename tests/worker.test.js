@@ -303,6 +303,12 @@ const authorizedTool = await worker.fetch(new Request('https://example.test/mcp'
 }), env, {});
 const authorizedToolData = await authorizedTool.json();
 assert.equal(authorizedTool.status, 200);
-assert.match(authorizedToolData.result.content[0].text, /sale-ai/, 'authorized MCP tool should read synced business records');
+assert.match(authorizedToolData.result.content[0].text, /"sales":1/, 'summary should report the synced sales record');
+const searchTool = await worker.fetch(new Request('https://example.test/mcp', {
+  method: 'POST', headers: { Authorization: 'Bearer ' + oauthToken.access_token, 'Content-Type': 'application/json' },
+  body: JSON.stringify({ jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'search_business_records', arguments: { table: 'sales', q: 'sale-ai' } } })
+}), env, {});
+const searchToolData = await searchTool.json();
+assert.match(searchToolData.result.content[0].text, /sale-ai/, 'authorized MCP search should return matching business records');
 
 console.log('ChatGPT business bridge sync, privacy, OAuth PKCE and MCP tests: PASS');
