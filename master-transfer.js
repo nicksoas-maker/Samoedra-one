@@ -72,7 +72,7 @@ export async function exportMasterCSV() {
   return '\uFEFF' + rows.map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }
 
-export function importMasterCSV(text) {
+export function importMasterCSV(text, defaultType = '') {
   return runExclusiveMutation(async () => {
   const rows = parseCSV(text);
   const data = await db.snapshot();
@@ -84,7 +84,7 @@ export function importMasterCSV(text) {
   };
   const staged = { suppliers: [], promoCustomers: [], promoProducts: [], stockMovements: [] };
   const normalized = rows.map(r => {
-    const type = key(r.jenis).replace('customer', 'pelanggan').replace('product', 'produk');
+    const type = key(r.jenis || defaultType).replace('customer', 'pelanggan').replace('product', 'produk');
     if (!['supplier', 'distributor', 'pelanggan', 'produk'].includes(type)) throw new Error('Jenis pada baris ' + r._line + ' tidak dikenal: ' + r.jenis);
     const name = clean(r.nama), distributorName = clean(r.supplier || r.distributor);
     if (!name) throw new Error('Nama pada baris ' + r._line + ' wajib diisi.');
