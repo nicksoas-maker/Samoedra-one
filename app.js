@@ -458,50 +458,20 @@ async function render() {
   } else if (page === 'reminders') {
     const due = dueInvoices(d.invoices);
     const totalDue = due.reduce((sum, invoice) => sum + Math.max(0, Number(invoice.total || 0) - Number(invoice.returnedAmount || 0) - Number(invoice.paidAmount || 0) - Number(invoice.creditApplied || 0)), 0);
-    const supplierGroups = new Map();
-    due.forEach((invoice) => {
-      const supplier = d.suppliers.find((item) => item.id === invoice.supplierId);
-      const key = invoice.supplierId || 'unknown';
-      if (!supplierGroups.has(key)) supplierGroups.set(key, { name: supplier?.name || 'Supplier tidak diketahui', invoices: [], total: 0 });
-      const group = supplierGroups.get(key);
+    const supplierCount = new Set(due.map(invoice => invoice.supplierId || 'unknown')).size;
+    const orderedDue = due.slice().sort((a, b) => a.daysLeft - b.daysLeft);
+    const invoiceCards = orderedDue.map((invoice) => {
+      const supplier = d.suppliers.find(item => item.id === invoice.supplierId);
       const remaining = Math.max(0, Number(invoice.total || 0) - Number(invoice.returnedAmount || 0) - Number(invoice.paidAmount || 0) - Number(invoice.creditApplied || 0));
-      group.invoices.push({ invoice, remaining });
-      group.total += remaining;
-    });
-    const supplierCards = [...supplierGroups.entries()]
-      .sort((a, b) => Math.min(...a[1].invoices.map(x => x.invoice.daysLeft)) - Math.min(...b[1].invoices.map(x => x.invoice.daysLeft)))
-      .map(([supplierId, group]) => {
-      const orderedInvoices = group.invoices.slice().sort((a, b) => a.invoice.daysLeft - b.invoice.daysLeft);
-      const invoiceCards = orderedInvoices.map(({ invoice, remaining }) => {
-        const [label, tone] = reminderMeta(invoice.daysLeft, false);
-        return `<div class="supplier-invoice-item">
-          <div class="supplier-invoice-top"><div><small>NO. TAGIHAN</small><b>${esc(invoice.invoiceNumber || '-')}</b></div><span class="badge ${tone}">${esc(label)}</span></div>
-          <div class="supplier-invoice-info">
-            <div><small>Jatuh tempo</small><b>${esc(formatIndoDate(invoice.dueDate))}</b></div>
-            <div><small>Sisa tagihan</small><b class="supplier-invoice-amount">${fmt(remaining)}</b></div>
-          </div>
-          <div class="supplier-invoice-actions">
-            <button class="btn light small" data-edit-invoice="${invoice.id}">Edit</button>
-            <button class="btn danger small" data-del-invoice="${invoice.id}">Hapus</button>
-            <button class="btn small" data-pay="${invoice.id}">Bayar</button>
-            <button class="btn wa small" data-send-multi-reminder="${invoice.id}">Kirim pengingat</button>
-          </div>
-        </div>`;
-      }).join('');
-      return `<details class="supplier-accordion">
-        <summary>
-          <span class="supplier-accordion-arrow">›</span>
-          <span class="supplier-accordion-name"><b>${esc(group.name)}</b><small>${group.invoices.length} tagihan</small></span>
-          <span class="supplier-accordion-total"><small>Total sisa</small><b>${fmt(group.total)}</b></span>
-        </summary>
-        <div class="supplier-accordion-body">${invoiceCards}</div>
-      </details>`;
+      const [label, tone] = reminderMeta(invoice.daysLeft, false);
+      return '<div class="supplier-invoice-item"><div class="supplier-invoice-top"><div><small>SUPPLIER · NO. TAGIHAN</small><b>' + esc(supplier?.name || 'Supplier tidak diketahui') + ' — ' + esc(invoice.invoiceNumber || '-') + '</b></div><span class="badge ' + tone + '">' + esc(label) + '</span></div>' +
+        '<div class="supplier-invoice-info"><div><small>Jatuh tempo</small><b>' + esc(formatIndoDate(invoice.dueDate)) + '</b></div><div><small>Sisa tagihan</small><b class="supplier-invoice-amount">' + fmt(remaining) + '</b></div></div>' +
+        '<div class="supplier-invoice-actions"><button class="btn light small" data-edit-invoice="' + invoice.id + '">Edit</button><button class="btn danger small" data-del-invoice="' + invoice.id + '">Hapus</button><button class="btn small" data-pay="' + invoice.id + '">Bayar</button><button class="btn wa small" data-send-multi-reminder="' + invoice.id + '">Kirim pengingat</button></div></div>';
     }).join('');
     const cfg = d.reminderCfg || {};
     content = `<div class="welcome"><div><h1>Tagihan Supplier</h1><div class="muted">Ketuk nama supplier untuk melihat daftar tagihannya.</div></div><div class="actions"><a class="btn light" href="/api/drive/connect">Hubungkan Google Drive</a><button class="btn gold" data-action="new-invoice">+ Tambah Tagihan</button><button class="btn light" data-page="invoices">Semua tagihan</button></div></div>
-      <div class="grid">${stat('Supplier perlu diperhatikan', supplierGroups.size + ' supplier', due.length + ' tagihan belum lunas')}<div class="card total-due-card"><div class="stat-label">Total sisa tagihan</div><div class="stat total-due-value">${fmt(totalDue)}</div><div class="stat-sub">Akumulasi seluruh supplier</div></div></div>
-      <div class="supplier-accordion-list">${supplierCards || '<div class="section notice">Tidak ada tagihan yang perlu diingat saat ini.</div>'}</div>
-      <div class="section card"><h3>Notifikasi otomatis Android</h3><p class="muted">Atur koneksi Cloudflare sekali di HP ini. Setelah aktif, pengingat dapat masuk meskipun aplikasi ditutup (selama HP terhubung internet dan izin notifikasi aktif).</p><div class="field"><label>URL Cloudflare Worker</label><input id="workerUrl" type="url" placeholder="https://nama-worker.workers.dev" value="${esc(cfg.workerUrl || '')}"></div><div class="field"><label>SYNC_SECRET</label><input id="syncSecret" type="password" autocomplete="off" placeholder="Masukkan SYNC_SECRET Cloudflare" value="${esc(cfg.syncSecret || '')}"></div><div class="actions"><button class="btn gold" data-action="sync-worker">Simpan &amp; sinkronkan tagihan</button><button class="btn light" data-action="enable-android-push">🔔 Aktifkan notifikasi Android</button><button class="btn light" data-action="test-android-push">Kirim notifikasi percobaan</button></div><div class="muted">Tes hanya berhasil jika HP ini sudah mengaktifkan notifikasi dan terdaftar di server. WhatsApp tetap manual.</div></div>`;
+      <div class="grid">${stat('Supplier perlu diperhatikan', supplierCount + ' supplier', due.length + ' tagihan belum lunas')}<div class="card total-due-card"><div class="stat-label">Total sisa tagihan</div><div class="stat total-due-value">${fmt(totalDue)}</div><div class="stat-sub">Akumulasi seluruh supplier</div></div></div>
+      <div class="supplier-accordion-list"><details class="supplier-accordion"><summary><span class="supplier-accordion-arrow">›</span><span class="supplier-accordion-name"><b>Semua tagihan</b><small>\${due.length} tagihan dari \${supplierCount} supplier</small></span><span class="supplier-accordion-total"><small>Total sisa</small><b>\${fmt(totalDue)}</b></span></summary><div class="supplier-accordion-body">\${invoiceCards}</div></details></div><div class="section card"><h3>Notifikasi otomatis Android</h3><p class="muted">Atur koneksi Cloudflare sekali di HP ini. Setelah aktif, pengingat dapat masuk meskipun aplikasi ditutup (selama HP terhubung internet dan izin notifikasi aktif).</p><div class="field"><label>URL Cloudflare Worker</label><input id="workerUrl" type="url" placeholder="https://nama-worker.workers.dev" value="${esc(cfg.workerUrl || '')}"></div><div class="field"><label>SYNC_SECRET</label><input id="syncSecret" type="password" autocomplete="off" placeholder="Masukkan SYNC_SECRET Cloudflare" value="${esc(cfg.syncSecret || '')}"></div><div class="actions"><button class="btn gold" data-action="sync-worker">Simpan &amp; sinkronkan tagihan</button><button class="btn light" data-action="enable-android-push">🔔 Aktifkan notifikasi Android</button><button class="btn light" data-action="test-android-push">Kirim notifikasi percobaan</button></div><div class="muted">Tes hanya berhasil jika HP ini sudah mengaktifkan notifikasi dan terdaftar di server. WhatsApp tetap manual.</div></div>`;
   } else if (page === 'invoices') {
     const rows = d.invoices
       .filter((i) => {
