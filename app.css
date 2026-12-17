@@ -1547,3 +1547,30 @@ body.ai-workspace .notice{flex:0 0 auto;font-size:10px;padding:8px 11px}
   .supplier-invoice-actions{gap:5px!important;margin-top:8px!important;padding-top:7px!important}
   .supplier-invoice-actions .btn{min-height:27px!important;padding:4px 1px!important;font-size:8px!important;border-radius:6px!important}
 }
+
+
+/* V2.99 — dashboard due-date spotlight widget */
+.s1-due-widget{margin:0 0 14px;padding:12px;border:1px solid #dbe7f2;border-radius:19px;background:linear-gradient(145deg,#f7fbff,#edf4fb);box-shadow:0 7px 20px #183c6410}
+.s1-due-widget-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 2px 10px}
+.s1-due-widget-head>div{display:grid;gap:3px}
+.s1-due-widget-head b{font-size:13px;letter-spacing:.01em;color:#173653}
+.s1-due-widget-head small{font-size:9px;color:#71869a}
+.s1-due-count{padding:5px 9px;border-radius:999px;background:#dceafa;color:#245a8a;font-size:10px;font-weight:850}
+.s1-due-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.s1-due-card{display:flex;min-width:0;flex-direction:column;align-items:stretch;gap:7px;padding:11px;border:1px solid transparent;border-radius:15px;text-align:left;color:#fff;box-shadow:0 5px 13px #102b451c;cursor:pointer}
+.s1-due-card-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.s1-due-card-top b{font-size:11px;font-weight:850;overflow-wrap:anywhere}
+.s1-due-card-top em{flex:0 0 auto;padding:4px 6px;border-radius:999px;background:#ffffff30;font-size:8px;font-style:normal;font-weight:900}
+.s1-due-card strong{font-size:clamp(15px,4.4vw,21px);line-height:1.15;letter-spacing:-.04em;overflow-wrap:anywhere}
+.s1-due-label{font-size:9px;font-weight:850;line-height:1.25}
+.s1-due-featured{grid-column:1/-1;min-height:112px;padding:14px 15px;border-radius:17px}
+.s1-due-featured .s1-due-card-top b{font-size:14px}
+.s1-due-featured strong{font-size:clamp(25px,7vw,34px)}
+.s1-due-featured .s1-due-label{font-size:11px}
+.s1-due-red{background:linear-gradient(125deg,#f04444,#b91f32);border-color:#ff7777}
+.s1-due-yellow{background:linear-gradient(125deg,#ffd34d,#e99a0b);border-color:#ffe18a;color:#382600}
+.s1-due-yellow .s1-due-card-top em{background:#ffffff65}
+.s1-due-green{background:linear-gradient(125deg,#21b878,#087b50);border-color:#72dfad}
+.s1-due-empty{width:100%;padding:15px;border:1px dashed #b8cad9;border-radius:13px;background:#fff;color:#60778c;text-align:left;font-size:11px;font-weight:650}
+.s1-due-foot{margin:9px 2px 0;color:#71869a;font-size:9px;line-height:1.35}
+@media(max-width:360px){.s1-due-widget{padding:9px}.s1-due-card{padding:9px}.s1-due-card-top b{font-size:10px}.s1-due-card strong{font-size:14px}}
