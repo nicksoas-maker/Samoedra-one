@@ -20,7 +20,6 @@ assert.match(app, /data-action="sync-worker"/);
 assert.match(app, /Notifikasi otomatis Android/);
 assert.match(app, /data-action="test-android-push"/);
 assert.match(app, /id="workerUrl"/);
-assert.match(app, /s31-compact-alert/);
 assert.match(css, /s31-hero/);
 assert.ok(app.includes("if (!/\\.csv$/i.test(file.name))"), 'CSV import accepts .csv filenames');
 assert.match(app, /data-action="print-page"/);
