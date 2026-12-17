@@ -219,3 +219,90 @@ response = await worker.fetch(new Request('https://example.test/api/ai', {
 }), env, {});
 assert.equal(response.status, 400, 'role system tidak boleh dikirim dari browser');
 console.log('Worker AI password authentication and inference tests: PASS');
+
+
+// ChatGPT business bridge: owner-session sync, private-field filtering, and OAuth/MCP access.
+const syncBridge = await worker.fetch(new Request('https://example.test/api/ai/sync', {
+  method: 'POST',
+  headers: { Origin: 'https://example.test', Cookie: cookie, 'Content-Type': 'application/json' },
+  body: JSON.stringify({ data: {
+    suppliers: [{ id: 'sup-ai', name: 'Supplier AI', phone: '08123456789', address: 'Alamat privat' }],
+    sales: [{ id: 'sale-ai', total: 125000, customerName: 'Toko Uji', email: 'rahasia@example.test' }],
+    promoEntries: [{ id: 'promo-ai', product: 'Teh Pucuk', quantity: 4, token: 'jangan-simpan' }]
+  } })
+}), env, {});
+assert.equal(syncBridge.status, 200, 'owner AI session should sync business snapshot');
+const bridgeSnapshot = JSON.parse(values.get('AI_BUSINESS_DATA'));
+assert.equal(bridgeSnapshot.data.suppliers[0].phone, undefined, 'sync must strip supplier phone');
+assert.equal(bridgeSnapshot.data.suppliers[0].address, undefined, 'sync must strip supplier address');
+assert.equal(bridgeSnapshot.data.sales[0].email, undefined, 'sync must strip email');
+assert.equal(bridgeSnapshot.data.promoEntries[0].token, undefined, 'sync must strip token');
+assert.equal(bridgeSnapshot.data.sales[0].total, 125000, 'sync should preserve business amounts');
+
+const oauthResource = await worker.fetch(new Request('https://example.test/.well-known/oauth-protected-resource'), env, {});
+assert.equal(oauthResource.status, 200);
+assert.equal((await oauthResource.json()).authorization_servers[0], 'https://example.test');
+const oauthServer = await worker.fetch(new Request('https://example.test/.well-known/oauth-authorization-server'), env, {});
+assert.equal(oauthServer.status, 200);
+const oauthServerData = await oauthServer.json();
+assert.equal(oauthServerData.authorization_endpoint, 'https://example.test/oauth/authorize');
+assert.equal(oauthServerData.code_challenge_methods_supported.includes('S256'), true);
+
+const clientResponse = await worker.fetch(new Request('https://example.test/oauth/register', {
+  method: 'POST', headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ client_name: 'ChatGPT test', redirect_uris: ['https://chatgpt.com/oauth/callback'] })
+}), env, {});
+assert.equal(clientResponse.status, 201, 'dynamic client registration should work');
+const oauthClient = await clientResponse.json();
+const verifier = 'A'.repeat(43);
+const verifierDigest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+const challenge = Buffer.from(verifierDigest).toString('base64url');
+const oauthResourceUri = 'https://example.test/mcp';
+const authorizeForm = new URLSearchParams({
+  client_id: oauthClient.client_id, redirect_uri: 'https://chatgpt.com/oauth/callback',
+  code_challenge: challenge, state: 'state-test', resource: oauthResourceUri, password: 'uji-password-ai'
+});
+const authorizeResponse = await worker.fetch(new Request('https://example.test/oauth/authorize', {
+  method: 'POST', headers: { Origin: 'https://example.test', 'Content-Type': 'application/x-www-form-urlencoded' },
+  body: authorizeForm.toString()
+}), env, {});
+assert.equal(authorizeResponse.status, 302, 'correct AI password should authorize OAuth');
+const callbackUrl = new URL(authorizeResponse.headers.get('Location'));
+assert.equal(callbackUrl.searchParams.get('state'), 'state-test');
+const tokenForm = new URLSearchParams({
+  grant_type: 'authorization_code', code: callbackUrl.searchParams.get('code'),
+  client_id: oauthClient.client_id, redirect_uri: 'https://chatgpt.com/oauth/callback',
+  code_verifier: verifier, resource: oauthResourceUri
+});
+const tokenResponse = await worker.fetch(new Request('https://example.test/oauth/token', {
+  method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: tokenForm.toString()
+}), env, {});
+assert.equal(tokenResponse.status, 200, 'valid PKCE verifier should exchange code for access token');
+const oauthToken = await tokenResponse.json();
+
+const mcpInit = await worker.fetch(new Request('https://example.test/mcp', {
+  method: 'POST', headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26' } })
+}), env, {});
+assert.equal((await mcpInit.json()).result.serverInfo.name, 'samoedra-one');
+const mcpTools = await worker.fetch(new Request('https://example.test/mcp', {
+  method: 'POST', headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} })
+}), env, {});
+assert.equal((await mcpTools.json()).result.tools.length, 3, 'MCP should expose three read-only tools');
+
+const unauthenticatedTool = await worker.fetch(new Request('https://example.test/mcp', {
+  method: 'POST', headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'get_business_summary', arguments: {} } })
+}), env, {});
+const unauthenticatedToolData = await unauthenticatedTool.json();
+assert.ok(unauthenticatedToolData.result._meta['mcp/www_authenticate'], 'protected tool should request OAuth');
+const authorizedTool = await worker.fetch(new Request('https://example.test/mcp', {
+  method: 'POST', headers: { Authorization: 'Bearer ' + oauthToken.access_token, 'Content-Type': 'application/json' },
+  body: JSON.stringify({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'get_business_summary', arguments: {} } })
+}), env, {});
+const authorizedToolData = await authorizedTool.json();
+assert.equal(authorizedTool.status, 200);
+assert.match(authorizedToolData.result.content[0].text, /sale-ai/, 'authorized MCP tool should read synced business records');
+
+console.log('ChatGPT business bridge sync, privacy, OAuth PKCE and MCP tests: PASS');
