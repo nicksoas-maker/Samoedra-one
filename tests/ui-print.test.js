@@ -9,7 +9,7 @@ const [app, store, css, index, sw] = await Promise.all([
   readFile(new URL('../sw.js', import.meta.url), 'utf8')
 ]);
 
-assert.match(app, /const APP_VERSION = 'V2.76';/);
+assert.match(app, /const APP_VERSION = 'V3.11';/);
 assert.match(app, /usaha: String\(d\.profile \|\| 'Perusahaan'\)/, 'Export defaults to a neutral business name');
 assert.match(app, /s31-color-summary/);
 assert.match(app, /s31-compact-menu-grid/);
@@ -66,7 +66,7 @@ assert.match(css, /@media print\s*\{/);
 assert.match(css, /\.bottomnav[^}]*display:none/s);
 assert.match(index, /SAMOEDRA ONE V3\.08/);
 assert.match(index, /name="theme-color" content="#0759b4"/);
-assert.match(sw, /samoedra-one-enterprise-v99/);
+assert.match(sw, /samoedra-one-enterprise-v102/);
 
 assert.match(app, /\['ai'.*'AI SAMOEDRA'\]/);
 assert.match(app, /\['home'.*'Beranda'\]/);
