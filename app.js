@@ -218,6 +218,24 @@ async function render() {
 
 
   if (page === 'home') {
+    const homeDueMap=new Map();
+    dueInvoices(d.invoices).filter(i=>i.daysLeft<=2).forEach(invoice=>{
+      const remaining=Math.max(0,Number(invoice.total||0)-Number(invoice.returnedAmount||0)-Number(invoice.paidAmount||0)-Number(invoice.creditApplied||0));
+      if(remaining<=0)return;
+      const key=String(invoice.supplierId||'unknown')+'|'+invoice.dueDate;
+      const supplier=d.suppliers.find(x=>x.id===invoice.supplierId);
+      const group=homeDueMap.get(key)||{supplierName:supplier?.name||'Supplier tidak diketahui',daysLeft:invoice.daysLeft,total:0};
+      group.total+=remaining;
+      homeDueMap.set(key,group);
+    });
+    const homeDueItems=[...homeDueMap.values()].sort((a,b)=>a.daysLeft-b.daysLeft||a.supplierName.localeCompare(b.supplierName,'id')).slice(0,3);
+    const homeReminderWidget='<section class="s1-due-widget"><div class="s1-due-widget-head"><div><b>🔔 PENGINGAT JATUH TEMPO</b><small>Supplier dengan tagihan paling dekat</small></div><span class="s1-due-count">'+homeDueItems.length+'/3</span></div>'+
+      (homeDueItems.length?'<div class="s1-due-grid">'+homeDueItems.map((item,index)=>{
+        const tone=item.daysLeft<=0?'red':item.daysLeft===1?'yellow':'green';
+        const label=item.daysLeft<0?'TERLAMBAT '+Math.abs(item.daysLeft)+' HARI':item.daysLeft===0?'JATUH TEMPO HARI INI':item.daysLeft===1?'JATUH TEMPO BESOK':'JATUH TEMPO 2 HARI LAGI';
+        return '<button class="s1-due-card s1-due-'+tone+(index===0?' s1-due-featured':'')+'" data-page="reminders"><span class="s1-due-card-top"><b>'+esc(item.supplierName)+'</b><em>'+(item.daysLeft<0?'LEWAT TEMPO':item.daysLeft===0?'HARI INI':'H-'+item.daysLeft)+'</em></span><strong>'+fmt(item.total)+'</strong><span class="s1-due-label">'+label+'</span></button>';
+      }).join('')+'</div>':'<button class="s1-due-empty" data-page="reminders">Belum ada tagihan yang jatuh tempo dalam 2 hari ke depan.</button>')+
+      '<div class="s1-due-foot">Menampilkan maksimal 3 tagihan terdekat · Ketuk untuk melihat tagihan</div></section>';
     content = `
       <section class="neo-home">
         <div class="neo-brand">
@@ -233,6 +251,7 @@ async function render() {
           <span class="neo-ai-orb" aria-hidden="true"><i></i><b></b><em></em></span>
           <span class="neo-ai-chip">AI</span>
         </button>
+        ${homeReminderWidget}
         <div class="neo-section-title"><div><b>MODUL BISNIS</b><small>Semua kebutuhan usaha dalam satu tempat</small></div><span>04 MODUL</span></div>
         <div class="neo-modules">
           <button data-page="reminders" class="neo-module neo-wa"><span class="neo-module-icon"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 37l2-7A17 17 0 1 1 17 37l-9 0z" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round"/><path d="M18 17c1 7 5 11 12 13l3-4-5-3-3 2c-2-1-4-3-5-5l2-3-3-5z" fill="currentColor"/></svg></span><b>Tagihan Supplier</b><small>Catat faktur, hutang, pembayaran dan jatuh tempo</small><i>↗</i></button>
