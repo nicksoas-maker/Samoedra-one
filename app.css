@@ -1574,3 +1574,68 @@ body.ai-workspace .notice{flex:0 0 auto;font-size:10px;padding:8px 11px}
 .s1-due-empty{width:100%;padding:15px;border:1px dashed #b8cad9;border-radius:13px;background:#fff;color:#60778c;text-align:left;font-size:11px;font-weight:650}
 .s1-due-foot{margin:9px 2px 0;color:#71869a;font-size:9px;line-height:1.35}
 @media(max-width:360px){.s1-due-widget{padding:9px}.s1-due-card{padding:9px}.s1-due-card-top b{font-size:10px}.s1-due-card strong{font-size:14px}}
+
+
+/* V3.02 — refined mobile-first dashboard proportions */
+.neo-home{max-width:720px;padding:0 0 18px}
+.neo-brand{gap:10px;padding:3px 2px 13px}
+.neo-brand-mark{width:42px;height:42px;border-radius:14px}
+.neo-brand-mark svg{width:31px;height:31px}
+.neo-brand b{font-size:15px}
+.neo-ai-hero{min-height:154px;padding:16px 19px 15px;border-radius:20px;box-shadow:0 5px 0 #192d7c25,0 12px 24px #064d8538,inset 0 2px 3px #ffffff88,inset 0 -5px 12px #00285c44}
+.neo-ai-kicker{font-size:8px;letter-spacing:1.2px}
+.neo-ai-title{margin-top:7px;font-size:clamp(23px,6vw,30px);letter-spacing:-.7px}
+.neo-ai-desc{max-width:250px;margin-top:4px;font-size:10px;line-height:1.4}
+.neo-ai-action{gap:12px;margin-top:10px;padding:7px 11px;border-radius:10px;font-size:10px}
+.neo-ai-action b{font-size:16px}
+.neo-ai-orb{right:25px;top:24px;width:88px;height:88px}
+.neo-ai-chip{right:12px;bottom:10px;padding:4px 7px;font-size:9px}
+.s1-due-widget{margin:10px 0 0;padding:10px;border-radius:16px;box-shadow:0 4px 14px #183c640d}
+.s1-due-widget-head{margin:0 1px 7px}
+.s1-due-widget-head b{font-size:11px}
+.s1-due-widget-head small{font-size:8px}
+.s1-due-count{padding:4px 7px;font-size:9px}
+.s1-due-grid{gap:7px}
+.s1-due-card{gap:5px;padding:9px;border-radius:12px}
+.s1-due-featured{min-height:78px;padding:9px 11px;border-radius:13px}
+.s1-due-featured .s1-due-card-top b{font-size:12px}
+.s1-due-featured .s1-due-card-top em{font-size:7px;padding:3px 5px}
+.s1-due-featured strong{font-size:clamp(20px,5.5vw,26px)}
+.s1-due-featured .s1-due-label{font-size:9px}
+.s1-due-card-top b{font-size:10px}
+.s1-due-card-top em{padding:3px 5px;font-size:7px}
+.s1-due-card strong{font-size:clamp(13px,3.8vw,17px)}
+.s1-due-label{font-size:8px}
+.s1-due-foot{margin-top:6px;font-size:8px}
+.neo-section-title{margin:17px 2px 9px}
+.neo-section-title b{font-size:11px}
+.neo-section-title small{margin-top:3px;font-size:9px}
+.neo-modules{gap:10px}
+.neo-module{min-height:126px;padding:12px;border-radius:16px}
+.neo-module-icon{width:40px;height:40px;margin-bottom:8px;border-radius:13px}
+.neo-module-icon svg{width:24px;height:24px}
+.neo-module>b{font-size:12px}
+.neo-module>small{margin-top:4px;font-size:9px}
+.neo-foot{margin-top:14px;font-size:8px}
+@media(max-width:430px){
+ .neo-brand{padding-bottom:11px}
+ .neo-ai-hero{min-height:146px;padding:14px 15px}
+ .neo-ai-title{font-size:25px}
+ .neo-ai-desc{max-width:205px;font-size:9px}
+ .neo-ai-orb{width:76px;height:76px;right:13px;top:27px}
+ .neo-ai-action{margin-top:8px;padding:6px 9px}
+ .neo-modules{gap:9px}
+ .neo-module{min-height:118px;padding:10px}
+ .neo-module-icon{width:36px;height:36px;margin-bottom:7px}
+ .neo-module-icon svg{width:22px;height:22px}
+}
+@media(max-width:360px){
+ .neo-ai-hero{min-height:140px;padding:13px}
+ .neo-ai-title{font-size:23px}
+ .neo-ai-desc{max-width:180px;font-size:9px}
+ .neo-ai-orb{width:66px;height:66px;right:10px;top:31px}
+ .s1-due-widget{padding:8px}
+ .s1-due-card{padding:8px}
+ .s1-due-featured{min-height:72px;padding:8px 9px}
+ .neo-module{min-height:112px}
+}
