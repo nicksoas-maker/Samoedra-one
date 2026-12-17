@@ -44,3 +44,20 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           wranglerVersion: "4"
           command: deploy
+
+      - name: Smoke test deployed ChatGPT bridge
+        env:
+          WORKER_URL: https://samoedra-one.nicksoas.workers.dev
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error "$WORKER_URL/.well-known/oauth-protected-resource" -o /tmp/resource.json
+          node -e "const x=require('/tmp/resource.json'); if(!x.authorization_servers?.length || !x.scopes_supported?.includes('business:read')) process.exit(1)"
+          curl --fail --silent --show-error "$WORKER_URL/.well-known/oauth-authorization-server" -o /tmp/oauth.json
+          node -e "const x=require('/tmp/oauth.json'); if(!x.authorization_endpoint || !x.token_endpoint || !x.registration_endpoint) process.exit(1)"
+          curl --fail --silent --show-error -X POST "$WORKER_URL/mcp" -H 'Content-Type: application/json' --data '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"deployment-smoke-test","version":"1"}}}' -o /tmp/mcp-init.json
+          node -e "const x=require('/tmp/mcp-init.json'); if(x.result?.serverInfo?.name!=='samoedra-one') process.exit(1)"
+          curl --fail --silent --show-error -X POST "$WORKER_URL/mcp" -H 'Content-Type: application/json' --data '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}' -o /tmp/mcp-tools.json
+          node -e "const x=require('/tmp/mcp-tools.json'); if(x.result?.tools?.length!==3) process.exit(1)"
+          curl --fail --silent --show-error -X POST "$WORKER_URL/mcp" -H 'Content-Type: application/json' --data '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"get_business_summary","arguments":{}}}' -o /tmp/mcp-auth.json
+          node -e "const x=require('/tmp/mcp-auth.json'); if(!x.result?._meta?.['mcp/www_authenticate']) process.exit(1)"
+          echo "Cloudflare ChatGPT bridge smoke tests: PASS"
