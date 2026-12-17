@@ -363,6 +363,25 @@ async function render() {
     const supplierDebt=d.invoices.filter(i=>!isInvoicePaid(i)).reduce((n,i)=>n+Math.max(0,Number(i.total||0)-Number(i.returnedAmount||0)-Number(i.paidAmount||0)-Number(i.creditApplied||0)),0);
     const stockUnits=d.products.reduce((n,x)=>n+Number(x.stock||0),0);
     const reminders=dueInvoices(d.invoices);
+    // Widget dashboard: maksimal tiga kelompok supplier + tanggal jatuh tempo terdekat.
+    const reminderGroupMap=new Map();
+    reminders.filter(i=>i.daysLeft<=2).forEach(invoice=>{
+      const remaining=Math.max(0,Number(invoice.total||0)-Number(invoice.returnedAmount||0)-Number(invoice.paidAmount||0)-Number(invoice.creditApplied||0));
+      if(remaining<=0)return;
+      const key=String(invoice.supplierId||'unknown')+'|'+invoice.dueDate;
+      const supplier=d.suppliers.find(x=>x.id===invoice.supplierId);
+      const current=reminderGroupMap.get(key)||{supplierName:supplier?.name||'Supplier tidak diketahui',dueDate:invoice.dueDate,daysLeft:invoice.daysLeft,total:0};
+      current.total+=remaining;
+      reminderGroupMap.set(key,current);
+    });
+    const nearestReminderGroups=[...reminderGroupMap.values()].sort((a,b)=>a.daysLeft-b.daysLeft||a.supplierName.localeCompare(b.supplierName,'id')).slice(0,3);
+    const reminderWidgetHtml='<section class="s1-due-widget"><div class="s1-due-widget-head"><div><b>🔔 PENGINGAT JATUH TEMPO</b><small>Supplier dengan tagihan paling dekat</small></div><span class="s1-due-count">'+nearestReminderGroups.length+'/3</span></div>'+
+      (nearestReminderGroups.length?'<div class="s1-due-grid">'+nearestReminderGroups.map((item,index)=>{
+        const tone=item.daysLeft<=0?'red':item.daysLeft===1?'yellow':'green';
+        const label=item.daysLeft<0?'TERLAMBAT '+Math.abs(item.daysLeft)+' HARI':item.daysLeft===0?'JATUH TEMPO HARI INI':item.daysLeft===1?'JATUH TEMPO BESOK':'JATUH TEMPO 2 HARI LAGI';
+        return '<button class="s1-due-card s1-due-'+tone+(index===0?' s1-due-featured':'')+'" data-page="reminders"><span class="s1-due-card-top"><b>'+esc(item.supplierName)+'</b><em>'+(item.daysLeft<0?'LEWAT TEMPO':item.daysLeft===0?'HARI INI':'H-'+item.daysLeft)+'</em></span><strong>'+fmt(item.total)+'</strong><span class="s1-due-label">'+label+'</span></button>';
+      }).join('')+'</div>':'<button class="s1-due-empty" data-page="reminders">Belum ada tagihan yang jatuh tempo dalam 2 hari ke depan.</button>')+
+      '<div class="s1-due-foot">Menampilkan maksimal 3 tagihan terdekat · Ketuk untuk melihat tagihan</div></section>';
     const ico=(p)=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+p+'</svg>';
     const icons={
       customer:ico('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20v-1.5A4.5 4.5 0 0 1 7 14h4a4.5 4.5 0 0 1 4.5 4.5V20M17 4.8a3.5 3.5 0 0 1 0 6.4M18 14.5a4 4 0 0 1 3.5 4V20"/>'),
@@ -377,7 +396,7 @@ async function render() {
     const menu=[['sales','Penjualan','sales'],['purchases','Pembelian','purchase'],['invoices','Tagihan Supplier','cash'],['stock','Persediaan','stock'],['customers','Pelanggan','customer'],['products','Produk','cash'],['suppliers','Supplier','supplier'],['promo','Promo & Hadiah','reminder'],['cashflow','Keuangan','cash'],['reports','Laporan','report']];
     content='<section class="s31-compact-head"><div class="s31-compact-brand"><span class="s31-compact-logo">S<span>O</span></span><div><b>SAMOEDRA ONE</b><small>SMART BUSINESS PLATFORM</small></div><span class="s31-online"><i></i>'+esc(getStorageMode())+'</span></div><div class="s31-compact-welcome"><div><strong>Selamat datang.</strong><small>'+esc(formatIndoDate(todayKey))+' · Kendali seluruh bisnis</small></div><div class="s31-quick-actions"><button data-action="new-sale">＋ Jual</button><button data-action="new-purchase">＋ Beli</button></div></div></section>'+
       '<section class="s31-color-summary"><div class="s31-color-summary-head"><div><b>Ringkasan usaha</b><small>Pantau kondisi bisnis sekilas</small></div><button data-page="reports">Lihat laporan →</button></div><div class="s31-color-kpis"><button class="s31-color-kpi s31-kpi-sales" data-page="sales"><span class="s31-color-kpi-icon">↗</span><small>Penjualan bulan ini</small><strong>'+fmt(monthSales)+'</strong><em>Hari ini '+fmt(todaySales)+'</em></button><button class="s31-color-kpi s31-kpi-purchase" data-page="purchases"><span class="s31-color-kpi-icon">＋</span><small>Pembelian bulan ini</small><strong>'+fmt(monthPurchases)+'</strong><em>Nilai bersih setelah retur</em></button><button class="s31-color-kpi s31-kpi-receivable" data-page="invoices"><span class="s31-color-kpi-icon">◉</span><small>Piutang pelanggan</small><strong>'+fmt(receivables)+'</strong><em>Tagihan pelanggan</em></button><button class="s31-color-kpi s31-kpi-debt" data-page="invoices"><span class="s31-color-kpi-icon">▤</span><small>Utang supplier</small><strong>'+fmt(supplierDebt)+'</strong><em>Kewajiban usaha</em></button><button class="s31-color-kpi s31-kpi-stock" data-page="stock"><span class="s31-color-kpi-icon">▦</span><small>Stok tersedia</small><strong>'+stockUnits.toLocaleString("id-ID")+' unit</strong><em>Jumlah persediaan</em></button></div></section>'+
-      '<button class="s31-compact-alert '+(reminders.length?'has-reminders':'no-reminders')+'" data-page="reminders"><span>🔔</span><b>'+(reminders.length?reminders.length+' pengingat tagihan perlu diperhatikan':'Pengingat tagihan — tidak ada yang mendesak')+'</b><i>›</i></button>'+
+      reminderWidgetHtml+
       '<section class="s31-compact-menu"><div class="s31-compact-menu-head"><div><b>Menu utama</b><small>Akses cepat operasional usaha</small></div><button data-page="more">Semua menu →</button></div><div class="s31-compact-menu-grid">'+menu.map(([id,label,key])=>'<button class="s31-compact-menu-card" data-page="'+id+'"><span class="s31-compact-menu-icon s31-compact-'+key+'">'+icons[key]+'</span><b>'+label+'</b></button>').join('')+'</div></section>'+
       '<div class="s31-compact-footer">SAMOEDRA ONE · Semua aktivitas tersimpan otomatis</div>';
 
