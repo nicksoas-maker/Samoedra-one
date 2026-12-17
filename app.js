@@ -391,7 +391,7 @@ async function render() {
     const suppliers=await S.listSuppliers();
     const supplierMap=new Map(suppliers.map(x=>[x.id,x.name]));
     const productRows=products.slice().sort((a,b)=>a.name.localeCompare(b.name,'id')).filter(x=>(x.name+' '+(x.sku||'')+' '+(x.distributorName||'')).toLocaleLowerCase('id-ID').includes(search.toLocaleLowerCase('id-ID'))).map(x=>'<tr><td><b>'+esc(x.name)+'</b><div class="muted">'+esc(x.sku||'-')+'</div></td><td>'+esc(supplierMap.get(x.distributorId)||x.distributorName||'-')+'</td><td>'+Number(x.stock||0)+' '+esc(x.unit||'pcs')+'</td><td>'+fmt(x.sellPrice||0)+'</td><td><div class="actions"><button class="btn light small" data-edit-product="'+esc(x.id)+'">Edit</button><button class="btn danger small" data-del-product="'+esc(x.id)+'">Hapus</button></div></td></tr>');
-    content='<div class="welcome"><div><h1>Produk</h1><div class="muted">Pusat pengelolaan barang, harga, satuan, stok, dan supplier.</div></div><div class="actions"><button class="btn light" data-action="download-product-template">Unduh Template</button><button class="btn light" data-action="import-products">Impor Produk (CSV Excel)</button><button class="btn gold" data-action="new-master-product">+ Produk</button></div></div><input id="productMasterImportFile" type="file" accept=".csv,text/csv" hidden><div class="section notice">Impor produk dari file CSV hasil penyimpanan Excel. Kolom: jenis, nama, supplier (boleh kosong), kode_produk, satuan, stok, harga_modal, harga_jual. Data lama tidak dihapus.</div><div class="section-head"><input class="search" id="search" placeholder="Cari nama produk, SKU, atau supplier..." value="'+esc(search)+'"></div>'+table(['Produk / SKU','Supplier','Stok','Harga jual','Aksi'],productRows,'Belum ada produk. Tambahkan produk pertama dan hubungkan dengan supplier.');
+    content='<div class="welcome"><div><h1>Produk</h1><div class="muted">Pusat pengelolaan barang, harga, satuan, stok, dan supplier.</div></div><div class="actions"><button class="btn light" data-action="download-product-template">Unduh Template</button><button class="btn light" data-action="import-products">Impor Produk (CSV Excel)</button><button class="btn gold" data-action="new-master-product">+ Produk</button></div></div><input id="productMasterImportFile" type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden><div class="section notice">Impor langsung dari Excel (.xlsx) atau CSV UTF-8. Kolom: jenis, nama, supplier (boleh kosong), kode_produk, satuan, stok, harga_modal, harga_jual. Data lama tidak dihapus.</div><div class="section-head"><input class="search" id="search" placeholder="Cari nama produk, SKU, atau supplier..." value="'+esc(search)+'"></div>'+table(['Produk / SKU','Supplier','Stok','Harga jual','Aksi'],productRows,'Belum ada produk. Tambahkan produk pertama dan hubungkan dengan supplier.');
   } else if (page === 'masters') {
     const customers=await S.listPromoCustomers();
     const products=await S.listPromoProducts();
@@ -1610,8 +1610,24 @@ document.addEventListener('change', async (e) => {
   if (e.target.id === 'productMasterImportFile' && e.target.files[0]) {
     try {
       const file=e.target.files[0];
-      if(!/\\.csv$/i.test(file.name)) throw new Error('Untuk sementara, simpan file Excel sebagai CSV UTF-8 terlebih dahulu.');
-      const result=await importMasterCSV(await file.text());
+      let csvText;
+      if(/\\.csv$/i.test(file.name)) {
+        csvText=await file.text();
+      } else if(/\\.xlsx$/i.test(file.name)) {
+        const XLSX=await import('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/+esm');
+        const workbook=XLSX.read(await file.arrayBuffer(),{type:'array'});
+        const firstSheet=workbook.Sheets[workbook.SheetNames[0]];
+        if(!firstSheet) throw new Error('File Excel tidak memiliki sheet yang bisa dibaca.');
+        const rows=XLSX.utils.sheet_to_json(firstSheet,{header:1,defval:''});
+        const count=Math.max(0,rows.length-1);
+        const sample=rows.slice(1,4).map(row=>String(row[1]||'').trim()).filter(Boolean).join(', ');
+        if(!count) throw new Error('Sheet Excel kosong.');
+        if(!confirm('Pratinjau impor Excel\\n\\nSheet: '+workbook.SheetNames[0]+'\\nJumlah baris: '+count+'\\nContoh produk: '+(sample||'-')+'\\n\\nLanjutkan menyimpan? Data lama tidak dihapus.')) return;
+        csvText=XLSX.utils.sheet_to_csv(firstSheet);
+      } else {
+        throw new Error('Pilih file Excel .xlsx atau CSV UTF-8.');
+      }
+      const result=await importMasterCSV(csvText);
       toast('Impor produk selesai: '+result.products+' produk baru; '+result.skipped+' data duplikat dilewati.');
       await render();
     } catch(x) { toast(x.message||'Impor produk gagal.'); }
