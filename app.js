@@ -1627,7 +1627,7 @@ document.addEventListener('change', async (e) => {
       } else {
         throw new Error('Pilih file Excel .xlsx atau CSV UTF-8.');
       }
-      const result=await importMasterCSV(csvText);
+      const result=await importMasterCSV(csvText,'produk');
       toast('Impor produk selesai: '+result.products+' produk baru; '+result.skipped+' data duplikat dilewati.');
       await render();
     } catch(x) { toast(x.message||'Impor produk gagal.'); }
