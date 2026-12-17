@@ -1005,8 +1005,8 @@ async function action(a, trigger) {
   if (a === 'import-masters') $('#masterImportFile').click();
   if (a === 'import-products') $('#productMasterImportFile').click();
   if (a === 'download-product-template') {
-    const csv='jenis,nama,supplier,kode_produk,satuan,stok,harga_modal,harga_jual\\r\\nproduk,Contoh Air Mineral,,SKU001,dus,10,25000,30000\\r\\n';
-    const url=URL.createObjectURL(new Blob(['\\uFEFF'+csv],{type:'text/csv;charset=utf-8'}));
+    const csv='jenis,nama,supplier,kode_produk,satuan,stok,harga_modal,harga_jual\r\nproduk,Contoh Air Mineral,,SKU001,dus,10,25000,30000\r\n';
+    const url=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'}));
     const link=document.createElement('a');link.href=url;link.download='TEMPLATE-IMPOR-PRODUK-SAMOEDRA-ONE.csv';link.click();URL.revokeObjectURL(url);
     toast('Template impor produk diunduh. Isi data lalu simpan sebagai CSV UTF-8.');
   }
