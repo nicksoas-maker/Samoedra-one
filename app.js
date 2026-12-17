@@ -214,19 +214,19 @@ function stat(label, value, sub = '') {
 
 function formatAiDisplay(content) {
   const raw = String(content || '').trim();
-  const invoicePattern = /(?:^|\\s)(\\d+)\\.\\s*Supplier:\\s*([\\s\\S]*?)(?=\\s+\\d+\\.\\s*Supplier:|$)/g;
+  const invoicePattern = /(?:^|\s)(\d+)\.\s*Supplier:\s*([\s\S]*?)(?=\s+\d+\.\s*Supplier:|$)/g;
   const matches = [...raw.matchAll(invoicePattern)];
   if (matches.length >= 1 && /Nomor Tagihan:/i.test(raw) && /Jatuh Tempo:/i.test(raw) && /Sisa Tagihan:/i.test(raw)) {
     const cards = matches.map((match, index) => {
       const block = match[2].trim();
-      const supplier = block.split(/\\s+-\\s+Nomor Tagihan:/i)[0].trim();
+      const supplier = block.split(/\s+-\s+Nomor Tagihan:/i)[0].trim();
       const field = (name, next) => {
-        const re = new RegExp(name + ':\\\\s*([\\\\s\\\\S]*?)(?=\\\\s+-\\\\s+' + next + ':|$)', 'i');
+        const re = new RegExp(name + ':\\s*([\\s\\S]*?)(?=\\s+-\\s+' + next + ':|$)', 'i');
         return (block.match(re)?.[1] || '').trim() || '-';
       };
       const invoice = field('Nomor Tagihan', 'Jatuh Tempo');
       const due = field('Jatuh Tempo', 'Sisa Tagihan');
-      const amount = (block.match(/Sisa Tagihan:\\s*([\\s\\S]*?)$/i)?.[1] || '-').trim();
+      const amount = (block.match(/Sisa Tagihan:\s*([\s\S]*?)$/i)?.[1] || '-').trim();
       return '<section class="ai-invoice-result"><div class="ai-invoice-result-head"><b>' + (index + 1) + '. ' + esc(supplier) + '</b><span>Belum lunas</span></div><div class="ai-invoice-result-grid"><div><small>Nomor tagihan</small><strong>' + esc(invoice) + '</strong></div><div><small>Jatuh tempo</small><strong>' + esc(due) + '</strong></div><div class="ai-invoice-result-amount"><small>Sisa tagihan</small><strong>' + esc(amount) + '</strong></div></div></section>';
     }).join('');
     const intro = raw.slice(0, matches[0].index).trim();
@@ -234,10 +234,10 @@ function formatAiDisplay(content) {
     const tail = raw.slice(last.index + last[0].length).trim();
     return (intro ? '<p>' + esc(intro) + '</p>' : '') + '<div class="ai-invoice-results">' + cards + '</div>' + (tail ? '<p>' + esc(tail) + '</p>' : '');
   }
-  return esc(raw).replace(/\\n/g, '<br>');
+  return esc(raw).replace(/\n/g, '<br>');
 }
 
-function render() {
+async function render() {
   const d = await data();
   let content = '';
 
