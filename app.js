@@ -1306,6 +1306,16 @@ async function syncAiBusinessData() {
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok || !result.ok) throw new Error(result.error || 'Sinkronisasi data usaha ke Worker gagal.');
+  const labels = {
+    promoProducts: 'Produk', promoCustomers: 'Pelanggan', suppliers: 'Supplier',
+    sales: 'Penjualan', purchases: 'Pembelian', invoices: 'Tagihan',
+    cashflows: 'Arus kas', promoEntries: 'Promo/hadiah'
+  };
+  const counts = result.counts || {};
+  const summary = Object.entries(labels)
+    .map(([key, label]) => label + ' ' + Number(counts[key] || 0))
+    .join(' • ');
+  toast('Sinkronisasi berhasil • ' + summary);
   return result;
 }
 
