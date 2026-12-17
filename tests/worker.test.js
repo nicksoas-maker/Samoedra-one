@@ -198,6 +198,8 @@ response = await worker.fetch(new Request('https://example.test/api/ai', {
 }), env, {});
 assert.equal(response.status, 401, 'AI tanpa sesi harus ditolak');
 
+env.OPENAI_API_KEY = 'test-key-must-be-ignored';
+env.OPENAI_MODEL = 'gpt-4.1-mini';
 env.AI = { async run(model, input) {
   assert.equal(model, '@cf/meta/llama-3.1-8b-instruct-fp8-fast');
   assert.equal(input.messages.at(-1).content, 'Bantu analisis usaha saya.');
