@@ -212,7 +212,25 @@ function stat(label, value, sub = '') {
   return `<div class="card"><div class="stat-label">${label}</div><div class="stat">${value}</div><div class="stat-sub">${sub}</div></div>`;
 }
 
-async function render() {
+async function formatAiDisplay(content) {
+  const raw=String(content||'');
+  const invoiceMatches=[...raw.matchAll(/(\\d+\\.\\s*Supplier:\\s*.*?)(?=\\s+\\d+\\.\\s*Supplier:|$)/gs)];
+  if(invoiceMatches.length>=2){
+    const cards=invoiceMatches.map(match=>{
+      const block=match[1].trim();
+      const number=match[1].match(/^(\\d+)/)?.[1]||'';
+      const get=(label)=>block.match(new RegExp(label+'\\\\s*:\\\\s*(.*?)(?=\\\\s+-\\\\s+(?:Nomor Tagihan|Jatuh Tempo|Sisa Tagihan)\\\\s*:|$)','i'))?.[1]?.trim()||'-';
+      const supplier=get('Supplier'),invoice=get('Nomor Tagihan'),due=get('Jatuh Tempo'),amount=get('Sisa Tagihan');
+      return '<section class="ai-invoice-result"><div class="ai-invoice-result-head"><b>'+number+'. '+esc(supplier)+'</b><span>Belum lunas</span></div><div class="ai-invoice-result-grid"><div><small>Nomor tagihan</small><strong>'+esc(invoice)+'</strong></div><div><small>Jatuh tempo</small><strong>'+esc(due)+'</strong></div><div class="ai-invoice-result-amount"><small>Sisa tagihan</small><strong>'+esc(amount)+'</strong></div></div></section>';
+    }).join('');
+    const intro=raw.slice(0,invoiceMatches[0].index).trim();
+    const tail=raw.slice(invoiceMatches[invoiceMatches.length-1].index+invoiceMatches[invoiceMatches.length-1][0].length).trim();
+    return (intro?'<p>'+esc(intro)+'</p>':'')+'<div class="ai-invoice-results">'+cards+'</div>'+(tail?'<p>'+esc(tail)+'</p>':'');
+  }
+  return esc(raw).replace(/\\n/g,'<br>');
+}
+
+function render() {
   const d = await data();
   let content = '';
 
@@ -268,7 +286,7 @@ async function render() {
   } else if (page === 'more') {
     content='<div class="simple-hub"><h1>Menu lainnya</h1><p>Fitur pendukung pengelolaan usaha.</p><div class="simple-hub-grid"><button data-page="invoices"><span>▤</span><b>Tagihan</b><small>Utang supplier</small></button><button data-page="cashflow"><span>⇄</span><b>Kas</b><small>Pemasukan & pengeluaran</small></button><button data-page="promo"><span>🎁</span><b>Promo</b><small>Hadiah dan klaim</small></button><button data-page="reports"><span>▥</span><b>Laporan</b><small>Ringkasan usaha</small></button><button data-page="ai"><span>✦</span><b>Asisten AI</b><small>Tanya dan analisis usaha</small></button><button data-page="settings"><span>⚙</span><b>Pengaturan</b><small>Backup dan konfigurasi</small></button></div></div>';
   } else if (page === 'ai') {
-    const bubbles = aiMessages.map(m => '<div class="ai-message '+(m.role==='user'?'user':'assistant')+'"><b>'+(m.role==='user'?'Anda':'SAMOEDRA AI')+'</b><div>'+esc(m.content).replace(/\\n/g,'<br>')+'</div></div>').join('');
+    const bubbles = aiMessages.map(m => '<div class="ai-message '+(m.role==='user'?'user':'assistant')+'"><b>'+(m.role==='user'?'Anda':'SAMOEDRA AI')+'</b><div>'+(m.role==='assistant'?formatAiDisplay(m.content):esc(m.content).replace(/\\n/g,'<br>'))+'</div></div>').join('');
     content = '<section class="samoedra-chat">'+
       '<header class="samoedra-chat-head"><div class="samoedra-chat-brand"><span class="samoedra-chat-mark">✦</span><div><b>SAMOEDRA AI</b><small>Asisten pintar bisnis Anda</small></div></div>'+
       '<div class="samoedra-chat-tools"><button class="chat-new-btn" type="button" data-action="clear-ai" '+(aiBusy?'disabled':'')+' aria-label="Percakapan baru" title="Percakapan baru">＋ <span>Chat baru</span></button></div></header>'+
