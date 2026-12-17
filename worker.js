@@ -57,6 +57,46 @@ export default {
       }
     }
 
+    // Jembatan ChatGPT: akses terbatas hanya untuk mengirim pertanyaan ke model SAMOEDRA AI.
+    if (url.pathname === '/api/integration/chat' && request.method === 'POST') {
+      if (!env.CHATGPT_BRIDGE_TOKEN) return Response.json({ error: 'Integrasi ChatGPT belum dikonfigurasi.' }, { status: 503, headers: noStoreHeaders() });
+      const authorization = request.headers.get('Authorization') || '';
+      if (!authorization.startsWith('Bearer ') || !(await constantTimeTextEqual(authorization.slice(7), env.CHATGPT_BRIDGE_TOKEN))) {
+        return Response.json({ error: 'Token integrasi tidak valid.' }, { status: 401, headers: noStoreHeaders() });
+      }
+      if (!env.AI || typeof env.AI.run !== 'function' || !env.REMINDER_KV) {
+        return Response.json({ error: 'Layanan AI atau penyimpanan belum tersedia.' }, { status: 503, headers: noStoreHeaders() });
+      }
+      let input;
+      try { input = await request.json(); } catch (_) {
+        return Response.json({ error: 'Format permintaan tidak valid.' }, { status: 400, headers: noStoreHeaders() });
+      }
+      const prompt = typeof input?.prompt === 'string' ? input.prompt.trim() : '';
+      if (!prompt || prompt.length > 4000) {
+        return Response.json({ error: 'Pertanyaan wajib diisi dan maksimal 4.000 karakter.' }, { status: 400, headers: noStoreHeaders() });
+      }
+      const rateKey = 'AI_BRIDGE_RATE:' + todayWibIso();
+      const used = Number(await env.REMINDER_KV.get(rateKey) || 0);
+      if (used >= 10) return Response.json({ error: 'Batas integrasi 10 pertanyaan per hari tercapai.' }, { status: 429, headers: noStoreHeaders() });
+      try {
+        const result = await env.AI.run('@cf/meta/llama-3.1-8b-instruct-fp8-fast', {
+          messages: [
+            { role: 'system', content: 'Anda adalah SAMOEDRA AI, asisten bisnis Indonesia. Jawab ringkas, jelas, dan praktis. Bantu soal operasional usaha, tagihan, supplier, stok, penjualan, pembelian, dan laporan. Anda hanya menerima pertanyaan melalui jembatan ChatGPT dan tidak otomatis memiliki data pribadi/tagihan dari aplikasi. Jangan mengarang data atau mengaku dapat mengubah aplikasi, mengirim WhatsApp, atau melihat data yang tidak diberikan. Jangan pernah meminta atau mengungkap token, password, atau secret.' },
+            { role: 'user', content: prompt }
+          ],
+          max_tokens: 700,
+          temperature: 0.25
+        });
+        const answer = typeof result === 'string' ? result : (result?.response || result?.result || '');
+        if (!String(answer).trim()) throw new Error('Model tidak mengembalikan jawaban.');
+        await env.REMINDER_KV.put(rateKey, String(used + 1), { expirationTtl: 60 * 60 * 48 });
+        return Response.json({ ok: true, answer: String(answer).trim(), remaining: 9 - used }, { headers: noStoreHeaders() });
+      } catch (error) {
+        console.error('Jembatan ChatGPT gagal:', error?.message || error);
+        return Response.json({ error: 'SAMOEDRA AI gagal memproses pertanyaan.' }, { status: 502, headers: noStoreHeaders() });
+      }
+    }
+
     if (url.pathname === '/api/ai/login' && request.method === 'POST') {
       if (request.headers.get('Origin') !== url.origin) return Response.json({ error: 'Asal permintaan tidak diizinkan.' }, { status: 403, headers: noStoreHeaders() });
       if (!env.AI_LOGIN_PASSWORD || !env.AI_SESSION_SECRET) return Response.json({ error: 'Login AI belum dikonfigurasi. Secret AI_LOGIN_PASSWORD dan AI_SESSION_SECRET harus dipasang di Cloudflare Worker.' }, { status: 503, headers: noStoreHeaders() });
