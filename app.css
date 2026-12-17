@@ -1926,3 +1926,17 @@ body.ai-workspace .ai-invoice-result-grid small{font-size:10px;color:#858592}
 body.ai-workspace .ai-invoice-result-grid strong{font-size:12px;font-weight:600;color:#343541;overflow-wrap:anywhere}
 body.ai-workspace .ai-invoice-result-grid .ai-invoice-result-amount{grid-column:1/-1;padding-top:8px;border-top:1px solid #f0f0f2}
 body.ai-workspace .ai-invoice-result-grid .ai-invoice-result-amount strong{font-size:15px;color:#b45309}
+
+/* V3.11 — shared structured answer typography */
+body.ai-workspace .ai-message.assistant p{margin:0 0 10px}
+body.ai-workspace .ai-message.assistant p:last-child{margin-bottom:0}
+body.ai-workspace .ai-message.assistant ul,
+body.ai-workspace .ai-message.assistant ol{padding-left:22px;margin:8px 0 12px}
+body.ai-workspace .ai-message.assistant li{margin:5px 0}
+body.ai-workspace .ai-invoice-results{width:100%}
+body.ai-workspace .ai-invoice-result{box-shadow:0 2px 8px rgba(20,35,50,.04)}
+@media(max-width:520px){
+ body.ai-workspace .ai-invoice-result{padding:11px;border-radius:12px}
+ body.ai-workspace .ai-invoice-result-head b{font-size:13px}
+ body.ai-workspace .ai-invoice-result-grid strong{font-size:12px}
+}
