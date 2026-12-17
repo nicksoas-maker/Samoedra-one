@@ -1904,3 +1904,11 @@ body.ai-workspace .chat-composer textarea{flex:1;min-width:0;width:100%;min-heig
  .chat-suggestions span{font-size:11px;padding:8px 10px}
  .chat-file-name{max-width:76px}
 }
+
+
+/* V3.09 — force visible, usable AI message input on mobile */
+body.ai-workspace .ai-chat-form{display:block!important;visibility:visible!important;opacity:1!important;}
+body.ai-workspace .chat-composer{display:flex!important;align-items:center!important;min-height:62px!important;}
+body.ai-workspace .chat-composer #aiPrompt{display:block!important;visibility:visible!important;opacity:1!important;flex:1 1 0!important;width:1px!important;min-width:0!important;height:42px!important;min-height:42px!important;margin:0!important;padding:10px 4px!important;color:#202123!important;background:#fff!important;font-size:16px!important;line-height:22px!important;}
+body.ai-workspace .chat-composer #aiPrompt::placeholder{color:#777!important;opacity:1!important;}
+@media(max-width:520px){body.ai-workspace .chat-composer{min-height:60px!important;}body.ai-workspace .chat-composer #aiPrompt{height:42px!important;min-height:42px!important;font-size:16px!important;}}
