@@ -15,6 +15,101 @@ export default {
     }
 
 
+
+    // OAuth 2.1 endpoints for secure ChatGPT MCP account linking.
+    if (url.pathname === '/.well-known/oauth-protected-resource' && request.method === 'GET') {
+      return Response.json({ resource: url.origin + '/mcp', authorization_servers: [url.origin], scopes_supported: ['business:read'], resource_documentation: url.origin + '/' }, { headers: noStoreHeaders() });
+    }
+    if (url.pathname === '/.well-known/oauth-authorization-server' && request.method === 'GET') {
+      return Response.json({
+        issuer: url.origin,
+        authorization_endpoint: url.origin + '/oauth/authorize',
+        token_endpoint: url.origin + '/oauth/token',
+        registration_endpoint: url.origin + '/oauth/register',
+        response_types_supported: ['code'],
+        grant_types_supported: ['authorization_code'],
+        code_challenge_methods_supported: ['S256'],
+        token_endpoint_auth_methods_supported: ['none'],
+        scopes_supported: ['business:read']
+      }, { headers: noStoreHeaders() });
+    }
+    if (url.pathname === '/oauth/register' && request.method === 'POST') {
+      if (!env.REMINDER_KV) return Response.json({ error: 'Penyimpanan OAuth belum tersedia.' }, { status: 503, headers: noStoreHeaders() });
+      let client;
+      try { client = await request.json(); } catch (_) { return Response.json({ error: 'Pendaftaran klien tidak valid.' }, { status: 400, headers: noStoreHeaders() }); }
+      const redirects = Array.isArray(client?.redirect_uris) ? client.redirect_uris.filter(x => typeof x === 'string' && x.length <= 2048) : [];
+      if (!redirects.length || redirects.length > 10 || redirects.some(x => { try { const u = new URL(x); return !(u.protocol === 'https:' || (u.protocol === 'http:' && (u.hostname === 'localhost' || u.hostname === '127.0.0.1' || u.hostname === '[::1]'))); } catch (_) { return true; } })) {
+        return Response.json({ error: 'redirect_uris wajib berisi URL HTTPS yang valid.' }, { status: 400, headers: noStoreHeaders() });
+      }
+      const clientId = bytesToBase64Url(crypto.getRandomValues(new Uint8Array(24)));
+      const record = { client_id: clientId, client_name: String(client.client_name || 'ChatGPT').slice(0, 120), redirect_uris: redirects, grant_types: ['authorization_code'], response_types: ['code'], token_endpoint_auth_method: 'none', created_at: new Date().toISOString() };
+      await env.REMINDER_KV.put('OAUTH_CLIENT:' + clientId, JSON.stringify(record));
+      return Response.json(record, { status: 201, headers: noStoreHeaders() });
+    }
+    if (url.pathname === '/oauth/authorize' && request.method === 'GET') {
+      if (!env.REMINDER_KV || !env.AI_LOGIN_PASSWORD) return new Response('Login AI belum dikonfigurasi di Cloudflare Worker.', { status: 503, headers: noStoreHeaders() });
+      const p = url.searchParams;
+      const clientId = p.get('client_id') || '';
+      const redirectUri = p.get('redirect_uri') || '';
+      const challenge = p.get('code_challenge') || '';
+      const state = p.get('state') || '';
+      const resource = p.get('resource') || '';
+      const clientRaw = await env.REMINDER_KV.get('OAUTH_CLIENT:' + clientId);
+      let client;
+      try { client = clientRaw ? JSON.parse(clientRaw) : null; } catch (_) {}
+      if (p.get('response_type') !== 'code' || p.get('code_challenge_method') !== 'S256' || !/^[A-Za-z0-9_-]{43,128}$/.test(challenge) || !client || !client.redirect_uris.includes(redirectUri) || resource !== url.origin + '/mcp') {
+        return new Response('Permintaan otorisasi tidak valid. Tutup halaman ini dan coba hubungkan ulang dari ChatGPT.', { status: 400, headers: noStoreHeaders() });
+      }
+      const safe = value => String(value || '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+      const html = '<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hubungkan SAMOEDRA ONE</title><body style="font:16px system-ui;max-width:460px;margin:8vh auto;padding:24px;color:#17324d"><h2>Hubungkan SAMOEDRA ONE ke ChatGPT</h2><p>Izinkan ChatGPT membaca dan menganalisis data usaha. Data yang dibagikan tidak mencakup nomor telepon, alamat, email, password, atau secret.</p><form method="post" action="/oauth/authorize"><input type="hidden" name="client_id" value="'+safe(clientId)+'"><input type="hidden" name="redirect_uri" value="'+safe(redirectUri)+'"><input type="hidden" name="code_challenge" value="'+safe(challenge)+'"><input type="hidden" name="state" value="'+safe(state)+'"><input type="hidden" name="resource" value="'+safe(resource)+'"><label for="p">Kata sandi AI SAMOEDRA ONE</label><input id="p" name="password" type="password" required autocomplete="current-password" maxlength="256" style="display:block;width:100%;box-sizing:border-box;padding:14px;margin:10px 0 16px"><button style="padding:13px 20px;background:#075fe5;color:white;border:0;border-radius:9px">Izinkan akses baca</button></form><p style="font-size:13px;color:#64748b">Akses hanya untuk membaca data usaha. ChatGPT tidak dapat mengubah catatan atau mengirim WhatsApp.</p></body></html>';
+      return new Response(html, { headers: { ...noStoreHeaders(), 'Content-Type': 'text/html; charset=utf-8' } });
+    }
+    if (url.pathname === '/oauth/authorize' && request.method === 'POST') {
+      if (request.headers.get('Origin') !== url.origin || !env.REMINDER_KV || !env.AI_LOGIN_PASSWORD) return new Response('Permintaan tidak diizinkan.', { status: 403, headers: noStoreHeaders() });
+      let form;
+      try { form = await request.formData(); } catch (_) { return new Response('Form otorisasi tidak valid.', { status: 400, headers: noStoreHeaders() }); }
+      const clientId = String(form.get('client_id') || '');
+      const redirectUri = String(form.get('redirect_uri') || '');
+      const challenge = String(form.get('code_challenge') || '');
+      const state = String(form.get('state') || '');
+      const resource = String(form.get('resource') || '');
+      const password = String(form.get('password') || '');
+      const clientRaw = await env.REMINDER_KV.get('OAUTH_CLIENT:' + clientId);
+      let client;
+      try { client = clientRaw ? JSON.parse(clientRaw) : null; } catch (_) {}
+      if (!client || !client.redirect_uris.includes(redirectUri) || resource !== url.origin + '/mcp' || !/^[A-Za-z0-9_-]{43,128}$/.test(challenge) || !(await constantTimeTextEqual(password, env.AI_LOGIN_PASSWORD))) {
+        return new Response('Kata sandi salah atau permintaan otorisasi tidak valid. Silakan kembali ke ChatGPT dan ulangi.', { status: 401, headers: noStoreHeaders() });
+      }
+      const code = bytesToBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+      await env.REMINDER_KV.put('OAUTH_CODE:' + code, JSON.stringify({ clientId, redirectUri, challenge, resource, scope: 'business:read', expiresAt: Math.floor(Date.now()/1000) + 300 }), { expirationTtl: 300 });
+      const callback = new URL(redirectUri);
+      callback.searchParams.set('code', code);
+      if (state) callback.searchParams.set('state', state);
+      return Response.redirect(callback.toString(), 302);
+    }
+    if (url.pathname === '/oauth/token' && request.method === 'POST') {
+      if (!env.REMINDER_KV) return Response.json({ error: 'Penyimpanan OAuth belum tersedia.' }, { status: 503, headers: noStoreHeaders() });
+      let form;
+      try { form = new URLSearchParams(await request.text()); } catch (_) { return Response.json({ error: 'Permintaan token tidak valid.' }, { status: 400, headers: noStoreHeaders() }); }
+      const code = form.get('code') || '';
+      const clientId = form.get('client_id') || '';
+      const redirectUri = form.get('redirect_uri') || '';
+      const verifier = form.get('code_verifier') || '';
+      const resource = form.get('resource') || '';
+      if (form.get('grant_type') !== 'authorization_code' || !/^[A-Za-z0-9._~-]{43,128}$/.test(verifier)) return Response.json({ error: 'Grant atau PKCE verifier tidak valid.' }, { status: 400, headers: noStoreHeaders() });
+      const raw = await env.REMINDER_KV.get('OAUTH_CODE:' + code);
+      let grant;
+      try { grant = raw ? JSON.parse(raw) : null; } catch (_) {}
+      if (!grant || grant.clientId !== clientId || grant.redirectUri !== redirectUri || grant.resource !== resource || resource !== url.origin + '/mcp' || grant.expiresAt < Math.floor(Date.now()/1000) || !(await constantTimeTextEqual(await sha256Base64Url(verifier), grant.challenge))) {
+        return Response.json({ error: 'Kode otorisasi kedaluwarsa atau verifikasi PKCE gagal.' }, { status: 400, headers: noStoreHeaders() });
+      }
+      await env.REMINDER_KV.delete('OAUTH_CODE:' + code);
+      const accessToken = bytesToBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+      const expiresIn = 3600;
+      await env.REMINDER_KV.put('OAUTH_ACCESS:' + accessToken, JSON.stringify({ clientId, resource, scope: grant.scope, expiresAt: Math.floor(Date.now()/1000) + expiresIn }), { expirationTtl: expiresIn });
+      return Response.json({ access_token: accessToken, token_type: 'Bearer', expires_in: expiresIn, scope: grant.scope }, { headers: noStoreHeaders() });
+    }
+
     if (url.pathname === '/api/drive/connect' && request.method === 'GET') {
       if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET || !env.REMINDER_KV) return new Response('Konfigurasi Google Drive belum lengkap di Cloudflare.', {status:503});
       const state = bytesToBase64Url(crypto.getRandomValues(new Uint8Array(32)));
@@ -98,10 +193,15 @@ export default {
 
     // MCP Streamable HTTP endpoint untuk ChatGPT. Semua tool bersifat baca/analisis.
     if (url.pathname === '/mcp' && request.method === 'POST') {
-      if (!env.CHATGPT_BRIDGE_TOKEN) return Response.json({ error: 'Integrasi ChatGPT belum dikonfigurasi.' }, { status: 503, headers: noStoreHeaders() });
+      if (!env.REMINDER_KV) return Response.json({ error: 'Penyimpanan OAuth belum tersedia.' }, { status: 503, headers: noStoreHeaders() });
       const authorization = request.headers.get('Authorization') || '';
-      if (!authorization.startsWith('Bearer ') || !(await constantTimeTextEqual(authorization.slice(7), env.CHATGPT_BRIDGE_TOKEN))) {
-        return Response.json({ error: 'Token integrasi tidak valid.' }, { status: 401, headers: noStoreHeaders() });
+      const bearer = authorization.startsWith('Bearer ') ? authorization.slice(7) : '';
+      const accessRaw = bearer ? await env.REMINDER_KV.get('OAUTH_ACCESS:' + bearer) : null;
+      let access = null;
+      try { access = accessRaw ? JSON.parse(accessRaw) : null; } catch (_) {}
+      const legacyValid = Boolean(env.CHATGPT_BRIDGE_TOKEN && bearer && await constantTimeTextEqual(bearer, env.CHATGPT_BRIDGE_TOKEN));
+      if (!legacyValid && (!access || access.resource !== url.origin + '/mcp' || !String(access.scope || '').split(' ').includes('business:read') || access.expiresAt < Math.floor(Date.now()/1000))) {
+        return new Response(JSON.stringify({ jsonrpc: '2.0', id: rpc?.id ?? null, error: { code: -32001, message: 'Otorisasi SAMOEDRA ONE diperlukan.' } }), { status: 401, headers: { ...noStoreHeaders(), 'Content-Type': 'application/json', 'WWW-Authenticate': 'Bearer resource_metadata="' + url.origin + '/.well-known/oauth-protected-resource", scope="business:read"' } });
       }
       let rpc;
       try { rpc = await request.json(); } catch (_) { return Response.json({ error: 'JSON-RPC tidak valid.' }, { status: 400, headers: noStoreHeaders() }); }
@@ -113,9 +213,9 @@ export default {
       if (rpc.method === 'initialize') return reply({ protocolVersion: '2025-03-26', capabilities: { tools: {} }, serverInfo: { name: 'samoedra-one', version: '1.0.0' } });
       if (rpc.method === 'ping') return reply({});
       if (rpc.method === 'tools/list') return reply({ tools: [
-        { name: 'get_business_summary', description: 'Membaca jumlah data terbaru per modul SAMOEDRA ONE dan waktu sinkronisasi terakhir.', inputSchema: { type: 'object', properties: {}, additionalProperties: false } },
-        { name: 'search_business_records', description: 'Mencari atau membaca catatan bisnis SAMOEDRA ONE. Tabel opsional: suppliers, invoices, invoicePayments, cashflows, sales, saleItems, purchases, purchaseItems, stockMovements, promoEntries, promoRedemptions, promoCustomers, promoBrands, promoProducts, salesReturns, purchaseReturns, supplierCreditApplications, supplierCreditSettlements, productReportRows, meta. Gunakan q untuk pencarian teks dan limit maksimal 100.', inputSchema: { type: 'object', properties: { table: { type: 'string' }, q: { type: 'string' }, limit: { type: 'integer', minimum: 1, maximum: 100 } }, additionalProperties: false } },
-        { name: 'ask_samoedra_ai', description: 'Meminta analisis bisnis dari SAMOEDRA AI berdasarkan snapshot data SAMOEDRA ONE terbaru yang sudah tersinkron.', inputSchema: { type: 'object', properties: { prompt: { type: 'string', minLength: 1, maxLength: 4000 } }, required: ['prompt'], additionalProperties: false } }
+        { name: 'get_business_summary', description: 'Membaca jumlah data terbaru per modul SAMOEDRA ONE dan waktu sinkronisasi terakhir.', inputSchema: { type: 'object', properties: {}, additionalProperties: false }, _meta: { securitySchemes: [{ type: 'oauth2', scopes: ['business:read'] }] } },
+        { name: 'search_business_records', description: 'Mencari atau membaca catatan bisnis SAMOEDRA ONE. Tabel opsional: suppliers, invoices, invoicePayments, cashflows, sales, saleItems, purchases, purchaseItems, stockMovements, promoEntries, promoRedemptions, promoCustomers, promoBrands, promoProducts, salesReturns, purchaseReturns, supplierCreditApplications, supplierCreditSettlements, productReportRows, meta. Gunakan q untuk pencarian teks dan limit maksimal 100.', inputSchema: { type: 'object', properties: { table: { type: 'string' }, q: { type: 'string' }, limit: { type: 'integer', minimum: 1, maximum: 100 } }, additionalProperties: false }, _meta: { securitySchemes: [{ type: 'oauth2', scopes: ['business:read'] }] } },
+        { name: 'ask_samoedra_ai', description: 'Meminta analisis bisnis dari SAMOEDRA AI berdasarkan snapshot data SAMOEDRA ONE terbaru yang sudah tersinkron.', inputSchema: { type: 'object', properties: { prompt: { type: 'string', minLength: 1, maxLength: 4000 } }, required: ['prompt'], additionalProperties: false }, _meta: { securitySchemes: [{ type: 'oauth2', scopes: ['business:read'] }] } }
       ] });
       if (rpc.method === 'tools/call') {
         const name = String(rpc.params?.name || '');
