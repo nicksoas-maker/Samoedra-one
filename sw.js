@@ -1,4 +1,4 @@
-const CACHE = 'samoedra-one-enterprise-v91';
+const CACHE = 'samoedra-one-enterprise-v92';
 const SHELL = [
   './',
   './index.html',
