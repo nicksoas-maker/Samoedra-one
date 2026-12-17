@@ -468,8 +468,11 @@ async function render() {
       group.invoices.push({ invoice, remaining });
       group.total += remaining;
     });
-    const supplierCards = [...supplierGroups.entries()].map(([supplierId, group]) => {
-      const invoiceCards = group.invoices.map(({ invoice, remaining }) => {
+    const supplierCards = [...supplierGroups.entries()]
+      .sort((a, b) => Math.min(...a[1].invoices.map(x => x.invoice.daysLeft)) - Math.min(...b[1].invoices.map(x => x.invoice.daysLeft)))
+      .map(([supplierId, group]) => {
+      const orderedInvoices = group.invoices.slice().sort((a, b) => a.invoice.daysLeft - b.invoice.daysLeft);
+      const invoiceCards = orderedInvoices.map(({ invoice, remaining }) => {
         const [label, tone] = reminderMeta(invoice.daysLeft, false);
         return `<div class="supplier-invoice-item">
           <div class="supplier-invoice-top"><div><small>NO. TAGIHAN</small><b>${esc(invoice.invoiceNumber || '-')}</b></div><span class="badge ${tone}">${esc(label)}</span></div>
