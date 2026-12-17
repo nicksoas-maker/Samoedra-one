@@ -1611,9 +1611,9 @@ document.addEventListener('change', async (e) => {
     try {
       const file=e.target.files[0];
       let csvText;
-      if(/\\.csv$/i.test(file.name)) {
+      if(/\.csv$/i.test(file.name)) {
         csvText=await file.text();
-      } else if(/\\.xlsx$/i.test(file.name)) {
+      } else if(/\.xlsx$/i.test(file.name)) {
         const XLSX=await import('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/+esm');
         const workbook=XLSX.read(await file.arrayBuffer(),{type:'array'});
         const firstSheet=workbook.Sheets[workbook.SheetNames[0]];
