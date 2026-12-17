@@ -882,27 +882,10 @@ async function runScheduledReminders(env) {
 
 
 async function runSamoedraChatModel(env, messages) {
-  if (env.OPENAI_API_KEY) {
-    const response = await fetch('https://api.openai.com/v1/chat/completions', {
-      method: 'POST',
-      headers: { 'Authorization': 'Bearer ' + env.OPENAI_API_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: env.OPENAI_MODEL || 'gpt-4.1-mini',
-        messages,
-        max_tokens: 700,
-        temperature: 0.25
-      })
-    });
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      console.error('OpenAI API error:', response.status, payload?.error?.type || payload?.error?.code || 'request_failed');
-      throw new Error('OpenAI API tidak berhasil memproses permintaan.');
-    }
-    const answer = payload?.choices?.[0]?.message?.content;
-    if (typeof answer !== 'string' || !answer.trim()) throw new Error('OpenAI API tidak mengembalikan jawaban.');
-    return answer.trim();
+  // Cloudflare Workers AI only: never route requests to a paid OpenAI API.
+  if (!env.AI || typeof env.AI.run !== 'function') {
+    throw new Error('Cloudflare Workers AI belum dikonfigurasi.');
   }
-  if (!env.AI || typeof env.AI.run !== 'function') throw new Error('Layanan AI belum dikonfigurasi.');
   const result = await env.AI.run('@cf/meta/llama-3.1-8b-instruct-fp8-fast', { messages, max_tokens: 700, temperature: 0.25 });
   const answer = typeof result === 'string' ? result : (result?.response || result?.result || '');
   if (!String(answer).trim()) throw new Error('Model tidak mengembalikan jawaban.');
