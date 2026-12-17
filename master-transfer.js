@@ -88,7 +88,6 @@ export function importMasterCSV(text) {
     if (!['supplier', 'distributor', 'pelanggan', 'produk'].includes(type)) throw new Error('Jenis pada baris ' + r._line + ' tidak dikenal: ' + r.jenis);
     const name = clean(r.nama), distributorName = clean(r.supplier || r.distributor);
     if (!name) throw new Error('Nama pada baris ' + r._line + ' wajib diisi.');
-    if (type === 'produk' && !distributorName) throw new Error('Kolom supplier wajib untuk produk pada baris ' + r._line + '.');
     return { type, name, distributorName, phone:clean(r.no_hp), address:clean(r.alamat), notes:clean(r.catatan), sku:clean(r.kode_produk), unit:clean(r.satuan)||'pcs', stock:clean(r.stok)===''?0:Number(r.stok), costPrice:clean(r.harga_modal)===''?0:Number(r.harga_modal), sellPrice:clean(r.harga_jual)===''?0:Number(r.harga_jual), line:r._line };
   });
 
