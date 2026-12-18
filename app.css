@@ -1940,3 +1940,10 @@ body.ai-workspace .ai-invoice-result{box-shadow:0 2px 8px rgba(20,35,50,.04)}
  body.ai-workspace .ai-invoice-result-head b{font-size:13px}
  body.ai-workspace .ai-invoice-result-grid strong{font-size:12px}
 }
+
+
+/* V3.15 — copy controls for SAMOEDRA AI chat messages */
+body.ai-workspace .ai-message{position:relative;padding-bottom:34px}
+body.ai-workspace .ai-copy-btn{display:inline-flex;align-items:center;gap:5px;margin-top:10px;padding:5px 9px;border:1px solid #e5e7eb;border-radius:8px;background:#fff;color:#606574;font-size:11px;font-weight:600;cursor:pointer}
+body.ai-workspace .ai-copy-btn:active{background:#eef2f7;transform:scale(.98)}
+body.ai-workspace .ai-copy-btn span{display:inline}

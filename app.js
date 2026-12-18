@@ -307,7 +307,7 @@ async function render() {
   } else if (page === 'more') {
     content='<div class="simple-hub"><h1>Menu lainnya</h1><p>Fitur pendukung pengelolaan usaha.</p><div class="simple-hub-grid"><button data-page="invoices"><span>▤</span><b>Tagihan</b><small>Utang supplier</small></button><button data-page="cashflow"><span>⇄</span><b>Kas</b><small>Pemasukan & pengeluaran</small></button><button data-page="promo"><span>🎁</span><b>Promo</b><small>Hadiah dan klaim</small></button><button data-page="reports"><span>▥</span><b>Laporan</b><small>Ringkasan usaha</small></button><button data-page="ai"><span>✦</span><b>Asisten AI</b><small>Tanya dan analisis usaha</small></button><button data-page="settings"><span>⚙</span><b>Pengaturan</b><small>Backup dan konfigurasi</small></button></div></div>';
   } else if (page === 'ai') {
-    const bubbles = aiMessages.map(m => '<div class="ai-message '+(m.role==='user'?'user':'assistant')+'"><b>'+(m.role==='user'?'Anda':'SAMOEDRA AI')+'</b><div>'+(m.role==='assistant'?formatAiDisplay(m.content):esc(m.content).replace(/\\n/g,'<br>'))+'</div></div>').join('');
+    const bubbles = aiMessages.map((m, index) => '<div class="ai-message '+(m.role==='user'?'user':'assistant')+'"><b>'+(m.role==='user'?'Anda':'SAMOEDRA AI')+'</b><div>'+(m.role==='assistant'?formatAiDisplay(m.content):esc(m.content).replace(/\\n/g,'<br>'))+'</div><button class="ai-copy-btn" type="button" data-copy-ai="'+index+'" aria-label="Salin pesan" title="Salin pesan">▢ <span>Salin</span></button></div>').join('');
     content = '<section class="samoedra-chat">'+
       '<header class="samoedra-chat-head"><div class="samoedra-chat-brand"><span class="samoedra-chat-mark">✦</span><div><b>SAMOEDRA AI</b><small>Asisten pintar bisnis Anda</small></div></div>'+
       '<div class="samoedra-chat-tools"><button class="chat-new-btn" type="button" data-action="clear-ai" '+(aiBusy?'disabled':'')+' aria-label="Percakapan baru" title="Percakapan baru">＋ <span>Chat baru</span></button></div></header>'+
@@ -1091,6 +1091,31 @@ function findAttrTarget(e, attr) {
 }
 
 document.addEventListener('click', async (e) => {
+  const copyEl = findAttrTarget(e, 'data-copy-ai');
+  if (copyEl) {
+    const index = Number(copyEl.getAttribute('data-copy-ai'));
+    const message = aiMessages[index];
+    if (!message) { toast('Pesan tidak ditemukan.'); return; }
+    const textToCopy = String(message.content || '');
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(textToCopy);
+      } else {
+        const field = document.createElement('textarea');
+        field.value = textToCopy;
+        field.setAttribute('readonly', '');
+        field.style.position = 'fixed';
+        field.style.opacity = '0';
+        document.body.append(field);
+        field.select();
+        const copied = document.execCommand('copy');
+        field.remove();
+        if (!copied) throw new Error('Salin tidak didukung browser');
+      }
+      toast('Pesan berhasil disalin.');
+    } catch (_) { toast('Tidak bisa menyalin pesan.'); }
+    return;
+  }
   const pEl = findAttrTarget(e, 'data-page');
   const p = pEl?.dataset.page;
   if (p) {
