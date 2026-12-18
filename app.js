@@ -265,7 +265,7 @@ async function render() {
       group.total+=remaining;
       homeDueMap.set(key,group);
     });
-    const homeDueItems=[...homeDueMap.values()].sort((a,b)=>a.daysLeft-b.daysLeft||a.supplierName.localeCompare(b.supplierName,'id')).slice(0,3);
+    const homeDueItems=[...homeDueMap.values()].sort((a,b)=>a.daysLeft-b.daysLeft||a.supplierName.localeCompare(b.supplierName,'id'));
     const homeReminderWidget='<section class="s1-due-widget"><div class="s1-due-widget-head"><div><b>🔔 PENGINGAT JATUH TEMPO</b><small>Supplier dengan tagihan paling dekat</small></div><span class="s1-due-count">'+homeDueItems.length+'/3</span></div>'+
       (homeDueItems.length?'<div class="s1-due-grid">'+homeDueItems.map((item,index)=>{
         const tone=item.daysLeft<=0?'red':item.daysLeft===1?'yellow':'green';
@@ -433,7 +433,7 @@ async function render() {
       current.total+=remaining;
       reminderGroupMap.set(key,current);
     });
-    const nearestReminderGroups=[...reminderGroupMap.values()].sort((a,b)=>a.daysLeft-b.daysLeft||a.supplierName.localeCompare(b.supplierName,'id')).slice(0,3);
+    const nearestReminderGroups=[...reminderGroupMap.values()].sort((a,b)=>a.daysLeft-b.daysLeft||a.supplierName.localeCompare(b.supplierName,'id'));
     const reminderWidgetHtml='<section class="s1-due-widget"><div class="s1-due-widget-head"><div><b>🔔 PENGINGAT JATUH TEMPO</b><small>Supplier dengan tagihan paling dekat</small></div><span class="s1-due-count">'+nearestReminderGroups.length+'/3</span></div>'+
       (nearestReminderGroups.length?'<div class="s1-due-grid">'+nearestReminderGroups.map((item,index)=>{
         const tone=item.daysLeft<=0?'red':item.daysLeft===1?'yellow':'green';
