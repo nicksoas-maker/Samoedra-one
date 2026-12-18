@@ -10,11 +10,9 @@ const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const PAGE_STATE_KEY = 'samoedra-one-last-page-v1';
+/* Selalu mulai dari Dashboard/Beranda. Halaman terakhir tidak dipulihkan
+   agar aplikasi tidak langsung terbuka di ruang AI atau modul lain. */
 let page = 'home';
-try {
-  const savedPage = localStorage.getItem(PAGE_STATE_KEY);
-  if (['home', 'datahub', 'transhub', 'more', 'ai', 'promo', 'dashboard', 'customers', 'products', 'masters', 'sales', 'purchases', 'stock', 'suppliers', 'reminders', 'invoices', 'cashflow', 'reports', 'settings'].includes(savedPage)) page = savedPage;
-} catch (_) {}
 function persistLastPage() {
   try { localStorage.setItem(PAGE_STATE_KEY, page); } catch (_) {}
 }
@@ -309,7 +307,7 @@ async function render() {
   } else if (page === 'ai') {
     const bubbles = aiMessages.map((m, index) => '<div class="ai-message '+(m.role==='user'?'user':'assistant')+'"><b>'+(m.role==='user'?'Anda':'SAMOEDRA AI')+'</b><div>'+(m.role==='assistant'?formatAiDisplay(m.content):esc(m.content).replace(/\\n/g,'<br>'))+'</div><button class="ai-copy-btn" type="button" data-copy-ai="'+index+'" aria-label="Salin pesan" title="Salin pesan">▢ <span>Salin</span></button></div>').join('');
     content = '<section class="samoedra-chat">'+
-      '<header class="samoedra-chat-head"><div class="samoedra-chat-brand"><span class="samoedra-chat-mark">✦</span><div><b>SAMOEDRA AI</b><small>Asisten pintar bisnis Anda</small></div></div>'+
+      '<header class="samoedra-chat-head"><button class="btn light small chat-back-dashboard" type="button" data-page="home" aria-label="Kembali ke Dashboard">← Dashboard</button><div class="samoedra-chat-brand"><span class="samoedra-chat-mark">✦</span><div><b>SAMOEDRA AI</b><small>Asisten pintar bisnis Anda</small></div></div>'+
       '<div class="samoedra-chat-tools"><button class="chat-new-btn" type="button" data-action="clear-ai" '+(aiBusy?'disabled':'')+' aria-label="Percakapan baru" title="Percakapan baru">＋ <span>Chat baru</span></button></div></header>'+
       '<div id="aiMessages" class="ai-messages" aria-live="polite">'+(bubbles || '<div class="chat-empty"><span>✦</span><b>Ada yang bisa saya bantu?</b><small>Mulai percakapan dengan SAMOEDRA AI.</small><div class="chat-suggestions"><span>Analisis penjualan saya</span><span>Bantu atur stok</span><span>Hitung target harian</span></div></div>')+'</div>'+
       '<form id="aiChatForm" class="ai-chat-form">'+
