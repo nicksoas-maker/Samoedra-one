@@ -66,7 +66,7 @@ assert.match(css, /@media print\s*\{/);
 assert.match(css, /\.bottomnav[^}]*display:none/s);
 assert.match(index, /SAMOEDRA ONE V3\.\d+/);
 assert.match(index, /name="theme-color" content="#0759b4"/);
-assert.match(sw, /samoedra-one-enterprise-v108/);
+assert.match(sw, /samoedra-one-enterprise-v109/);
 
 assert.match(app, /class="neo-ai-title"/);
 assert.match(app, /\['home'.*'Beranda'\]/);
