@@ -5,7 +5,7 @@ import { exportMasterCSV, importMasterCSV } from './master-transfer.js';
 import { previewProductReportCSV, saveProductReportRows, listProductReportRows, exportProductReportCSV } from './product-report-transfer.js';
 import { KASIR_SAKU_PRODUCT_NAMES } from './kasir-saku-product-names.js';
 
-const APP_VERSION = 'V3.13';
+const APP_VERSION = 'V3.16';
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -13,7 +13,7 @@ const PAGE_STATE_KEY = 'samoedra-one-last-page-v1';
 let page = 'home';
 try {
   const savedPage = localStorage.getItem(PAGE_STATE_KEY);
-  if (['home', 'ai', 'reminders', 'products', 'datahub'].includes(savedPage)) page = savedPage;
+  if (['home', 'datahub', 'transhub', 'more', 'ai', 'promo', 'dashboard', 'customers', 'products', 'masters', 'sales', 'purchases', 'stock', 'suppliers', 'reminders', 'invoices', 'cashflow', 'reports', 'settings'].includes(savedPage)) page = savedPage;
 } catch (_) {}
 function persistLastPage() {
   try { localStorage.setItem(PAGE_STATE_KEY, page); } catch (_) {}
