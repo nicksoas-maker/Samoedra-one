@@ -5,7 +5,7 @@ import { exportMasterCSV, importMasterCSV } from './master-transfer.js';
 import { previewProductReportCSV, saveProductReportRows, listProductReportRows, exportProductReportCSV } from './product-report-transfer.js';
 import { KASIR_SAKU_PRODUCT_NAMES } from './kasir-saku-product-names.js';
 
-const APP_VERSION = 'V3.18';
+const APP_VERSION = 'V3.19';
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -137,23 +137,29 @@ function dueInvoices(invoices) {
 
 function reminderCategoryHtml(invoices, suppliers, compact = false) {
   const categories = [
-    { key: 'overdue', title: 'Melewati Jatuh Tempo', test: x => x.daysLeft < 0 },
-    { key: 'today', title: 'Jatuh Tempo Hari Ini', test: x => x.daysLeft === 0 },
-    { key: 'h1', title: 'H-1', test: x => x.daysLeft === 1 },
-    { key: 'h2', title: 'H-2', test: x => x.daysLeft === 2 }
+    { key: 'overdue', title: 'MELEWATI JATUH TEMPO', short: 'TERLAMBAT', color: '#252525', text: '#ffffff', test: x => x.daysLeft < 0 },
+    { key: 'today', title: 'JATUH TEMPO HARI INI', short: 'HARI INI', color: '#e53935', text: '#ffffff', test: x => x.daysLeft === 0 },
+    { key: 'h1', title: 'H-1', short: 'H-1 · BESOK', color: '#fbc02d', text: '#493500', test: x => x.daysLeft === 1 },
+    { key: 'h2', title: 'H-2', short: 'H-2', color: '#2e9d50', text: '#ffffff', test: x => x.daysLeft === 2 }
   ];
   const remaining = invoice => Math.max(0, Number(invoice.total || 0) - Number(invoice.returnedAmount || 0) - Number(invoice.paidAmount || 0) - Number(invoice.creditApplied || 0));
-  return '<div class="s1-reminder-categories">' + categories.map(category => {
+  const groups = categories.map(category => {
     const rows = invoices.filter(category.test).filter(invoice => remaining(invoice) > 0);
     const total = rows.reduce((sum, invoice) => sum + remaining(invoice), 0);
     const cards = rows.map(invoice => {
       const supplier = suppliers.find(item => item.id === invoice.supplierId);
-      return '<div class="supplier-invoice-item"><div class="supplier-invoice-top"><div><small>SUPPLIER · NO. TAGIHAN</small><b>' + esc(supplier?.name || 'Supplier tidak diketahui') + ' — ' + esc(invoice.invoiceNumber || '-') + '</b></div><span class="badge ' + (category.key === 'overdue' || category.key === 'today' ? 'overdue' : 'partial') + '">' + esc(category.title) + '</span></div><div class="supplier-invoice-info"><div><small>Jatuh tempo</small><b>' + esc(formatIndoDate(invoice.dueDate)) + '</b></div><div><small>Sisa tagihan</small><b class="supplier-invoice-amount">' + fmt(remaining(invoice)) + '</b></div></div><div class="supplier-invoice-actions"><button class="btn light small" data-edit-invoice="' + invoice.id + '">Edit</button><button class="btn danger small" data-del-invoice="' + invoice.id + '">Hapus</button><button class="btn small" data-pay="' + invoice.id + '">Bayar</button><button class="btn wa small" data-send-multi-reminder="' + invoice.id + '">Kirim pengingat</button></div></div>';
+      return '<div class="supplier-invoice-item"><div class="supplier-invoice-top"><div><small>SUPPLIER · NO. TAGIHAN</small><b>' + esc(supplier?.name || 'Supplier tidak diketahui') + ' — ' + esc(invoice.invoiceNumber || '-') + '</b></div><span class="badge">' + esc(category.title) + '</span></div><div class="supplier-invoice-info"><div><small>Jatuh tempo</small><b>' + esc(formatIndoDate(invoice.dueDate)) + '</b></div><div><small>Sisa tagihan</small><b class="supplier-invoice-amount">' + fmt(remaining(invoice)) + '</b></div></div><div class="supplier-invoice-actions"><button class="btn light small" data-edit-invoice="' + invoice.id + '">Edit</button><button class="btn danger small" data-del-invoice="' + invoice.id + '">Hapus</button><button class="btn small" data-pay="' + invoice.id + '">Bayar</button><button class="btn wa small" data-send-multi-reminder="' + invoice.id + '">Kirim pengingat</button></div></div>';
     }).join('');
-    return '<details class="supplier-accordion s1-reminder-group"' + (rows.length ? ' open' : '') + '><summary><span class="supplier-accordion-arrow">›</span><span class="supplier-accordion-name"><b>' + category.title + '</b><small>' + rows.length + ' tagihan belum lunas</small></span><span class="supplier-accordion-total"><small>Total sisa</small><b>' + fmt(total) + '</b></span></summary><div class="supplier-accordion-body">' + (cards || '<div class="empty">Tidak ada tagihan pada kategori ini.</div>') + '</div></details>';
-  }).join('') + '</div>';
+    const body = cards || '<div class="empty">Tidak ada tagihan.</div>';
+    if (compact) {
+      return '<details class="s1-reminder-tile s1-reminder-' + category.key + '" style="background:' + category.color + ';color:' + category.text + ';border-radius:15px;overflow:hidden;min-width:0"><summary style="list-style:none;cursor:pointer;padding:12px;min-height:94px;display:flex;flex-direction:column;justify-content:space-between;gap:5px"><b style="font-size:12px;line-height:1.25">' + category.short + '</b><strong style="font-size:23px;line-height:1.1">' + rows.length + '</strong><span style="font-size:11px;overflow-wrap:anywhere">' + fmt(total) + '</span></summary><div style="padding:0 9px 9px;color:#202b38;background:#fff">' + body + '</div></details>';
+    }
+    return '<details class="supplier-accordion s1-reminder-group s1-reminder-' + category.key + '"' + (rows.length ? ' open' : '') + '><summary style="border-left:6px solid ' + category.color + '"><span class="supplier-accordion-arrow">›</span><span class="supplier-accordion-name"><b>' + category.title + '</b><small>' + rows.length + ' tagihan belum lunas</small></span><span class="supplier-accordion-total"><small>Total sisa</small><b>' + fmt(total) + '</b></span></summary><div class="supplier-accordion-body">' + body + '</div></details>';
+  });
+  return compact
+    ? '<section class="s1-reminder-panel" style="margin:12px 0"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 2px 9px"><b style="font-size:15px">🔔 PENGINGAT TAGIHAN</b><small style="color:#748397">4 KATEGORI</small></div><div class="s1-reminder-grid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px">' + groups.join('') + '</div></section>'
+    : '<div class="s1-reminder-categories">' + groups.join('') + '</div>';
 }
-
 function reminderMeta(daysLeft, paid) {
   if (paid) return ['LUNAS (PENGINGAT BERHENTI)', 'paid'];
   if (daysLeft < 0) return [`TERLAMBAT ${Math.abs(daysLeft)} HARI`, 'overdue'];
