@@ -1947,3 +1947,17 @@ body.ai-workspace .ai-message{position:relative;padding-bottom:34px}
 body.ai-workspace .ai-copy-btn{display:inline-flex;align-items:center;gap:5px;margin-top:10px;padding:5px 9px;border:1px solid #e5e7eb;border-radius:8px;background:#fff;color:#606574;font-size:11px;font-weight:600;cursor:pointer}
 body.ai-workspace .ai-copy-btn:active{background:#eef2f7;transform:scale(.98)}
 body.ai-workspace .ai-copy-btn span{display:inline}
+
+
+/* Pastikan kontrol kembali ke dashboard selalu terlihat di ruang AI, termasuk Android. */
+body.ai-workspace .samoedra-chat-head .chat-back-dashboard{
+  display:inline-flex!important;visibility:visible!important;opacity:1!important;
+  flex:0 0 auto!important;align-items:center!important;justify-content:center!important;
+  min-height:38px!important;padding:8px 12px!important;margin:0 6px 0 0!important;
+  border:1px solid #d5deea!important;border-radius:10px!important;
+  background:#f4f7fb!important;color:#16436b!important;
+  font-size:12px!important;font-weight:700!important;white-space:nowrap!important;
+  position:relative!important;z-index:5!important;cursor:pointer!important;
+}
+body.ai-workspace .samoedra-chat-head{gap:8px!important;overflow:visible!important}
+body.ai-workspace .samoedra-chat-brand{flex:1 1 auto!important;min-width:0!important}
