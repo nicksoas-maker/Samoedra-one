@@ -844,8 +844,8 @@ async function runScheduledReminders(env) {
     if (remaining <= 0 || inv.status === 'paid') continue;
 
     const daysLeft = diffDaysIso(todayStr, inv.dueDate);
-    // 1. H-3, 2. Hari jatuh tempo (0), 3. Setiap hari untuk tagihan terlambat (< 0)
-    const shouldRemind = daysLeft === 3 || daysLeft === 0 || daysLeft < 0;
+    // H-3, H-2, H-1, hari jatuh tempo, lalu setiap hari sampai lunas.
+    const shouldRemind = daysLeft === 3 || daysLeft === 2 || daysLeft === 1 || daysLeft === 0 || daysLeft < 0;
     if (!shouldRemind) continue;
 
     const statusLabel = daysLeft < 0
@@ -1030,9 +1030,9 @@ async function runScheduledPushReminders(env) {
     const remaining = Math.max(0, total - paid - credit);
     if (remaining <= 0 || inv.status === 'paid') continue;
     const days = diffDaysIso(today, inv.dueDate);
-    // Jadwal sesuai kesepakatan: H-1, hari H, dan terlambat hari ke-1 s.d. ke-3.
-    // Lewat dari 3 hari tidak mengirim notifikasi berulang.
-    if (!(days === 1 || days === 0 || days === -1 || days === -2 || days === -3)) continue;
+    // Proses setiap faktur yang belum lunas: H-2, H-1, hari H,
+    // serta setiap hari setelah lewat tempo sampai sisa tagihan menjadi nol.
+    if (!(days === 2 || days === 1 || days === 0 || days < 0)) continue;
     const supplier = supplierMap.get(inv.supplierId);
     const label = days < 0
       ? 'TERLAMBAT ' + Math.abs(days) + ' HARI'
