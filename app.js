@@ -134,6 +134,26 @@ function dueInvoices(invoices) {
     .sort((a, b) => a.daysLeft - b.daysLeft);
 }
 
+
+function reminderCategoryHtml(invoices, suppliers, compact = false) {
+  const categories = [
+    { key: 'overdue', title: 'Melewati Jatuh Tempo', test: x => x.daysLeft < 0 },
+    { key: 'today', title: 'Jatuh Tempo Hari Ini', test: x => x.daysLeft === 0 },
+    { key: 'h1', title: 'H-1', test: x => x.daysLeft === 1 },
+    { key: 'h2', title: 'H-2', test: x => x.daysLeft === 2 }
+  ];
+  const remaining = invoice => Math.max(0, Number(invoice.total || 0) - Number(invoice.returnedAmount || 0) - Number(invoice.paidAmount || 0) - Number(invoice.creditApplied || 0));
+  return '<div class="s1-reminder-categories">' + categories.map(category => {
+    const rows = invoices.filter(category.test).filter(invoice => remaining(invoice) > 0);
+    const total = rows.reduce((sum, invoice) => sum + remaining(invoice), 0);
+    const cards = rows.map(invoice => {
+      const supplier = suppliers.find(item => item.id === invoice.supplierId);
+      return '<div class="supplier-invoice-item"><div class="supplier-invoice-top"><div><small>SUPPLIER · NO. TAGIHAN</small><b>' + esc(supplier?.name || 'Supplier tidak diketahui') + ' — ' + esc(invoice.invoiceNumber || '-') + '</b></div><span class="badge ' + (category.key === 'overdue' || category.key === 'today' ? 'overdue' : 'partial') + '">' + esc(category.title) + '</span></div><div class="supplier-invoice-info"><div><small>Jatuh tempo</small><b>' + esc(formatIndoDate(invoice.dueDate)) + '</b></div><div><small>Sisa tagihan</small><b class="supplier-invoice-amount">' + fmt(remaining(invoice)) + '</b></div></div><div class="supplier-invoice-actions"><button class="btn light small" data-edit-invoice="' + invoice.id + '">Edit</button><button class="btn danger small" data-del-invoice="' + invoice.id + '">Hapus</button><button class="btn small" data-pay="' + invoice.id + '">Bayar</button><button class="btn wa small" data-send-multi-reminder="' + invoice.id + '">Kirim pengingat</button></div></div>';
+    }).join('');
+    return '<details class="supplier-accordion s1-reminder-group"' + (rows.length ? ' open' : '') + '><summary><span class="supplier-accordion-arrow">›</span><span class="supplier-accordion-name"><b>' + category.title + '</b><small>' + rows.length + ' tagihan belum lunas</small></span><span class="supplier-accordion-total"><small>Total sisa</small><b>' + fmt(total) + '</b></span></summary><div class="supplier-accordion-body">' + (cards || '<div class="empty">Tidak ada tagihan pada kategori ini.</div>') + '</div></details>';
+  }).join('') + '</div>';
+}
+
 function reminderMeta(daysLeft, paid) {
   if (paid) return ['LUNAS (PENGINGAT BERHENTI)', 'paid'];
   if (daysLeft < 0) return [`TERLAMBAT ${Math.abs(daysLeft)} HARI`, 'overdue'];
@@ -255,24 +275,7 @@ async function render() {
 
 
   if (page === 'home') {
-    const homeDueMap=new Map();
-    dueInvoices(d.invoices).filter(i=>i.daysLeft<=2).forEach(invoice=>{
-      const remaining=Math.max(0,Number(invoice.total||0)-Number(invoice.returnedAmount||0)-Number(invoice.paidAmount||0)-Number(invoice.creditApplied||0));
-      if(remaining<=0)return;
-      const key=String(invoice.supplierId||'unknown')+'|'+invoice.dueDate;
-      const supplier=d.suppliers.find(x=>x.id===invoice.supplierId);
-      const group=homeDueMap.get(key)||{supplierName:supplier?.name||'Supplier tidak diketahui',daysLeft:invoice.daysLeft,total:0};
-      group.total+=remaining;
-      homeDueMap.set(key,group);
-    });
-    const homeDueItems=[...homeDueMap.values()].sort((a,b)=>a.daysLeft-b.daysLeft||a.supplierName.localeCompare(b.supplierName,'id'));
-    const homeReminderWidget='<section class="s1-due-widget"><div class="s1-due-widget-head"><div><b>🔔 PENGINGAT JATUH TEMPO</b><small>Supplier dengan tagihan paling dekat</small></div><span class="s1-due-count">'+homeDueItems.length+'/3</span></div>'+
-      (homeDueItems.length?'<div class="s1-due-grid">'+homeDueItems.map((item,index)=>{
-        const tone=item.daysLeft<=0?'red':item.daysLeft===1?'yellow':'green';
-        const label=item.daysLeft<0?'TERLAMBAT '+Math.abs(item.daysLeft)+' HARI':item.daysLeft===0?'JATUH TEMPO HARI INI':item.daysLeft===1?'JATUH TEMPO BESOK':'JATUH TEMPO 2 HARI LAGI';
-        return '<button class="s1-due-card s1-due-'+tone+(index===0?' s1-due-featured':'')+'" data-page="reminders"><span class="s1-due-card-top"><b>'+esc(item.supplierName)+'</b><em>'+(item.daysLeft<0?'LEWAT TEMPO':item.daysLeft===0?'HARI INI':'H-'+item.daysLeft)+'</em></span><strong>'+fmt(item.total)+'</strong><span class="s1-due-label">'+label+'</span></button>';
-      }).join('')+'</div>':'<button class="s1-due-empty" data-page="reminders">Belum ada tagihan yang jatuh tempo dalam 2 hari ke depan.</button>')+
-      '<div class="s1-due-foot">Menampilkan maksimal 3 tagihan terdekat · Ketuk untuk melihat tagihan</div></section>';
+    const homeReminderWidget=reminderCategoryHtml(dueInvoices(d.invoices),d.suppliers,true);
     content = `
       <section class="neo-home">
         <div class="neo-brand">
@@ -421,26 +424,7 @@ async function render() {
     const receivables=d.sales.reduce((n,x)=>n+Math.max(0,Number(x.balance??(Number(x.total||0)-Number(x.paidAmount||0)))),0);
     const supplierDebt=d.invoices.filter(i=>!isInvoicePaid(i)).reduce((n,i)=>n+Math.max(0,Number(i.total||0)-Number(i.returnedAmount||0)-Number(i.paidAmount||0)-Number(i.creditApplied||0)),0);
     const stockUnits=d.products.reduce((n,x)=>n+Number(x.stock||0),0);
-    const reminders=dueInvoices(d.invoices);
-    // Widget dashboard: maksimal tiga kelompok supplier + tanggal jatuh tempo terdekat.
-    const reminderGroupMap=new Map();
-    reminders.filter(i=>i.daysLeft<=2).forEach(invoice=>{
-      const remaining=Math.max(0,Number(invoice.total||0)-Number(invoice.returnedAmount||0)-Number(invoice.paidAmount||0)-Number(invoice.creditApplied||0));
-      if(remaining<=0)return;
-      const key=String(invoice.supplierId||'unknown')+'|'+invoice.dueDate;
-      const supplier=d.suppliers.find(x=>x.id===invoice.supplierId);
-      const current=reminderGroupMap.get(key)||{supplierName:supplier?.name||'Supplier tidak diketahui',dueDate:invoice.dueDate,daysLeft:invoice.daysLeft,total:0};
-      current.total+=remaining;
-      reminderGroupMap.set(key,current);
-    });
-    const nearestReminderGroups=[...reminderGroupMap.values()].sort((a,b)=>a.daysLeft-b.daysLeft||a.supplierName.localeCompare(b.supplierName,'id'));
-    const reminderWidgetHtml='<section class="s1-due-widget"><div class="s1-due-widget-head"><div><b>🔔 PENGINGAT JATUH TEMPO</b><small>Supplier dengan tagihan paling dekat</small></div><span class="s1-due-count">'+nearestReminderGroups.length+'/3</span></div>'+
-      (nearestReminderGroups.length?'<div class="s1-due-grid">'+nearestReminderGroups.map((item,index)=>{
-        const tone=item.daysLeft<=0?'red':item.daysLeft===1?'yellow':'green';
-        const label=item.daysLeft<0?'TERLAMBAT '+Math.abs(item.daysLeft)+' HARI':item.daysLeft===0?'JATUH TEMPO HARI INI':item.daysLeft===1?'JATUH TEMPO BESOK':'JATUH TEMPO 2 HARI LAGI';
-        return '<button class="s1-due-card s1-due-'+tone+(index===0?' s1-due-featured':'')+'" data-page="reminders"><span class="s1-due-card-top"><b>'+esc(item.supplierName)+'</b><em>'+(item.daysLeft<0?'LEWAT TEMPO':item.daysLeft===0?'HARI INI':'H-'+item.daysLeft)+'</em></span><strong>'+fmt(item.total)+'</strong><span class="s1-due-label">'+label+'</span></button>';
-      }).join('')+'</div>':'<button class="s1-due-empty" data-page="reminders">Belum ada tagihan yang jatuh tempo dalam 2 hari ke depan.</button>')+
-      '<div class="s1-due-foot">Menampilkan maksimal 3 tagihan terdekat · Ketuk untuk melihat tagihan</div></section>';
+    const reminderWidgetHtml=reminderCategoryHtml(dueInvoices(d.invoices),d.suppliers,true);
     const ico=(p)=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+p+'</svg>';
     const icons={
       customer:ico('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20v-1.5A4.5 4.5 0 0 1 7 14h4a4.5 4.5 0 0 1 4.5 4.5V20M17 4.8a3.5 3.5 0 0 1 0 6.4M18 14.5a4 4 0 0 1 3.5 4V20"/>'),
@@ -537,19 +521,11 @@ async function render() {
     const due = dueInvoices(d.invoices);
     const totalDue = due.reduce((sum, invoice) => sum + Math.max(0, Number(invoice.total || 0) - Number(invoice.returnedAmount || 0) - Number(invoice.paidAmount || 0) - Number(invoice.creditApplied || 0)), 0);
     const supplierCount = new Set(due.map(invoice => invoice.supplierId || 'unknown')).size;
-    const orderedDue = due.slice().sort((a, b) => a.daysLeft - b.daysLeft);
-    const invoiceCards = orderedDue.map((invoice) => {
-      const supplier = d.suppliers.find(item => item.id === invoice.supplierId);
-      const remaining = Math.max(0, Number(invoice.total || 0) - Number(invoice.returnedAmount || 0) - Number(invoice.paidAmount || 0) - Number(invoice.creditApplied || 0));
-      const [label, tone] = reminderMeta(invoice.daysLeft, false);
-      return '<div class="supplier-invoice-item"><div class="supplier-invoice-top"><div><small>SUPPLIER · NO. TAGIHAN</small><b>' + esc(supplier?.name || 'Supplier tidak diketahui') + ' — ' + esc(invoice.invoiceNumber || '-') + '</b></div><span class="badge ' + tone + '">' + esc(label) + '</span></div>' +
-        '<div class="supplier-invoice-info"><div><small>Jatuh tempo</small><b>' + esc(formatIndoDate(invoice.dueDate)) + '</b></div><div><small>Sisa tagihan</small><b class="supplier-invoice-amount">' + fmt(remaining) + '</b></div></div>' +
-        '<div class="supplier-invoice-actions"><button class="btn light small" data-edit-invoice="' + invoice.id + '">Edit</button><button class="btn danger small" data-del-invoice="' + invoice.id + '">Hapus</button><button class="btn small" data-pay="' + invoice.id + '">Bayar</button><button class="btn wa small" data-send-multi-reminder="' + invoice.id + '">Kirim pengingat</button></div></div>';
-    }).join('');
     const cfg = d.reminderCfg || {};
-    content = `<div class="welcome"><div><h1>Tagihan Supplier</h1><div class="muted">Ketuk nama supplier untuk melihat daftar tagihannya.</div></div><div class="actions"><a class="btn light" href="/api/drive/connect">Hubungkan Google Drive</a><button class="btn gold" data-action="new-invoice">+ Tambah Tagihan</button><button class="btn light" data-page="invoices">Semua tagihan</button></div></div>
+    content = `<div class="welcome"><div><h1>Tagihan Supplier</h1><div class="muted">Empat kategori pengingat terpisah. Tagihan tetap muncul sampai lunas.</div></div><div class="actions"><a class="btn light" href="/api/drive/connect">Hubungkan Google Drive</a><button class="btn gold" data-action="new-invoice">+ Tambah Tagihan</button><button class="btn light" data-page="invoices">Semua tagihan</button></div></div>
       <div class="grid">${stat('Supplier perlu diperhatikan', supplierCount + ' supplier', due.length + ' tagihan belum lunas')}<div class="card total-due-card"><div class="stat-label">Total sisa tagihan</div><div class="stat total-due-value">${fmt(totalDue)}</div><div class="stat-sub">Akumulasi seluruh supplier</div></div></div>
-      <div class="supplier-accordion-list"><details class="supplier-accordion"><summary><span class="supplier-accordion-arrow">›</span><span class="supplier-accordion-name"><b>Semua tagihan</b><small>${due.length} tagihan dari ${supplierCount} supplier</small></span><span class="supplier-accordion-total"><small>Total sisa</small><b>${fmt(totalDue)}</b></span></summary><div class="supplier-accordion-body">${invoiceCards}</div></details></div><div class="section card"><h3>Notifikasi otomatis Android</h3><p class="muted">Atur koneksi Cloudflare sekali di HP ini. Setelah aktif, pengingat dapat masuk meskipun aplikasi ditutup (selama HP terhubung internet dan izin notifikasi aktif).</p><div class="field"><label>URL Cloudflare Worker</label><input id="workerUrl" type="url" placeholder="https://nama-worker.workers.dev" value="${esc(cfg.workerUrl || '')}"></div><div class="field"><label>SYNC_SECRET</label><input id="syncSecret" type="password" autocomplete="off" placeholder="Masukkan SYNC_SECRET Cloudflare" value="${esc(cfg.syncSecret || '')}"></div><div class="actions"><button class="btn gold" data-action="sync-worker">Simpan &amp; sinkronkan tagihan</button><button class="btn light" data-action="enable-android-push">🔔 Aktifkan notifikasi Android</button><button class="btn light" data-action="test-android-push">Kirim notifikasi percobaan</button></div><div class="muted">Tes hanya berhasil jika HP ini sudah mengaktifkan notifikasi dan terdaftar di server. WhatsApp tetap manual.</div></div>`;
+      ${reminderCategoryHtml(due,d.suppliers)}
+      <div class="section card"><h3>Notifikasi otomatis Android</h3><p class="muted">Atur koneksi Cloudflare sekali di HP ini. Setelah aktif, pengingat dapat masuk meskipun aplikasi ditutup (selama HP terhubung internet dan izin notifikasi aktif).</p><div class="field"><label>URL Cloudflare Worker</label><input id="workerUrl" type="url" placeholder="https://nama-worker.workers.dev" value="${esc(cfg.workerUrl || '')}"></div><div class="field"><label>SYNC_SECRET</label><input id="syncSecret" type="password" autocomplete="off" placeholder="Masukkan SYNC_SECRET Cloudflare" value="${esc(cfg.syncSecret || '')}"></div><div class="actions"><button class="btn gold" data-action="sync-worker">Simpan &amp; sinkronkan tagihan</button><button class="btn light" data-action="enable-android-push">🔔 Aktifkan notifikasi Android</button><button class="btn light" data-action="test-android-push">Kirim notifikasi percobaan</button></div><div class="muted">Tes hanya berhasil jika HP ini sudah mengaktifkan notifikasi dan terdaftar di server. WhatsApp tetap manual.</div></div>`;
   } else if (page === 'invoices') {
     const rows = d.invoices
       .filter((i) => {
