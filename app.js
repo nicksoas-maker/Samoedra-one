@@ -9,7 +9,18 @@ const APP_VERSION = 'V3.13';
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+const PAGE_STATE_KEY = 'samoedra-one-last-page-v1';
 let page = 'home';
+try {
+  const savedPage = localStorage.getItem(PAGE_STATE_KEY);
+  if (['home', 'ai', 'reminders', 'products', 'datahub'].includes(savedPage)) page = savedPage;
+} catch (_) {}
+function persistLastPage() {
+  try { localStorage.setItem(PAGE_STATE_KEY, page); } catch (_) {}
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') persistLastPage();
+});
 let modal = null;
 let search = '';
 let aiMessages = [];
@@ -1084,6 +1095,7 @@ document.addEventListener('click', async (e) => {
   const p = pEl?.dataset.page;
   if (p) {
     page = p;
+    persistLastPage();
     search = '';
     modal = null;
     return render();
