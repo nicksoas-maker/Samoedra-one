@@ -165,7 +165,11 @@ export async function saveProfile(name){if(!name.trim())throw Error('Nama usaha 
 const DEFAULT_OPERATIONAL_COSTS={monthlyTotal:11240000,workingDays:26,netProfitTarget:15000000};
 export async function getOperationalCosts(){
  const row=(await db.all('meta')).find(x=>x.key==='operationalCosts');
- const value=row&&row.value&&typeof row.value==='object'?row.value:{};
+ if(!row){
+  await db.put('meta',{id:'operationalCosts',key:'operationalCosts',value:{...DEFAULT_OPERATIONAL_COSTS,createdAt:new Date().toISOString()}});
+  return {...DEFAULT_OPERATIONAL_COSTS};
+ }
+ const value=row.value&&typeof row.value==='object'?row.value:{};
  return {...DEFAULT_OPERATIONAL_COSTS,...value};
 }
 export async function saveOperationalCosts(values){
