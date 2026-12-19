@@ -6,6 +6,12 @@ const LS_PREFIX = 'samoedra_one_v2_fallback_';
 let cachedDB = null;
 let useFallbackStorage = false;
 
+// Notify the app only after a local database transaction has committed.
+function notifyDatabaseChanged(stores) {
+  if (typeof window === 'undefined' || typeof window.dispatchEvent !== 'function') return;
+  try { window.dispatchEvent(new CustomEvent('samoedra-db-change', { detail: { stores: [...new Set(stores || [])] } })); } catch (_) {}
+}
+
 function readFallback(store) {
   if (typeof localStorage === 'undefined') {
     throw new Error('Penyimpanan lokal tidak tersedia. Data tidak dianggap kosong dan tidak akan ditimpa.');
@@ -140,6 +146,7 @@ export async function put(store, row) {
     if (idx >= 0) list[idx] = row;
     else list.push(row);
     writeFallback(store, list);
+    notifyDatabaseChanged([store]);
     return row;
   }
 
@@ -147,7 +154,7 @@ export async function put(store, row) {
     try {
       const tx = db.transaction(store, 'readwrite');
       tx.objectStore(store).put(row);
-      tx.oncomplete = () => res(row);
+      tx.oncomplete = () => { notifyDatabaseChanged([store]); res(row); };
       tx.onerror = () => rej(tx.error);
       tx.onabort = () => rej(tx.error || new Error(`Transaksi tulis ${store} dibatalkan.`));
     } catch (err) {
@@ -161,6 +168,7 @@ export async function remove(store, id) {
   if (!db) {
     const list = readFallback(store).filter((x) => x && x.id !== id);
     writeFallback(store, list);
+    notifyDatabaseChanged([store]);
     return;
   }
 
@@ -168,7 +176,7 @@ export async function remove(store, id) {
     try {
       const tx = db.transaction(store, 'readwrite');
       tx.objectStore(store).delete(id);
-      tx.oncomplete = () => res();
+      tx.oncomplete = () => { notifyDatabaseChanged([store]); res(); };
       tx.onerror = () => rej(tx.error);
       tx.onabort = () => rej(tx.error || new Error(`Transaksi hapus ${store} dibatalkan.`));
     } catch (err) {
@@ -214,6 +222,7 @@ export async function replaceAllAtomic(data) {
       for (const s of STORES) {
         writeFallback(s, Array.isArray(data[s]) ? data[s] : []);
       }
+      notifyDatabaseChanged(STORES);
       return true;
     } catch (err) {
       for (const s of STORES) {
@@ -236,7 +245,7 @@ export async function replaceAllAtomic(data) {
         os.clear();
         (data[s] || []).forEach((x) => os.put(x));
       }
-      tx.oncomplete = () => res(true);
+      tx.oncomplete = () => { notifyDatabaseChanged(STORES); res(true); };
       tx.onerror = () => rej(tx.error);
       tx.onabort = () => rej(tx.error || new Error('Transaksi pemulihan data dibatalkan.'));
     } catch (err) {
@@ -271,6 +280,7 @@ export async function putManyAtomic(records) {
       }
       throw new Error('Penukaran gagal disimpan. Perubahan dibatalkan; periksa ruang penyimpanan perangkat.');
     }
+    notifyDatabaseChanged(Object.keys(grouped));
     return true;
   }
   return new Promise((resolve,reject) => {
@@ -278,7 +288,7 @@ export async function putManyAtomic(records) {
       const stores = [...new Set(records.map(x=>x.store))];
       const tx = db.transaction(stores,'readwrite');
       for (const {store,row} of records) tx.objectStore(store).put(row);
-      tx.oncomplete=()=>resolve(true);
+      tx.oncomplete=()=>{ notifyDatabaseChanged([...new Set(records.map(x=>x.store))]); resolve(true); };
       tx.onerror=()=>reject(tx.error);
       tx.onabort=()=>reject(tx.error||new Error('Penukaran promo dibatalkan.'));
     } catch (err) { reject(err); }
