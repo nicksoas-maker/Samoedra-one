@@ -9,7 +9,7 @@ const [app, store, css, index, sw] = await Promise.all([
   readFile(new URL('../sw.js', import.meta.url), 'utf8')
 ]);
 
-assert.match(app, /const APP_VERSION = 'V3\.18';/);
+assert.match(app, /const APP_VERSION = 'V3\.20';/);
 assert.match(app, /usaha: String\(d\.profile \|\| 'Perusahaan'\)/, 'Export defaults to a neutral business name');
 assert.match(app, /s31-color-summary/);
 assert.match(app, /s31-compact-menu-grid/);
