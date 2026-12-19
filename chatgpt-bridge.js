@@ -20,8 +20,7 @@ async function createChatGPTBrief() {
   const receivable = sales.reduce((sum, row) =>
     sum + Math.max(0, number(row.balance ?? (number(row.total) - number(row.paidAmount)))), 0);
   const pendingPromo = promoEntries.filter(row => {
-    const status = String(row.customerStatus || row.status || '').toLowerCase();
-    return !status.includes('sudah');
+    return S.promoCustomerStatus(row) !== 'Sudah Tukar';
   });
   const brief = {
     tanggal: today(),
@@ -50,7 +49,7 @@ async function createChatGPTBrief() {
       toko: safe(x.shop), produk: safe(x.product || x.brand), supplier: safe(x.distributor),
       tanggal: safe(x.collectionDate), uang: number(x.cashAmount),
       barang: (x.items || []).slice(0, 8).map(i => ({ nama: safe(i.name), jumlah: number(i.quantity), satuan: safe(i.unit || 'pcs') })),
-      status: safe(x.customerStatus || x.status || 'Periksa di aplikasi')
+      status: S.promoCustomerStatus(x)
     })),
     batasan: 'Data pribadi seperti nomor HP, alamat, token, password, secret, dan URL server tidak disertakan. Daftar dibatasi agar pesan tetap ringkas.'
   };
