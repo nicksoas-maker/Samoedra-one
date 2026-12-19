@@ -2124,3 +2124,13 @@ body.ai-workspace .samoedra-chat-brand{flex:1 1 auto!important;min-width:0!impor
   .s1-reminder-grid .supplier-invoice-actions { gap: 3px !important; margin-top: 4px !important; }
   .s1-reminder-grid .supplier-invoice-actions .btn { min-height: 24px !important; padding: 3px 6px !important; font-size: 8px !important; }
 }
+
+
+/* V3.06 — ALL DASHBOARD TEXT IN UPPERCASE (VISUAL ONLY) */
+.neo-home,
+.neo-home *,
+.s1-reminder-panel,
+.s1-reminder-panel * {
+  text-transform: uppercase !important;
+}
+/* Keep icons and numeric values unchanged; this only changes text presentation. */
