@@ -1340,7 +1340,6 @@ async function syncAiBusinessData() {
   const summary = Object.entries(labels)
     .map(([key, label]) => label + ' ' + Number(counts[key] || 0))
     .join(' • ');
-  toast('Sinkronisasi berhasil • ' + summary);
   return result;
   })();
   try { return await aiBusinessSyncInFlight; }
