@@ -109,7 +109,7 @@ async function shareToChatGPT() {
   } finally {
     if (button?.isConnected) {
       button.disabled = false;
-      button.textContent = '↗ KIRIM DATA TERBARU KE CHATGPT';
+      button.textContent = '↗ KIRIM DATA KE CHATGPT';
     }
   }
 }
@@ -118,18 +118,27 @@ function installBridgeButton() {
   const home = document.querySelector('.neo-home');
   const hero = home?.querySelector('.neo-ai-hero');
   if (!home || !hero || home.querySelector('[data-chatgpt-bridge]')) return;
+  const row = document.createElement('div');
+  row.dataset.chatgptBridgeRow = '1';
+  Object.assign(row.style, {
+    display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)',
+    gap: '8px', width: '100%', margin: '0 0 12px', alignItems: 'stretch'
+  });
   const button = document.createElement('button');
   button.type = 'button';
   button.dataset.chatgptBridge = '1';
-  button.textContent = '↗ KIRIM DATA TERBARU KE CHATGPT';
+  button.textContent = '↗ KIRIM DATA KE CHATGPT';
   Object.assign(button.style, {
-    display: 'block', width: '100%', margin: '9px 0 14px', padding: '12px 14px',
+    display: 'flex', width: '100%', minWidth: '0', minHeight: '62px', margin: '0',
+    padding: '8px 9px', alignItems: 'center', justifyContent: 'center',
     border: '1px solid #b9d5f4', borderRadius: '12px', background: '#edf6ff',
-    color: '#0759b4', fontWeight: '800', fontSize: '12px', letterSpacing: '.2px',
-    textAlign: 'center', cursor: 'pointer'
+    color: '#0759b4', fontWeight: '800', fontSize: '10px', lineHeight: '1.25',
+    letterSpacing: '.1px', textAlign: 'center', whiteSpace: 'normal', cursor: 'pointer'
   });
   button.setAttribute('aria-label', 'Siapkan dan bagikan data terbaru SAMOEDRA ONE ke ChatGPT');
-  hero.insertAdjacentElement('afterend', button);
+  hero.parentNode.insertBefore(row, hero);
+  row.append(hero, button);
+  Object.assign(hero.style, { width: '100%', minWidth: '0', minHeight: '62px', height: '62px', margin: '0', boxSizing: 'border-box' });
 }
 
 document.addEventListener('click', event => {
