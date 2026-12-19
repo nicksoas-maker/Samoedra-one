@@ -2126,11 +2126,8 @@ body.ai-workspace .samoedra-chat-brand{flex:1 1 auto!important;min-width:0!impor
 }
 
 
-/* V3.06 — ALL DASHBOARD TEXT IN UPPERCASE (VISUAL ONLY) */
-.neo-home,
-.neo-home *,
-.s1-reminder-panel,
-.s1-reminder-panel * {
+/* V3.07 — UPPERCASE ALL VISIBLE TEXT WHILE BERANDA IS OPEN */
+body:has(.neo-home) * {
   text-transform: uppercase !important;
 }
-/* Keep icons and numeric values unchanged; this only changes text presentation. */
+/* Text-only presentation; icons, stored data and other pages remain unchanged. */
