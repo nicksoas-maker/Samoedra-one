@@ -1316,7 +1316,12 @@ document.addEventListener('click', async (e) => {
 
 
 
+let aiBusinessSyncTimer = null;
+let aiBusinessSyncInFlight = null;
+
 async function syncAiBusinessData() {
+  if (aiBusinessSyncInFlight) return aiBusinessSyncInFlight;
+  aiBusinessSyncInFlight = (async () => {
   const snapshot = await snapshotDatabase();
   const response = await fetch('/api/ai/sync', {
     method: 'POST',
@@ -1337,7 +1342,27 @@ async function syncAiBusinessData() {
     .join(' • ');
   toast('Sinkronisasi berhasil • ' + summary);
   return result;
+  })();
+  try { return await aiBusinessSyncInFlight; }
+  finally { aiBusinessSyncInFlight = null; }
 }
+
+function scheduleAiBusinessSync(showResult = false) {
+  if (aiBusinessSyncTimer) clearTimeout(aiBusinessSyncTimer);
+  aiBusinessSyncTimer = setTimeout(async () => {
+    aiBusinessSyncTimer = null;
+    try {
+      const result = await syncAiBusinessData();
+      if (showResult) toast('Data usaha tersinkron ke ChatGPT.');
+      return result;
+    } catch (error) {
+      // A missing/expired AI login is expected; the next authorized sync will refresh the snapshot.
+      console.info('Sinkronisasi data AI ditunda:', error?.message || error);
+    }
+  }, 1200);
+}
+
+window.addEventListener('samoedra-db-change', () => scheduleAiBusinessSync(false));
 
 async function buildAiBusinessContext() {
   const d = await data();
@@ -1787,6 +1812,8 @@ document.addEventListener('change', async (e) => {
     await S.seedHistoricalProductNames(KASIR_SAKU_PRODUCT_NAMES);
     await requestPersistentStorage();
     await render();
+    // Refresh the Worker snapshot on app open, not only when the in-app AI is asked.
+    scheduleAiBusinessSync(false);
   } catch (e) {
     $('#app').innerHTML = `<div class="wrap"><h2>Aplikasi gagal dimuat</h2><p>${esc(e.message)}</p><p>Periksa koneksi dan file aplikasi di repository.</p></div>`;
   }
