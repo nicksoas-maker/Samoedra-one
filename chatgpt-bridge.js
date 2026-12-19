@@ -124,6 +124,12 @@ function installBridgeButton() {
     display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)',
     gap: '8px', width: '100%', margin: '0 0 12px', alignItems: 'stretch'
   });
+  if (!document.getElementById('chatgpt-bridge-compact-style')) {
+    const style = document.createElement('style');
+    style.id = 'chatgpt-bridge-compact-style';
+    style.textContent = '.neo-ai-hero .neo-ai-action{display:none!important}.neo-ai-hero .neo-ai-title{font-size:16px!important;line-height:1.15!important;overflow-wrap:anywhere!important}.neo-ai-hero{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto!important;column-gap:0!important}';
+    document.head.append(style);
+  }
   const button = document.createElement('button');
   button.type = 'button';
   button.dataset.chatgptBridge = '1';
