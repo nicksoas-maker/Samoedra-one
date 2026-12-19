@@ -2051,3 +2051,49 @@ body.ai-workspace .samoedra-chat-brand{flex:1 1 auto!important;min-width:0!impor
     font-size: 10px !important;
   }
 }
+
+
+/* V2.75 — tighter dashboard reminder proportions */
+@media (max-width: 760px) {
+  .s1-reminder-panel { margin: 6px 0 !important; }
+  .s1-reminder-panel > div:first-child { margin-bottom: 5px !important; }
+  .s1-reminder-panel > div:first-child b { font-size: 12px !important; }
+  .s1-reminder-panel > div:first-child small { font-size: 8px !important; }
+  .s1-reminder-grid { gap: 5px !important; }
+  .s1-reminder-grid > .s1-reminder-tile { border-radius: 9px !important; }
+  .s1-reminder-grid > .s1-reminder-tile > summary {
+    min-height: 56px !important;
+    padding: 6px 9px !important;
+    gap: 2px !important;
+  }
+  .s1-reminder-grid > .s1-reminder-tile > summary b {
+    font-size: 9px !important;
+    line-height: 1.15 !important;
+  }
+  .s1-reminder-grid > .s1-reminder-tile > summary strong {
+    font-size: 16px !important;
+    line-height: 1 !important;
+  }
+  .s1-reminder-grid > .s1-reminder-tile > summary span {
+    font-size: 9px !important;
+    line-height: 1.1 !important;
+  }
+  .s1-reminder-grid > .s1-reminder-tile > div { padding: 0 6px 6px !important; }
+  .s1-reminder-grid .supplier-invoice-item {
+    padding: 7px !important;
+    margin: 5px 0 !important;
+    border-radius: 8px !important;
+  }
+  .s1-reminder-grid .supplier-invoice-top { gap: 5px !important; }
+  .s1-reminder-grid .supplier-invoice-top b,
+  .s1-reminder-grid .supplier-invoice-info b { font-size: 10px !important; }
+  .s1-reminder-grid .supplier-invoice-top small,
+  .s1-reminder-grid .supplier-invoice-info small { font-size: 8px !important; }
+  .s1-reminder-grid .supplier-invoice-info { gap: 6px !important; }
+  .s1-reminder-grid .supplier-invoice-actions { gap: 4px !important; margin-top: 5px !important; }
+  .s1-reminder-grid .supplier-invoice-actions .btn {
+    min-height: 26px !important;
+    padding: 4px 6px !important;
+    font-size: 9px !important;
+  }
+}
