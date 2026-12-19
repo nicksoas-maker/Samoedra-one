@@ -1,9 +1,10 @@
-const CACHE = 'samoedra-one-enterprise-v110';
+const CACHE = 'samoedra-one-enterprise-v111';
 const SHELL = [
   './',
   './index.html',
   './app.css',
   './app.js',
+  './chatgpt-bridge.js',
   './push-client.js',
   './store.js',
   './storage-idb.js',
