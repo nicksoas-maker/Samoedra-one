@@ -1961,3 +1961,38 @@ body.ai-workspace .samoedra-chat-head .chat-back-dashboard{
 }
 body.ai-workspace .samoedra-chat-head{gap:8px!important;overflow:visible!important}
 body.ai-workspace .samoedra-chat-brand{flex:1 1 auto!important;min-width:0!important}
+
+
+/* V2.73 — Dashboard reminder cards: full-width on mobile */
+@media (max-width: 760px) {
+  .s1-reminder-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    align-items: start !important;
+    grid-auto-rows: max-content;
+    width: 100%;
+    min-width: 0;
+  }
+  .s1-reminder-grid > * {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    align-self: start;
+    height: auto;
+  }
+  .s1-reminder-grid .supplier-invoice-item,
+  .s1-reminder-grid .supplier-accordion,
+  .s1-reminder-grid .s1-reminder-tile {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .s1-reminder-grid .supplier-invoice-top,
+  .s1-reminder-grid .supplier-invoice-info {
+    min-width: 0;
+  }
+  .s1-reminder-grid .supplier-invoice-top > div,
+  .s1-reminder-grid .supplier-invoice-info > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
