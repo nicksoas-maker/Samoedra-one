@@ -233,12 +233,12 @@ function status(i) {
 }
 
 async function data() {
-  const [suppliers, invoices, payments, cashflows, profile, reminderCfg, recipients, sales, customers, products, purchases, salesReturns, purchaseReturns, supplierCreditApplications, supplierCreditSettlements, productReportRows, promoEntries, promoRedemptions] = await Promise.all([
+  const [suppliers, invoices, payments, cashflows, profile, reminderCfg, recipients, sales, customers, products, purchases, salesReturns, purchaseReturns, supplierCreditApplications, supplierCreditSettlements, productReportRows, promoEntries, promoRedemptions, operatingCosts] = await Promise.all([
     S.listSuppliers(), S.listInvoices(), S.listPayments(), S.listCashflows(), S.profile(),
     S.getReminderConfig(), S.listRecipients(), S.listSales(), S.listCustomers(), S.listProducts(), S.listPurchases(), S.listSalesReturns(), S.listPurchaseReturns(), S.listSupplierCreditApplications(), S.listSupplierCreditSettlements(), listProductReportRows(),
-    S.listPromoEntries(), S.listPromoRedemptions()
+    S.listPromoEntries(), S.listPromoRedemptions(), S.getOperationalCosts()
   ]);
-  return { suppliers, invoices, payments, cashflows, profile, reminderCfg, recipients, sales, customers, products, purchases, salesReturns, purchaseReturns, supplierCreditApplications, supplierCreditSettlements, productReportRows, promoEntries, promoRedemptions };
+  return { suppliers, invoices, payments, cashflows, profile, reminderCfg, recipients, sales, customers, products, purchases, salesReturns, purchaseReturns, supplierCreditApplications, supplierCreditSettlements, productReportRows, promoEntries, promoRedemptions, operatingCosts };
 }
 
 function table(headers, rows, empty = 'Belum ada data.') {
@@ -589,7 +589,17 @@ async function render() {
     const cashCategoryGroups=new Map();
     for(const flow of d.cashflows){const key=String(flow.category||'Tanpa kategori');const current=cashCategoryGroups.get(key)||{income:0,expense:0};if(flow.type==='income')current.income+=Number(flow.amount||0);else if(flow.type==='expense')current.expense+=Number(flow.amount||0);cashCategoryGroups.set(key,current);}
     const cashCategoryRows=[...cashCategoryGroups.entries()].sort((x,y)=>(y[1].income+y[1].expense)-(x[1].income+x[1].expense)).slice(0,12).map(([name,v])=>'<tr><td>'+esc(name)+'</td><td class="amount">'+fmt(v.income)+'</td><td class="amount">'+fmt(v.expense)+'</td></tr>');
+    const op=d.operatingCosts||{monthlyTotal:11240000,workingDays:26,netProfitTarget:15000000};
+    const opDaily=Math.round(Number(op.monthlyTotal||0)/Math.max(1,Number(op.workingDays||26)));
     content='<div class="welcome"><div><h1>Laporan usaha</h1><div class="muted">Penjualan, laba kotor, pembelian, stok, dan arus kas</div></div><button class="btn light" data-action="print-page">Cetak / PDF</button></div>'+
+      '<div class="section card" style="padding:14px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div><h2 style="margin:0">Biaya operasional tetap</h2><div class="muted">Data acuan analisis — tidak otomatis masuk arus kas</div></div><span class="badge">BULANAN</span></div>'+
+      '<div class="grid" style="margin-top:12px">'+stat('Total biaya tetap',fmt(op.monthlyTotal),'Nilai agregat yang pernah diberikan')+stat('Biaya per hari',fmt(opDaily),Number(op.workingDays||26)+' hari operasional')+stat('Target laba bersih',fmt(op.netProfitTarget),'Target bulanan')+'</div>'+
+      '<div class="notice" style="margin-top:12px">Komponen yang termasuk: angsuran BNI, FIF, gaji Iwan/Pendi/Buk e, solar, air, Wi-Fi, dan listrik. Rincian nominal per komponen belum tersedia, jadi belum dipecah atau dikarang.</div>'+
+      '<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">Ubah biaya operasional</summary><div class="formgrid" style="margin-top:12px">'+
+      '<div class="field"><label>Total biaya tetap per bulan (Rp)</label><input id="operatingMonthlyTotal" type="number" min="0" step="1" value="'+Number(op.monthlyTotal||0)+'"></div>'+
+      '<div class="field"><label>Hari operasional per bulan</label><input id="operatingWorkingDays" type="number" min="1" max="31" step="1" value="'+Number(op.workingDays||26)+'"></div>'+
+      '<div class="field full"><label>Target laba bersih per bulan (Rp)</label><input id="operatingNetProfitTarget" type="number" min="0" step="1" value="'+Number(op.netProfitTarget||0)+'"></div></div>'+
+      '<div class="actions" style="margin-top:10px"><button class="btn" data-action="save-operating-costs">Simpan biaya operasional</button></div></details></div>'+
       '<div class="grid">'+stat('Omzet penjualan',fmt(salesTotal),'Nilai seluruh nota penjualan')+stat('Laba kotor',fmt(grossProfit),'Omzet dikurangi harga modal')+stat('Piutang pelanggan',fmt(customerReceivables),'Sisa pembayaran penjualan')+stat('Pembelian supplier',fmt(purchaseTotal),'Akumulasi penerimaan barang')+
       stat('Nilai stok',fmt(inventoryValue),'Perkiraan stok × harga modal')+stat('Tagihan supplier',fmt(open),'Sisa kewajiban supplier')+stat('Arus kas masuk',fmt(inc),'Pemasukan yang sudah diterima')+stat('Arus kas keluar',fmt(exp),'Pengeluaran yang sudah dibayar')+'</div>'+
       '<div class="section"><h2>Akumulasi pembelian per supplier</h2>'+table(['Supplier','Total pembelian'],supplierRows,'Belum ada data pembelian.')+'</div>'+
@@ -985,6 +995,19 @@ async function action(a, trigger) {
       `<div class="formgrid">${selectField('Jenis', 'type', '<option value="income">Pemasukan</option><option value="expense">Pengeluaran</option>')}${field('Kategori', 'category')}${field('Nominal (Rp)', 'amount', 'number', true, 'min="1" step="1"')}${field('Tanggal', 'date', 'date', true, `value="${today()}"`)}<div class="field full">${field('Keterangan', 'description', 'text', false)}</div></div>`,
       (f) => S.addCashflow(f.get('type'), f.get('category'), f.get('description'), f.get('amount'), f.get('date'))
     );
+  }
+  if (a === 'save-operating-costs') {
+    try {
+      const monthlyTotal=Number($('#operatingMonthlyTotal')?.value);
+      const workingDays=Number($('#operatingWorkingDays')?.value);
+      const netProfitTarget=Number($('#operatingNetProfitTarget')?.value);
+      if(!Number.isSafeInteger(monthlyTotal)||monthlyTotal<0)throw Error('Total biaya bulanan harus berupa angka rupiah yang valid.');
+      if(!Number.isInteger(workingDays)||workingDays<1||workingDays>31)throw Error('Hari operasional harus antara 1 sampai 31.');
+      if(!Number.isSafeInteger(netProfitTarget)||netProfitTarget<0)throw Error('Target laba bersih harus berupa angka rupiah yang valid.');
+      await S.saveOperationalCosts({monthlyTotal,workingDays,netProfitTarget});
+      await render();
+      toast('Biaya operasional tetap berhasil disimpan.');
+    } catch(err) { toast(err.message||'Biaya operasional gagal disimpan.'); }
   }
   if (a === 'save-profile') {
     await S.saveProfile($('#businessName').value);
@@ -1411,6 +1434,14 @@ async function buildAiBusinessContext() {
       promoHadiah: 'Pencatatan hadiah uang/barang dari toko, status penukaran ke pelanggan, dan riwayat penukaran ke supplier',
       produk: 'Master produk, merek, stok dan harga',
       pelangganSupplier: 'Master pelanggan dan supplier yang digunakan bersama oleh modul terkait'
+    },
+    biayaOperasionalTetap: {
+      totalBulanan: Number(d.operatingCosts?.monthlyTotal||0),
+      hariOperasionalPerBulan: Number(d.operatingCosts?.workingDays||26),
+      estimasiBiayaPerHari: Math.round(Number(d.operatingCosts?.monthlyTotal||0)/Math.max(1,Number(d.operatingCosts?.workingDays||26))),
+      targetLabaBersihBulanan: Number(d.operatingCosts?.netProfitTarget||0),
+      komponen: ['Angsuran BNI','Angsuran FIF','Gaji Iwan','Gaji Pendi','Gaji Buk e','Solar','Air','Wi-Fi','Listrik'],
+      catatan: 'Total merupakan angka agregat. Rincian nominal per komponen belum tersedia. Ini data acuan, bukan transaksi arus kas.'
     },
     penjualan: { jumlahTransaksi: d.sales.length, omzetBersihSemuaData: salesNet, sudahDibayar: salesPaid, piutangTersisa: receivables, omzetHariIni: todaySales },
     tagihanSupplier: {
