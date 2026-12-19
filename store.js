@@ -162,6 +162,21 @@ export function removeInvoice(iid){
 }
 export async function profile(){return (await db.all('meta')).find(x=>x.key==='businessName')?.value||'BERKAH SAMOEDRA ALAM';}
 export async function saveProfile(name){if(!name.trim())throw Error('Nama usaha wajib diisi');await db.put('meta',{id:'profile',key:'businessName',value:name.trim()});}
+const DEFAULT_OPERATIONAL_COSTS={monthlyTotal:11240000,workingDays:26,netProfitTarget:15000000};
+export async function getOperationalCosts(){
+ const row=(await db.all('meta')).find(x=>x.key==='operationalCosts');
+ const value=row&&row.value&&typeof row.value==='object'?row.value:{};
+ return {...DEFAULT_OPERATIONAL_COSTS,...value};
+}
+export async function saveOperationalCosts(values){
+ const monthlyTotal=Number(values?.monthlyTotal),workingDays=Number(values?.workingDays),netProfitTarget=Number(values?.netProfitTarget);
+ if(!Number.isSafeInteger(monthlyTotal)||monthlyTotal<0)throw Error('Total biaya bulanan tidak valid');
+ if(!Number.isInteger(workingDays)||workingDays<1||workingDays>31)throw Error('Hari operasional harus 1–31');
+ if(!Number.isSafeInteger(netProfitTarget)||netProfitTarget<0)throw Error('Target laba bersih tidak valid');
+ const row={id:'operationalCosts',key:'operationalCosts',value:{monthlyTotal,workingDays,netProfitTarget,updatedAt:new Date().toISOString()}};
+ await db.put('meta',row);
+ return row.value;
+}
 export async function importData(data){return db.replaceAllAtomic(data);}
 
 export async function listRecipients(){const row=(await db.all('meta')).find(x=>x.key==='reminderRecipients');return Array.isArray(row?.value)?row.value:[];}
