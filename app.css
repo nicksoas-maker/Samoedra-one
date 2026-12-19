@@ -1996,3 +1996,58 @@ body.ai-workspace .samoedra-chat-brand{flex:1 1 auto!important;min-width:0!impor
     overflow-wrap: anywhere;
   }
 }
+
+
+/* V2.74 — Dashboard reminder: compact and proportional on mobile */
+@media (max-width: 760px) {
+  .s1-reminder-panel { margin: 8px 0 !important; }
+  .s1-reminder-panel > div:first-child { margin: 0 1px 7px !important; }
+  .s1-reminder-panel > div:first-child b { font-size: 13px !important; }
+  .s1-reminder-panel > div:first-child small { font-size: 9px !important; }
+  .s1-reminder-grid { gap: 7px !important; }
+  .s1-reminder-grid > .s1-reminder-tile {
+    border-radius: 11px !important;
+  }
+  .s1-reminder-grid > .s1-reminder-tile > summary {
+    min-height: 70px !important;
+    padding: 8px 10px !important;
+    gap: 3px !important;
+  }
+  .s1-reminder-grid > .s1-reminder-tile > summary b {
+    font-size: 10px !important;
+    line-height: 1.2 !important;
+  }
+  .s1-reminder-grid > .s1-reminder-tile > summary strong {
+    font-size: 19px !important;
+    line-height: 1 !important;
+  }
+  .s1-reminder-grid > .s1-reminder-tile > summary span {
+    font-size: 10px !important;
+    line-height: 1.2 !important;
+  }
+  .s1-reminder-grid > .s1-reminder-tile > div {
+    padding: 0 7px 7px !important;
+  }
+  .s1-reminder-grid .supplier-invoice-item {
+    padding: 9px !important;
+    margin: 7px 0 !important;
+    border-radius: 9px !important;
+  }
+  .s1-reminder-grid .supplier-invoice-top b,
+  .s1-reminder-grid .supplier-invoice-info b {
+    font-size: 11px !important;
+  }
+  .s1-reminder-grid .supplier-invoice-top small,
+  .s1-reminder-grid .supplier-invoice-info small {
+    font-size: 9px !important;
+  }
+  .s1-reminder-grid .supplier-invoice-actions {
+    gap: 5px !important;
+    margin-top: 7px !important;
+  }
+  .s1-reminder-grid .supplier-invoice-actions .btn {
+    min-height: 29px !important;
+    padding: 5px 8px !important;
+    font-size: 10px !important;
+  }
+}
